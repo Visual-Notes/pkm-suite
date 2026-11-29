@@ -957,10 +957,7 @@ async function cmgrCopyId(id) {
     await globalThis.navigator.clipboard.writeText(id);
     return;
   }
-  // In Electron wird die Clipboard-API nicht unter allen Berechtigungen angeboten.
-  const { clipboard } = require('electron');
-  if (!clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar.');
-  clipboard.writeText(id);
+  throw new Error('Zwischenablage nicht verfügbar.');
 }
 
 function createButton(parent, text, callback, options = {}) {

@@ -514,44 +514,6 @@ async function vtnPermanentlyDeleteTrashFile(app, snapshot) {
   if (await adapter.stat(snapshot.path))
     throw new Error('Die Datei ist nach dem Löschen weiterhin vorhanden. Bitte prüfen.');
 }
-// FileSystemAdapter.rmdir(folder, false) may surface EISDIR on macOS/Electron
-// even when the directory is empty. Its fall-back must be *non-recursive*:
-// never use fs.rm({recursive:true}) or adapter.rmdir(..., true) here.
-async function vtnRemoveVerifiedEmptyTrashFolder(adapter, folder) {
-  if (!vtnTrashFilePath(folder) || folder === VTN_TRASH_ROOT)
-    throw new Error('Ungültiger Papierkorb-Unterordner.');
-  try {
-    await adapter.rmdir(folder, false);
-    return;
-  } catch (error) {
-    // No fallback for permissions, nonempty folders, missing paths or other
-    // I/O errors. EISDIR specifically indicates the adapter used file removal.
-    if (error?.code !== 'EISDIR' && !/\bEISDIR\b/.test(String(error?.message || ''))) throw error;
-  }
-  if (typeof require !== 'function' || typeof adapter.getBasePath !== 'function')
-    throw new Error('Der leere Papierkorb-Unterordner konnte nicht sicher entfernt werden.');
-  const fs = require('fs').promises;
-  const path = require('path');
-  const vaultBase = adapter.getBasePath();
-  if (typeof vaultBase !== 'string' || !path.isAbsolute(vaultBase))
-    throw new Error('Der Vault-Speicherort ist nicht sicher ermittelbar.');
-  const trashRoot = path.resolve(vaultBase, VTN_TRASH_ROOT);
-  const target = path.resolve(vaultBase, folder);
-  if (!target.startsWith(trashRoot + path.sep))
-    throw new Error('Papierkorb-Unterordner liegt außerhalb des erlaubten Bereichs.');
-  // No symlinks in any segment from .trash through the target folder.
-  const pathParts = folder.slice(VTN_TRASH_ROOT.length + 1).split('/');
-  let current = trashRoot;
-  for (const part of ['', ...pathParts]) {
-    if (part) current = path.join(current, part);
-    const st = await fs.lstat(current);
-    if (st.isSymbolicLink() || !st.isDirectory())
-      throw new Error('Unsicherer Papierkorb-Unterordner.');
-  }
-  // rmdir is atomic and fails with ENOTEMPTY if a file appears concurrently.
-  await fs.rmdir(target);
-}
-
 // A full, unchanged .trash snapshot is mandatory for bulk deletion. The
 // operation is not transactional: surface verified partial progress instead
 // of presenting deleted files as a completely emptied trash.
@@ -598,7 +560,9 @@ async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
       if (!Array.isArray(contents?.files) || !Array.isArray(contents?.folders) ||
           contents.files.length || contents.folders.length)
         throw new Error('Verzeichnis ist nicht leer oder konnte nicht vollständig gelesen werden.');
-      await vtnRemoveVerifiedEmptyTrashFolder(adapter, folder);
+      // Keep the operation non-recursive. If the host cannot remove the
+      // directory, the existing partial-progress error names the remainder.
+      await adapter.rmdir(folder, false);
       if (await adapter.stat(folder)) throw new Error('Verzeichnis ist weiterhin vorhanden.');
       directories++;
     } catch (error) {

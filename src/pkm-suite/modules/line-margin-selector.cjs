@@ -40,32 +40,16 @@ let lmsPlainBlockClipboardText = null;
 // Only a complete LMS virtual selection can establish structured-block clipboard provenance.
 let lmsStructuredBlockClipboardText = null;
 
-// Electron has a synchronous system clipboard on desktop. Use it for LMS
-// block shortcuts while the user's key gesture is still active; the standard
-// async clipboard API remains the fallback on mobile/unsupported runtimes.
-// Read/write are invoked ONLY by an explicit copy/cut/paste action.
-function lmsDesktopClipboard() {
-  try {
-    const cb = typeof require === 'function' ? require('electron')?.clipboard : null;
-    return cb && typeof cb.readText === 'function' && typeof cb.writeText === 'function'
-      ? cb : null;
-  } catch (_) { return null; }
-}
+// Read or write the clipboard only in response to an explicit shortcut.
 async function lmsShortcutClipboardWrite(text) {
-  const cb = lmsDesktopClipboard();
-  if (cb) {
-    try { cb.writeText(text); return; } catch (_) { /* use native web fallback */ }
-  }
-  if (navigator?.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
-  throw new Error('Zwischenablage nicht verfügbar');
+  const clipboard = globalThis.navigator?.clipboard;
+  if (!clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
+  await clipboard.writeText(text);
 }
 async function lmsShortcutClipboardRead() {
-  const cb = lmsDesktopClipboard();
-  if (cb) {
-    try { return cb.readText(); } catch (_) { /* use native web fallback */ }
-  }
-  if (navigator?.clipboard?.readText) return await navigator.clipboard.readText();
-  throw new Error('Zwischenablage nicht verfügbar');
+  const clipboard = globalThis.navigator?.clipboard;
+  if (!clipboard?.readText) throw new Error('Zwischenablage nicht verfügbar');
+  return clipboard.readText();
 }
 
 function lmsPlainBlockClipboardPayload(view, lineRanges, selections, text) {
@@ -3846,19 +3830,13 @@ class LmsImageInformationModal extends Modal {
         try { await navigator.clipboard.writeText(file.path); }
         catch (_) { new Notice(uiText("ui.could-not-copy-image-path")); }
       });
-      // Electron's shell is available only on the desktop. Do not expose a
-      // non-working Finder button on mobile or on non-filesystem vaults.
-      const adapter = this.app.vault.adapter;
-      if (typeof adapter?.getFullPath === 'function') {
+      // Obsidian can reveal local files in the system file manager on desktop.
+      if (typeof this.app.vault.adapter?.getFullPath === 'function' &&
+          typeof this.app.showInFolder === 'function') {
         const reveal = actions.createEl('button', {text:uiText("ui.show-in-finder-or-file-explorer")});
         reveal.addEventListener('click', () => {
-          try {
-            const fullPath = adapter.getFullPath(file.path);
-            const electron = require('electron');
-            if (!fullPath || typeof electron?.shell?.showItemInFolder !== 'function')
-              throw new Error('Dateimanager nicht verfügbar');
-            electron.shell.showItemInFolder(fullPath);
-          } catch (_) { new Notice(uiText("ui.could-not-show-the-image-in-the")); }
+          try { this.app.showInFolder(file.path); }
+          catch (_) { new Notice(uiText("ui.could-not-show-the-image-in-the")); }
         });
       }
       try {
