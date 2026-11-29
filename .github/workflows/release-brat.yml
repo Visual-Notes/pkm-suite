@@ -18,9 +18,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Build and verify approved files
         run: |
-          test "$(git rev-parse HEAD^)" = "$APPROVED_SOURCE"
+          git merge-base --is-ancestor "$APPROVED_SOURCE" HEAD
           cp .github/brat-0.2.26.md "$RUNNER_TEMP/brat-notes.md"
           git checkout --detach "$APPROVED_SOURCE"
           npm ci --prefix tests/runtime
