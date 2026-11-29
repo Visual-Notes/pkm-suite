@@ -1,0 +1,9 @@
+{
+  "id": "line-margin-selector",
+  "name": "Line Margin Selector",
+  "version": "0.19.190",
+  "minAppVersion": "1.14.3",
+  "description": "Select and move lines, blocks and embeds from the editor margin.",
+  "author": "Michael Singer",
+  "isDesktopOnly": false
+}

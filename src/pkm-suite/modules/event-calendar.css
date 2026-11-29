@@ -1,0 +1,2521 @@
+
+:root {
+  --fc-sticky-header-footer-z: 3;
+  --fc-popover-z: 4;
+}
+
+.fc-pj {
+  z-index: var(--fc-popover-z) !important;
+}
+
+.fc-L2 {
+  isolation: isolate;
+}
+
+/*
+This will prevent all ancestors from customizing their box size unless they use .contentBox
+*/
+.fc-oK,
+.fc-oK *,
+.fc-oK *:before,
+.fc-oK *:after {
+  box-sizing: border-box !important;
+}
+
+/* classes attached to <body> */
+.fc-Nr,
+.fc-Nr * {
+  cursor: not-allowed !important;
+}
+
+.fc-h3 {
+  -ms-overflow-style: none !important; /* IE and Edge */
+  scrollbar-width: none !important; /* Firefox */
+}
+
+/* Hide scrollbar for Chrome, Safari and Opera */
+.fc-h3::-webkit-scrollbar {
+  display: none !important;
+}
+
+.fc-s2 {
+  flex-shrink: 0 !important;
+}
+
+.fc-Qd .fc-j1 {
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: wrap !important;
+}
+
+/* HACK for Safari. Can't do break-inside:avoid with flexbox items, likely b/c it's not standard:
+   https://stackoverflow.com/a/60256345 */
+.fc-Fn .fc-j1 > * {
+  float: left !important;
+}
+
+[dir=rtl] .fc-Fn .fc-j1 > *,
+.fc-Fn[dir=rtl] .fc-j1 > * {
+  float: right !important;
+}
+
+.fc-Fn .fc-j1::after {
+  content: "" !important;
+  display: block !important;
+  clear: both !important;
+}
+
+.fc-3A {
+  cursor: pointer !important;
+}
+
+.fc-3Z {
+  cursor: n-resize !important;
+}
+
+.fc-Bn {
+  cursor: s-resize !important;
+}
+
+.fc-Bs {
+  cursor: w-resize !important;
+}
+
+[dir=rtl] .fc-Bs {
+  cursor: e-resize !important;
+}
+
+.fc-mJ {
+  cursor: e-resize !important;
+}
+
+[dir=rtl] .fc-mJ {
+  cursor: w-resize !important;
+}
+
+.fc-xg {
+  cursor: col-resize !important;
+}
+
+.fc-B6,
+.fc-If,
+.fc-uS {
+  position: absolute !important;
+  box-sizing: content-box !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.fc-B6 {
+  padding: 10px !important;
+  margin: -10px !important;
+}
+
+.fc-If {
+  padding-left: 10px !important;
+  padding-right: 10px !important;
+  margin-left: -10px !important;
+  margin-right: -10px !important;
+}
+
+.fc-uS {
+  padding-top: 10px !important;
+  padding-bottom: 10px !important;
+  margin-top: -10px !important;
+  margin-bottom: -10px !important;
+}
+
+/* QUESTION: why not use -left -right instead of negative margins/padding for ALL? */
+.fc-gw {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  right: -5px;
+}
+
+.fc-Qx {
+  -webkit-user-select: none;
+     -moz-user-select: none;
+          user-select: none;
+}
+
+.fc-DP {
+  visibility: hidden;
+}
+
+/* Border Utils */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-m0 {
+  border: 0 !important;
+}
+
+.fc-lH {
+  border-left: 0 !important;
+  border-right: 0 !important;
+}
+
+.fc-T4 {
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+}
+
+.fc-7v {
+  border-top: 0 !important;
+}
+
+.fc-C1 {
+  border-bottom: 0 !important;
+}
+
+.fc-QG {
+  border-inline-start: 0 !important;
+}
+
+.fc-N5 {
+  border-inline-end: 0 !important;
+}
+
+/* Flexbox Utils */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-4L {
+  display: flex !important;
+  flex-direction: row !important;
+}
+
+.fc-Ir {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+.fc-o7 {
+  flex-grow: 1 !important;
+}
+
+.fc-bx {
+  flex-grow: 1 !important;
+  flex-basis: 0 !important;
+  min-width: 0 !important;
+  min-height: 0 !important;
+}
+
+.fc-PC {
+  min-height: 0 !important;
+}
+
+/*
+TODO: use liquidX/Y elsewhere because frees up min other dimension; less collisions
+*/
+.fc-rJ {
+  flex-grow: 1 !important;
+  flex-basis: 0 !important;
+  min-width: 0 !important;
+}
+
+/* Semantic Print Table */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-2n {
+  width: 100% !important;
+  table-layout: fixed !important;
+  border: 0 !important;
+  border-collapse: separate !important;
+  border-spacing: 0 !important;
+}
+
+.fc-2n > thead {
+  /* Both properties are needed for cross-browser repeated headers across printed pages. */
+  -moz-column-break-inside: avoid !important;
+       break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.fc-2n > tbody {
+  /* Timeline print-layout hack (resource and non-resource): lets shared absolute backgrounds show through. */
+  background: transparent !important;
+}
+
+.fc-2n > thead > tr > th,
+.fc-2n > tbody > tr > th,
+.fc-2n > tbody > tr > td {
+  vertical-align: top !important;
+  font-weight: inherit;
+  text-align: inherit;
+}
+
+/* Table Utils */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-Ib {
+  padding: 0 !important;
+}
+
+.fc-ho {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.fc-Yg {
+  margin: 0 !important;
+}
+
+.fc-4U {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+
+.fc-mC {
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}
+
+.fc-XZ {
+  white-space: nowrap !important;
+}
+
+.fc-5Z {
+  white-space: pre !important;
+}
+
+/* Misc Utils */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-0T {
+  overflow-anchor: none;
+}
+
+.fc-8Y {
+  pointer-events: none !important;
+}
+
+.fc-Zz {
+  overflow: hidden !important;
+}
+
+/*
+TODO: eventually use this on daygrid/timegrid events' inner, time, and title, FOR PRINT
+Needed to prevent wrapping to multiple lines, increasing height, throwing off print-positioning,
+which can't rely on dynamic height detection after print-flag activated.
+*/
+.fc-Sr {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+
+.fc-7Q {
+  position: relative !important;
+}
+
+.fc-Rs {
+  position: absolute !important;
+}
+
+.fc-Hv {
+  inset-inline-start: 0 !important;
+}
+
+.fc-97 {
+  inset-inline-end: 0 !important;
+}
+
+.fc-ou {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+}
+
+.fc-b1,
+.fc-7k {
+  position: absolute !important;
+  left: 0 !important;
+  right: 0 !important;
+}
+
+.fc-5V,
+.fc-Z6 {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+}
+
+.fc-b1 {
+  top: 0 !important;
+}
+
+.fc-Z6 {
+  left: 0 !important;
+  right: 0 !important;
+  width: 0 !important;
+}
+
+@media not print {
+  .fc-TI {
+    position: sticky !important;
+  }
+
+  .fc-G7 {
+    position: sticky !important;
+    top: 0 !important;
+  }
+
+  /* Sticks to either left or right (the flex "start") depending on ltr/rtl */
+  .fc-lC {
+    position: sticky !important;
+    inset-inline-start: 0 !important;
+  }
+
+  .fc-hw {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: var(--fc-sticky-header-footer-z) !important;
+  }
+}
+
+/* Only needed when padding/border must be separate from width/height */
+.fc-Ap {
+  box-sizing: content-box !important;
+}
+
+/* Out of view but keeps its real size, for measurement probes. For screen-reader text, use .srOnly.
+Hidden also means not focusable, clickable, or read by screen readers */
+.fc-hI {
+  position: absolute !important;
+  left: -10000px !important;
+  visibility: hidden !important;
+}
+
+/* Visually hidden but read by screen readers. Unlike .offscreen, never causes scroll overflow */
+.fc-GR {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+}
+
+.fc-Hi {
+  align-items: center !important;
+}
+
+.fc-Yj {
+  align-items: flex-start !important;
+}
+
+.fc-io {
+  align-items: flex-end !important;
+}
+
+/* Footer Scrollbar */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-4I {
+  position: sticky !important;
+  bottom: 0 !important;
+  z-index: var(--fc-sticky-header-footer-z) !important;
+}
+
+.fc-Nd > * {
+  margin-top: -1px !important;
+}
+
+.fc-Nd > * > * {
+  height: 1px !important;
+}
+
+/* Print Utils */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-Gu {
+  -moz-column-break-inside: avoid !important;
+       break-inside: avoid !important;
+  page-break-inside: avoid !important;
+}
+
+.fc-2s {
+  min-height: 4em !important;
+}
+
+.fc-es {
+  display: flow-root !important;
+}
+
+/* Z-index */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-QB {
+  z-index: 0;
+}
+
+.fc-eY {
+  z-index: 1;
+}
+
+.fc-qd {
+  z-index: 2;
+}
+
+.fc-9p {
+  z-index: 3;
+}
+
+.fc-65 {
+  z-index: 4;
+}
+
+.fc-Hy {
+  z-index: 5;
+}
+
+.fc-T7 {
+  z-index: 1000;
+}
+
+.fc-mO {
+  z-index: 9999;
+}
+
+.fc-zL:focus-visible {
+  z-index: 2;
+}
+
+/* INTERNAL MARKER -- used to mark an element for internal significance */
+/* ------------------------------------------------------------------------------------------------- */
+
+.fc-7y {}
+
+.fc-Rq {}
+.fc-wf {}
+.fc-QY {}
+.fc-1d {}
+.fc-3d {}
+.fc-bM {}
+.fc-ik {}
+.fc-lw {}
+
+.fc-Sz {}
+
+.fc-4D {}
+
+.fc-Wa {}
+
+.fc-JJ {}
+
+.fc-Ix {}
+
+.fc-0s {}
+
+.fc-classic-n5m {
+  font-size: 16px;
+  line-height: 1.5;
+  --fc-classic-border-style: solid;
+}
+
+.fc-classic-Z9U {
+  appearance: button;
+  font: inherit;
+  font-feature-settings: inherit;
+  font-variation-settings: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  opacity: 1;
+  background-color: #0000;
+  border-radius: 0;
+  margin: 0;
+  border: 0;
+  padding: 0
+}
+
+.fc-classic-JiE {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+.fc-classic-3Lc {
+  pointer-events: none
+}
+
+.fc-classic-1EY {
+  position: absolute
+}
+
+.fc-classic-eYX {
+  position: relative
+}
+
+.fc-classic-OUe {
+  position: sticky
+}
+
+.fc-classic-MaV {
+  inset-inline: 0
+}
+
+.fc-classic-AWB {
+  inset-block: 0
+}
+
+.fc-classic-11a {
+  inset-inline-start: -4px
+}
+
+.fc-classic-rbS {
+  inset-inline-start: 0
+}
+
+.fc-classic-bEw {
+  inset-inline-end: -4px
+}
+
+.fc-classic-2w8 {
+  inset-inline-end: 2px
+}
+
+.fc-classic-dnf {
+  inset-inline-end: -3px
+}
+
+.fc-classic-YDC {
+  top: -4px
+}
+
+.fc-classic-n9G {
+  top: 0
+}
+
+.fc-classic-2ik {
+  top: 2px
+}
+
+.fc-classic-ERR {
+  top: 50%
+}
+
+.fc-classic-fJL {
+  bottom: -4px
+}
+
+.fc-classic-jGI {
+  bottom: 0
+}
+
+.fc-classic-1V6 {
+  left: 50%
+}
+
+.fc-classic-88I {
+  order: -1
+}
+
+.fc-classic-gMS {
+  margin: 4px
+}
+
+.fc-classic-bvX {
+  margin: 8px
+}
+
+.fc-classic-jD5 {
+  margin: 16px
+}
+
+.fc-classic-J04 {
+  margin-inline: -5px
+}
+
+.fc-classic-cKZ {
+  margin-inline: 2px
+}
+
+.fc-classic-rVY {
+  margin-inline: 4px
+}
+
+.fc-classic-fn8 {
+  margin-inline: 8px
+}
+
+.fc-classic-148 {
+  margin-inline: 1px
+}
+
+.fc-classic-cJ3 {
+  margin-block: 2px
+}
+
+.fc-classic-V9v {
+  margin-block: 4px
+}
+
+.fc-classic-2tF {
+  margin-block: 8px
+}
+
+.fc-classic-Jzj {
+  margin-inline-start: 2px
+}
+
+.fc-classic-Mde {
+  margin-inline-start: 8px
+}
+
+.fc-classic-qvL {
+  margin-inline-start: 1px
+}
+
+.fc-classic-kp0 {
+  margin-inline-end: -4px
+}
+
+.fc-classic-3e1 {
+  margin-inline-end: 2px
+}
+
+.fc-classic-B3G {
+  margin-inline-end: 2.5%
+}
+
+.fc-classic-9hC {
+  margin-inline-end: 1px
+}
+
+.fc-classic-Dq8 {
+  margin-top: -4px
+}
+
+.fc-classic-a10 {
+  margin-top: -5px
+}
+
+.fc-classic-Ika {
+  margin-bottom: 1px
+}
+
+.fc-classic-nHS {
+  margin-bottom: -1px
+}
+
+.fc-classic-F99 {
+  margin-left: -4px
+}
+
+.fc-classic-eF2 {
+  display: contents
+}
+
+.fc-classic-I48 {
+  display: block
+}
+
+.fc-classic-dl1 {
+  display: flex
+}
+
+.fc-classic-i3N {
+  display: grid
+}
+
+.fc-classic-pps {
+  display: none
+}
+
+.fc-classic-3wQ {
+  width: 8px;
+  height: 8px
+}
+
+.fc-classic-vnf {
+  width: 16px;
+  height: 16px
+}
+
+.fc-classic-XUJ {
+  width: 20px;
+  height: 20px
+}
+
+.fc-classic-uuA {
+  height: 8px
+}
+
+.fc-classic-zrJ {
+  height: 12px
+}
+
+.fc-classic-84e {
+  min-height: 2px
+}
+
+.fc-classic-mhE {
+  min-height: 12px
+}
+
+.fc-classic-toR {
+  min-height: 1px
+}
+
+.fc-classic-roZ {
+  width: 50%
+}
+
+.fc-classic-hza {
+  width: 8px
+}
+
+.fc-classic-4Tv {
+  width: 5px
+}
+
+.fc-classic-kMV {
+  max-width: 200px
+}
+
+.fc-classic-2KU {
+  min-width: 0
+}
+
+.fc-classic-aNc {
+  min-width: 220px
+}
+
+.fc-classic-yi0 {
+  flex-shrink: 0
+}
+
+.fc-classic-1Zl {
+  flex-shrink: 1
+}
+
+.fc-classic-OLq {
+  flex-shrink: 100
+}
+
+.fc-classic-1El {
+  flex-grow: 1
+}
+
+.fc-classic-jmT {
+  rotate: 180deg
+}
+
+.fc-classic-sgX {
+  flex-direction: column
+}
+
+.fc-classic-1sP {
+  flex-direction: row
+}
+
+.fc-classic-dNl {
+  flex-wrap: wrap
+}
+
+.fc-classic-XpK {
+  align-items: center
+}
+
+.fc-classic-N2M {
+  justify-content: space-between
+}
+
+.fc-classic-E9P {
+  justify-content: center
+}
+
+.fc-classic-LMv {
+  justify-content: flex-end
+}
+
+.fc-classic-aTF {
+  gap: 2px
+}
+
+.fc-classic-NWN {
+  gap: 4px
+}
+
+.fc-classic-wwb {
+  gap: 12px
+}
+
+.fc-classic-yth {
+  gap: 20px
+}
+
+.fc-classic-sI7 {
+  align-self: flex-start
+}
+
+.fc-classic-pKG {
+  overflow: hidden
+}
+
+.fc-classic-Ig4 {
+  border-radius: 4px
+}
+
+.fc-classic-AAA {
+  border-radius: 3.40282e38px
+}
+
+.fc-classic-Fvv {
+  border-radius: 4px
+}
+
+.fc-classic-kmj {
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px
+}
+
+.fc-classic-Skl {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px
+}
+
+.fc-classic-C2g {
+  border-end-end-radius: 4px
+}
+
+.fc-classic-Z7Q {
+  border-top-left-radius: 4px;
+  border-top-right-radius: 4px
+}
+
+.fc-classic-2qh {
+  border-bottom-right-radius: 4px;
+  border-bottom-left-radius: 4px
+}
+
+.fc-classic-wsy {
+  border-style: var(--fc-classic-border-style);
+  border-width: 1px
+}
+
+.fc-classic-5JF {
+  border-style: var(--fc-classic-border-style);
+  border-width: 4px
+}
+
+.fc-classic-yDA {
+  border-style: var(--fc-classic-border-style);
+  border-width: 5px
+}
+
+.fc-classic-Mjo {
+  border-style: var(--fc-classic-border-style);
+  border-width: calc(var(--fc-classic-small-dot-width) / 2)
+}
+
+.fc-classic-GOm {
+  border-style: var(--fc-classic-border-style);
+  border-width: calc(var(--fc-classic-large-dot-width) / 2)
+}
+
+.fc-classic-1Wx {
+  border-inline-style: var(--fc-classic-border-style);
+  border-inline-width: 1px
+}
+
+.fc-classic-ybF {
+  border-inline-style: var(--fc-classic-border-style);
+  border-inline-width: 5px
+}
+
+.fc-classic-JIC {
+  border-block-style: var(--fc-classic-border-style);
+  border-block-width: 1px
+}
+
+.fc-classic-XM3 {
+  border-block-style: var(--fc-classic-border-style);
+  border-block-width: 5px
+}
+
+.fc-classic-3J4 {
+  border-inline-start-style: var(--fc-classic-border-style);
+  border-inline-start-width: 1px
+}
+
+.fc-classic-hhi {
+  border-inline-start-style: var(--fc-classic-border-style);
+  border-inline-start-width: 5px
+}
+
+.fc-classic-jIH {
+  border-inline-start-style: var(--fc-classic-border-style);
+  border-inline-start-width: 6px
+}
+
+.fc-classic-USt {
+  border-inline-end-style: var(--fc-classic-border-style);
+  border-inline-end-width: 1px
+}
+
+.fc-classic-Bda {
+  border-inline-end-style: var(--fc-classic-border-style);
+  border-inline-end-width: 5px
+}
+
+.fc-classic-ku3 {
+  border-top-style: var(--fc-classic-border-style);
+  border-top-width: 1px
+}
+
+.fc-classic-bLA {
+  border-top-style: var(--fc-classic-border-style);
+  border-top-width: 6px
+}
+
+.fc-classic-zi1 {
+  border-bottom-style: var(--fc-classic-border-style);
+  border-bottom-width: 1px
+}
+
+.fc-classic-TN2 {
+  --fc-classic-border-style: dotted;
+  border-style: dotted
+}
+
+.fc-classic-C1x {
+  border-color: var(--fc-classic-border)
+}
+
+.fc-classic-sYT {
+  border-color: var(--fc-classic-now)
+}
+
+.fc-classic-0Pr {
+  border-color: var(--fc-classic-primary)
+}
+
+.fc-classic-vXO {
+  border-color: var(--fc-classic-button-border)
+}
+
+.fc-classic-rQI {
+  border-color: var(--fc-classic-button-strong-border)
+}
+
+.fc-classic-C0k {
+  border-color: var(--fc-classic-strong-border)
+}
+
+.fc-classic-lNM {
+  border-color: var(--fc-event-color)
+}
+
+.fc-classic-d0j {
+  border-color: #0000
+}
+
+.fc-classic-Pqk {
+  border-inline-color: #0000
+}
+
+.fc-classic-rif {
+  border-block-color: #0000
+}
+
+.fc-classic-0qY {
+  border-inline-start-color: var(--fc-classic-now)
+}
+
+.fc-classic-LaM {
+  border-inline-start-color: #000
+}
+
+.fc-classic-5JV {
+  border-inline-end-color: #000
+}
+
+.fc-classic-1Aa {
+  border-top-color: var(--fc-classic-now)
+}
+
+.fc-classic-Jk3 {
+  background-color: var(--fc-classic-background)
+}
+
+.fc-classic-iYS {
+  background-color: var(--fc-classic-faint)
+}
+
+.fc-classic-hLU {
+  background-color: var(--fc-classic-highlight)
+}
+
+.fc-classic-k3f {
+  background-color: var(--fc-classic-muted)
+}
+
+.fc-classic-YjJ {
+  background-color: var(--fc-event-color)
+}
+
+@media not print {
+  @supports (color:color-mix(in lab, red, red)) {
+    .fc-classic-hsC {
+      background-color: color-mix(in oklab, var(--fc-event-color) var(--fc-classic-background-event-opacity), transparent)
+    }
+  }
+  @supports not (color:color-mix(in lab, red, red)) {
+    .fc-classic-hsC {
+      position: relative;
+      isolation: isolate
+    }
+    .fc-classic-hsC:before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-color: var(--fc-event-color);
+      opacity: var(--fc-classic-background-event-opacity);
+      z-index: -1
+    }
+  }
+}
+
+.fc-classic-JWq {
+  background-color: var(--fc-classic-button)
+}
+
+.fc-classic-Adi {
+  background-color: var(--fc-classic-button-strong)
+}
+
+.fc-classic-KUX {
+  padding: 2px
+}
+
+.fc-classic-XJa {
+  padding: 6px
+}
+
+.fc-classic-3N5 {
+  padding: 8px
+}
+
+.fc-classic-7A6 {
+  padding: 1px
+}
+
+.fc-classic-oQ2 {
+  padding-inline: 2px
+}
+
+.fc-classic-Eaq {
+  padding-inline: 10px
+}
+
+.fc-classic-Apf {
+  padding-inline: 12px
+}
+
+.fc-classic-F1o {
+  padding-inline: 1px
+}
+
+.fc-classic-2rx {
+  padding-block: 2px
+}
+
+.fc-classic-Jhn {
+  padding-block: 4px
+}
+
+.fc-classic-End {
+  padding-block: 6px
+}
+
+.fc-classic-dl6 {
+  padding-block: 8px
+}
+
+.fc-classic-P9h {
+  padding-block: 60px
+}
+
+.fc-classic-z5u {
+  padding-block: 1px
+}
+
+.fc-classic-a7i {
+  padding-inline-start: 2px
+}
+
+.fc-classic-166 {
+  padding-top: 2px
+}
+
+.fc-classic-8ub {
+  padding-bottom: 2px
+}
+
+.fc-classic-cM0 {
+  padding-bottom: 16px
+}
+
+.fc-classic-HXA {
+  text-align: center
+}
+
+.fc-classic-2HE {
+  text-align: end
+}
+
+.fc-classic-AVD {
+  font-size: 24px;
+  line-height: calc(2/1.5)
+}
+
+.fc-classic-vQz {
+  font-size: 11px;
+  line-height: 1.09091
+}
+
+.fc-classic-1Po {
+  font-size: 16px;
+  line-height: calc(1.5/1)
+}
+
+.fc-classic-9yp {
+  font-size: 14px;
+  line-height: calc(1.25/.875)
+}
+
+.fc-classic-a3B {
+  font-size: 12px;
+  line-height: calc(1/.75)
+}
+
+.fc-classic-DIS {
+  font-weight: 700
+}
+
+.fc-classic-IPx {
+  text-overflow: ellipsis
+}
+
+.fc-classic-TZ4 {
+  white-space: nowrap
+}
+
+.fc-classic-jm6 {
+  white-space: pre
+}
+
+.fc-classic-taq {
+  color: var(--fc-classic-faint-foreground)
+}
+
+.fc-classic-m9h {
+  color: var(--fc-classic-muted-foreground)
+}
+
+.fc-classic-GAX {
+  color: var(--fc-classic-foreground)
+}
+
+.fc-classic-RnT {
+  color: var(--fc-classic-button-foreground)
+}
+
+.fc-classic-i9F {
+  color: var(--fc-event-contrast-color)
+}
+
+.fc-classic-L1Y {
+  font-style: italic
+}
+
+.fc-classic-lMo {
+  opacity: .5
+}
+
+.fc-classic-Q3Z {
+  opacity: .65
+}
+
+.fc-classic-iTG {
+  opacity: .75
+}
+
+.fc-classic-MGT {
+  opacity: var(--fc-classic-background-event-foreground-opacity)
+}
+
+.fc-classic-1kP {
+  box-shadow: 0 10px 15px -3px #0000001a, 0 4px 6px -4px #0000001a
+}
+
+.fc-classic-tkw {
+  box-shadow: 0 4px 6px -1px #0000001a, 0 2px 4px -2px #0000001a
+}
+
+.fc-classic-qNs {
+  box-shadow: 0 1px 3px 0 #0000001a, 0 1px 2px -1px #0000001a
+}
+
+.fc-classic-A3h {
+  box-shadow: 0 0 0 1px var(--fc-classic-ring-color, currentcolor)
+}
+
+.fc-classic-yKG {
+  --fc-classic-ring-color: var(--fc-classic-background)
+}
+
+.fc-classic-2R2 {
+  outline-style: solid;
+  outline-width: 1px
+}
+
+.fc-classic-0Bj {
+  outline-style: solid;
+  outline-width: 2px
+}
+
+.fc-classic-fFh {
+  outline-offset: -2px
+}
+
+.fc-classic-3Xj {
+  outline-offset: 2px
+}
+
+.fc-classic-lYz {
+  outline-color: var(--fc-classic-button-outline)
+}
+
+.fc-classic-zIi {
+  outline-color: var(--fc-classic-primary)
+}
+
+.fc-classic-SDU {
+  background: linear-gradient(var(--fc-classic-muted), var(--fc-classic-muted))var(--fc-classic-background)
+}
+
+.fc-classic-BaR {
+  background: linear-gradient(var(--fc-classic-strong), var(--fc-classic-strong))var(--fc-classic-background)
+}
+
+.fc-classic-mAY:not(:is(:where(.fc-classic-bCs):hover *)) {
+  opacity: .65
+}
+
+@media not all and (hover:hover) {
+  .fc-classic-mAY {
+    opacity: .65
+  }
+}
+
+@media not print {
+  .fc-classic-hbn {
+    background-color: var(--fc-classic-today)
+  }
+}
+
+@media (hover:hover) {
+  .fc-classic-vs6:is(:where(.fc-classic-bCs):hover *) {
+    display: block
+  }
+
+  .fc-classic-Ogp:is(:where(.fc-classic-bCs):hover *) {
+    text-decoration-line: underline
+  }
+}
+
+.fc-classic-uk6:first-child {
+  border-start-start-radius: 4px;
+  border-end-start-radius: 4px
+}
+
+.fc-classic-Tuc:last-child {
+  border-start-end-radius: 4px;
+  border-end-end-radius: 4px
+}
+
+@media (hover:hover) {
+  .fc-classic-bqK:hover {
+    border-color: var(--fc-classic-button-strong-border)
+  }
+
+  .fc-classic-9Rj:hover {
+    background-color: var(--fc-classic-button-strong)
+  }
+
+  .fc-classic-Ubk:hover {
+    background-color: var(--fc-classic-faint)
+  }
+
+  .fc-classic-4yP:hover {
+    background-color: var(--fc-classic-muted)
+  }
+
+  .fc-classic-Eu0:hover {
+    text-decoration-line: underline
+  }
+}
+
+.fc-classic-OIx:focus-visible {
+  background-color: var(--fc-classic-faint)
+}
+
+.fc-classic-tCP:focus-visible {
+  background-color: var(--fc-classic-muted)
+}
+
+.fc-classic-uqo:focus-visible {
+  outline-style: solid;
+  outline-width: 2px
+}
+
+.fc-classic-sOR:focus-visible {
+  outline-style: solid;
+  outline-width: 3px
+}
+
+.fc-classic-aIH:active {
+  border-color: var(--fc-classic-button-strong-border)
+}
+
+.fc-classic-5ky:active {
+  background-color: var(--fc-classic-button-strong)
+}
+
+.fc-classic-28F:active {
+  background-color: var(--fc-classic-muted)
+}
+
+.fc-classic-8gz:active {
+  background-color: var(--fc-classic-strong)
+}
+
+@media print {
+  .fc-classic-jsy {
+    border-width: 1px
+  }
+
+  .fc-classic-nQ5 {
+    border-color: var(--fc-classic-button-strong-border)
+  }
+
+  .fc-classic-DO7 {
+    border-color: var(--fc-event-color)
+  }
+
+  .fc-classic-4MR {
+    border-color: #000
+  }
+
+  .fc-classic-vwH {
+    background-color: #fff
+  }
+
+  .fc-classic-cfp {
+    color: #000
+  }
+}
+
+[dir=rtl] .fc-classic-jY6 {
+  rotate: none
+}
+
+[dir=rtl] .fc-classic-asP {
+  rotate: 180deg
+}
+
+
+.tk-root {
+  /* buttons */
+  --fc-classic-button: #334155;
+  --fc-classic-button-border: #334155;
+  --fc-classic-button-strong: #1e293b;
+  --fc-classic-button-strong-border: #0f172a;
+  --fc-classic-button-outline: #47556980;
+  --fc-classic-button-foreground: #fff;
+
+  /* primary */
+  --fc-classic-primary: #3788d8;
+  --fc-classic-primary-foreground: #fff;
+
+  /* calendar content */
+  --fc-classic-event: var(--fc-classic-primary);
+  --fc-classic-event-contrast: var(--fc-classic-primary-foreground);
+  --fc-classic-background-event: #22c55e;
+  --fc-classic-background-event-opacity: 15%;
+  --fc-classic-background-event-foreground-opacity: 50%;
+  --fc-classic-highlight: #cffafe66;
+  --fc-classic-today: #facc1526;
+  --fc-classic-now: #ef4444;
+  /* non-colors */
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+
+  /* neutral backgrounds */
+  --fc-classic-background: #ffffff;
+  --fc-classic-faint: #0000000A;
+  --fc-classic-muted: #00000014;
+  --fc-classic-strong: #00000024;
+
+  /* neutral foregrounds */
+  --fc-classic-foreground: #030712;
+  --fc-classic-faint-foreground: #9ca3af;
+  --fc-classic-muted-foreground: #6b7280;
+
+  /* neutral borders */
+  --fc-classic-border: #ddd;
+  --fc-classic-strong-border: #9ca3af;
+}
+
+@media not print {
+  .tk-root [data-color-scheme=dark] {
+    /* calendar content */
+    --fc-classic-highlight: #3b82f633;
+    --fc-classic-today: #fef08a1A;
+
+    /* neutral backgrounds */
+    --fc-classic-background: #030712;
+    --fc-classic-faint: #ffffff0A;
+    --fc-classic-muted: #ffffff14;
+    --fc-classic-strong: #ffffff24;
+
+    /* neutral foregrounds */
+    --fc-classic-foreground: #fff;
+    --fc-classic-faint-foreground: #4b5563;
+    --fc-classic-muted-foreground: #9ca3af;
+
+    /* neutral borders */
+    --fc-classic-border: #1f2937;
+    --fc-classic-strong-border: #374151;
+  }
+}
+
+
+/* Event Calendar: local overrides; all colors derive from Obsidian theme tokens. */
+.workspace-leaf-content[data-type="event-calendar-view"] .view-content {padding:0;overflow:hidden;}
+.tk-root {display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;padding:22px 26px 18px;color:var(--text-normal);background:var(--background-primary);font-family:var(--font-interface);}
+.tk-header{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:16px;}
+.tk-heading-area{display:flex;align-items:center;min-width:175px;}
+.tk-title{font-size:var(--h2-size,1.5em);font-weight:600;line-height:1.3;margin:0;text-transform:none;white-space:nowrap;}
+.tk-navigation{display:flex;align-items:center;gap:5px;flex-wrap:wrap;}
+.tk-button{border:1px solid transparent;background:transparent;color:var(--text-muted);padding:5px 11px;height:34px;border-radius:var(--radius-s);font-size:var(--font-ui-small);box-shadow:none;white-space:nowrap;cursor:pointer;}
+.tk-button:hover{background:var(--background-modifier-hover);color:var(--text-normal);}
+.tk-button:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:1px;}
+.tk-button.is-active{background:var(--background-secondary);color:var(--text-normal);font-weight:600;}
+.tk-view-buttons{display:flex;align-items:center;padding-left:9px;border-left:1px solid var(--background-modifier-border);margin-left:6px;}
+.tk-add{border:1px solid var(--background-modifier-border);color:var(--text-normal);margin-left:10px;}
+.tk-status{flex-shrink:0;text-align:right;min-height:17px;font-size:var(--font-ui-smaller);color:var(--text-faint);margin-bottom:5px;}
+.tk-calendar{flex:1;min-height:0;overflow:hidden;}
+.tk-root .fc{font-family:var(--font-interface);font-size:var(--font-ui-small);height:100%;--fc-border-color:var(--background-modifier-border);--fc-page-bg-color:var(--background-primary);--fc-neutral-bg-color:var(--background-secondary);--fc-today-bg-color:var(--background-modifier-hover);--fc-event-bg-color:var(--background-secondary-alt);--fc-event-border-color:transparent;--fc-event-text-color:var(--text-normal);--fc-button-bg-color:var(--background-primary);--fc-button-border-color:var(--background-modifier-border);--fc-button-text-color:var(--text-normal);}
+.tk-root .fc .fc-scrollgrid, .tk-root .fc .fc-scrollgrid td,.tk-root .fc .fc-scrollgrid th{border-color:var(--background-modifier-border);}
+.tk-root .fc .fc-col-header-cell{font-weight:500;color:var(--text-muted);background:var(--background-primary);text-align:left;}
+.tk-root .fc .fc-col-header-cell-cushion{padding:10px 7px;color:var(--text-muted);text-decoration:none;}
+.tk-root .fc .fc-daygrid-day-top{flex-direction:row;justify-content:flex-start;}
+.tk-root .fc .fc-daygrid-day-number{padding:7px 9px;color:var(--text-muted);font-weight:500;text-decoration:none;}
+.tk-root .fc .fc-day-other .fc-daygrid-day-number{opacity:.45;}
+.tk-root .fc .fc-day-today .fc-daygrid-day-number{background:var(--interactive-accent);color:var(--text-on-accent);border-radius:50%;min-width:25px;height:25px;padding:3px;text-align:center;margin:4px 5px;}
+.tk-root .fc .fc-daygrid-event{margin:2px 4px 1px;border-radius:3px;padding:1px 5px;background:var(--background-secondary-alt);color:var(--text-normal);border:none;}
+.tk-root .fc .fc-daygrid-event:hover,.tk-root .fc .fc-timegrid-event:hover{filter:brightness(.95);}
+.tk-root .fc .fc-event{cursor:pointer;}
+.tk-root .fc .fc-event-title{font-weight:500;}
+.tk-root .fc .fc-event-time{font-weight:600;}
+.tk-root .fc .fc-daygrid-more-link{color:var(--text-muted);padding:3px 6px;text-decoration:none;}
+.tk-root .fc .fc-timegrid-slot-label{color:var(--text-muted);font-size:var(--font-ui-smaller);}
+.tk-root .fc .fc-timegrid-event{border-radius:4px;border:1px solid var(--interactive-accent);background:var(--background-secondary);color:var(--text-normal);}
+.tk-root .fc .fc-highlight{background:var(--text-accent);opacity:.1;}
+.tk-event-modal {display:flex;flex-direction:column;gap:14px;}
+.tk-event-modal h2{margin:0 0 5px 0;}
+.tk-field{display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;font-size:var(--font-ui-small);color:var(--text-muted);}
+.tk-field input,.tk-field textarea{width:100%;color:var(--text-normal);font-size:var(--font-ui-medium);}
+.tk-field textarea{min-height:100px;resize:vertical;}
+.tk-form-row{display:flex;align-items:center;gap:12px;}
+.tk-checkbox{display:flex;align-items:center;gap:10px;color:var(--text-normal);cursor:pointer;}
+.tk-form-status{font-size:var(--font-ui-smaller);color:var(--text-error);min-height:14px;}
+.tk-form-actions{display:flex;gap:9px;align-items:center;justify-content:flex-end;margin-top:6px;}
+@media (max-width:800px){.tk-root{padding:12px;}.tk-header{gap:9px}.tk-title{font-size:1.25em}.tk-button{padding:4px 7px}.tk-root .fc .fc-daygrid-event{font-size:11px}}
+
+/* FullCalendar v7 styling through documented theme tokens and event render hook,
+   not hashed internal CSS classes. */
+.tk-root .tk-calendar {
+  --fc-classic-background: var(--background-primary);
+  --fc-classic-foreground: var(--text-normal);
+  --fc-classic-faint-foreground: var(--text-faint);
+  --fc-classic-muted-foreground: var(--text-muted);
+  --fc-classic-border: var(--background-modifier-border);
+  --fc-classic-strong-border: var(--background-modifier-border);
+  --fc-classic-faint: var(--background-secondary);
+  --fc-classic-muted: var(--background-modifier-hover);
+  --fc-classic-event: var(--background-secondary-alt);
+  --fc-classic-event-contrast: var(--text-normal);
+  --fc-classic-today: var(--background-modifier-hover);
+  --fc-classic-highlight: var(--background-modifier-hover);
+}
+.tk-root .tk-calendar [role="columnheader"] {color:var(--text-muted);font-weight:500;background:var(--background-primary);}
+.tk-root .tk-calendar [role="cell"][data-date] {color:var(--text-normal);}
+.tk-root .tk-calendar .tk-event {border:1px solid var(--background-modifier-border-hover, var(--background-modifier-border));border-radius:3px;cursor:pointer;max-width:100%;}
+.tk-root .tk-calendar .tk-event-label {display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--font-ui-small);line-height:1.4;font-weight:400;padding:0 2px;}
+.tk-root .tk-calendar .tk-event:hover {filter:brightness(.96);}
+
+.tk-root .tk-calendar {font-family:var(--font-interface);font-size:var(--font-ui-small);color:var(--text-normal);}
+.tk-root .tk-calendar [role="cell"][data-date] > [role="presentation"] > [aria-hidden="true"] {color:var(--text-muted);}
+.tk-root .tk-calendar .tk-event {background:var(--background-secondary-alt);color:var(--text-normal);box-shadow:none;}
+
+
+/* 0.1.5: Scoped responsive calendar dialog, independent of Obsidian modal width caps. */
+/* Parent can carry an Obsidian/theme --modal-max-width clamp. */
+.modal-container.ec-calendar-host {--modal-max-width:none;max-width:100vw!important;width:100vw!important;}
+.modal.ec-calendar-modal {
+  --modal-max-width:none;
+  width: min(96vw, calc(100vw - 24px));
+  max-width: calc(100vw - 24px) !important;
+  height: min(96vh, calc(100vh - 24px));
+  max-height: calc(100vh - 24px) !important;
+  padding: 18px 22px 20px;
+  overflow: hidden;
+  box-sizing: border-box;
+  position: relative;
+}
+.ec-calendar-modal .modal-content {height:100%;min-height:0;width:100%;padding:0;overflow:hidden;}
+.ec-calendar-modal .tk-root {padding:12px 10px 12px;}
+.ec-calendar-modal .ec-calendar-resize {
+  position:absolute;right:2px;bottom:0;width:29px;height:29px;
+  cursor:nwse-resize;touch-action:none;user-select:none;
+  font-size:22px;color:var(--text-muted);line-height:26px;text-align:center;
+  background:var(--background-primary);border-radius:var(--radius-s);
+  z-index:5;
+}
+.ec-calendar-modal .ec-calendar-resize:hover{color:var(--text-normal);background:var(--background-modifier-hover);}
+.modal.ec-note-modal {
+  --modal-max-width:none;
+  width:min(860px,calc(100vw - 40px));max-width:calc(100vw - 40px) !important;
+  min-height:260px;max-height:min(82vh,900px);
+  overflow:hidden;padding:22px 26px;
+}
+.ec-note-modal .modal-content {display:flex;flex-direction:column;min-height:0;max-height:calc(82vh - 44px);}
+.tk-note-top {flex-shrink:0;padding-bottom:12px;border-bottom:1px solid var(--background-modifier-border);}
+.tk-note-title {font-size:var(--h2-size,1.55em);margin:0 0 7px;line-height:1.3;}
+.tk-note-datetime {color:var(--text-muted);font-size:var(--font-ui-medium);}
+.tk-note-body {flex:1;min-height:90px;overflow:auto;padding:18px 4px 12px;font-size:var(--font-text-size);}
+.tk-note-body img{max-width:100%;height:auto;object-fit:contain;}
+.tk-note-body .internal-embed,.tk-note-body .pdf-embed{max-width:100%;}
+.tk-note-actions {padding-top:12px;flex-shrink:0;border-top:1px solid var(--background-modifier-border);flex-wrap:wrap;}
+.tk-note-empty {color:var(--text-muted);}
+.tk-attach-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.tk-attach-hint {font-size:var(--font-ui-smaller);color:var(--text-muted);}
+.tk-hidden-file-input {display:none!important;}
+
+
+@media (max-width:750px){
+  .modal.ec-calendar-modal{width:calc(100vw - 16px);max-width:calc(100vw - 16px);padding:10px 12px;}
+  .ec-calendar-modal .tk-root{padding:8px 3px;}
+  .modal.ec-note-modal{padding:14px;}
+}
+
+/* Mini month navigation, with permanently visible ISO calendar week numbers.
+   Week numbers have no `title` tooltips. */
+.tk-calendar-layout {display:flex;flex:1;gap:22px;min-height:0;min-width:0;container-type:inline-size;}
+.tk-mini-calendar {width:196px;flex:0 0 196px;align-self:flex-start;padding:4px 15px 14px 0;border-right:1px solid var(--background-modifier-border);user-select:none;}
+.tk-mini-heading {display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:34px;margin-bottom:7px;}
+.tk-mini-title {font-size:var(--font-ui-small);font-weight:600;white-space:nowrap;color:var(--text-normal);}
+.tk-mini-nav {background:transparent;border:0;color:var(--text-muted);padding:3px 4px;cursor:pointer;border-radius:var(--radius-s);font-size:20px;line-height:1.15;box-shadow:none;}
+.tk-mini-nav:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
+.tk-mini-grid {display:grid;grid-template-columns:24px repeat(7,minmax(0,1fr));grid-auto-rows:25px;align-items:center;gap:2px 1px;}
+.tk-mini-label {text-align:center;color:var(--text-muted);font-size:10px;font-weight:500;}
+.tk-mini-label:first-child {color:var(--text-faint);}
+.tk-mini-day,.tk-mini-week {border:0;box-shadow:none;background:transparent;border-radius:5px;min-width:0;min-height:24px;padding:0;line-height:1.2;color:var(--text-normal);font-size:11px;cursor:pointer;position:relative;}
+.tk-mini-week {color:var(--text-faint);font-size:10px;text-align:center;}
+.tk-mini-day.is-other {color:var(--text-faint);}
+.tk-mini-day.is-range {background:var(--background-modifier-hover);}
+.tk-mini-day.is-selected {outline:1px solid var(--interactive-accent);outline-offset:-1px;}
+.tk-mini-day.is-today {font-weight:700;color:var(--interactive-accent);}
+.tk-mini-day.has-event::after {content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:var(--interactive-accent);bottom:1px;left:calc(50% - 1.5px);}
+.tk-mini-day:hover,.tk-mini-week:hover {background:var(--background-secondary-alt);}
+.tk-mini-day:focus-visible,.tk-mini-week:focus-visible,.tk-mini-nav:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:0;}
+@container (max-width:870px) {.tk-mini-calendar {display:none;} .tk-calendar-layout {gap:0;}}
+.tk-calendar-layout>.tk-calendar {flex:1;min-width:0;min-height:0;}
+
+
+/* 0.1.6: enlarged, light and restrained mini-month card. Theme tokens retain
+   dark-theme compatibility; no global Obsidian selectors. */
+.tk-calendar-layout {gap:20px;}
+.tk-mini-calendar {
+  width:268px;
+  flex:0 0 268px;
+  padding:14px 12px 16px;
+  border:1px solid var(--background-modifier-border);
+  border-radius:12px;
+  background:var(--background-primary);
+  box-shadow:0 1px 3px rgba(0,0,0,.055);
+  align-self:flex-start;
+  box-sizing:border-box;
+}
+.tk-mini-heading {min-height:38px;margin-bottom:12px;padding:0 1px;}
+.tk-mini-title {font-size:14px;letter-spacing:-.01em;font-weight:650;}
+.tk-mini-nav {
+  display:flex;justify-content:center;align-items:center;
+  width:30px;height:30px;padding:0;
+  border:1px solid transparent;border-radius:8px;font-size:21px;
+}
+.tk-mini-nav:hover {border-color:var(--background-modifier-border);}
+.tk-mini-grid {
+  grid-template-columns:28px repeat(7,minmax(0,1fr));
+  grid-auto-rows:32px;column-gap:2px;row-gap:3px;
+}
+.tk-mini-label {font-size:11px;font-weight:600;color:var(--text-muted);}
+.tk-mini-label:first-child {font-size:9px;letter-spacing:.02em;color:var(--text-faint);}
+.tk-mini-day,.tk-mini-week {
+  width:100%;min-height:30px;
+  border-radius:7px;font-size:12px;
+  line-height:1.2;transition:background-color .12s ease;
+}
+.tk-mini-week {font-size:11px;color:var(--text-muted);}
+.tk-mini-day.is-other {color:var(--text-faint);}
+.tk-mini-day.is-range {background:var(--background-secondary);}
+.tk-mini-day.is-selected {outline:1px solid var(--interactive-accent);outline-offset:-1px;}
+.tk-mini-day.has-event::after {width:4px;height:4px;left:calc(50% - 2px);bottom:1px;}
+.tk-mini-day:hover,.tk-mini-week:hover {background:var(--background-modifier-hover);}
+@container (max-width:870px) {.tk-mini-calendar {display:none;}.tk-calendar-layout {gap:0;}}
+
+
+/* 0.1.6: A normal-sized event editor, never the calendar's full-screen size.
+   Width is isolated to this single modal and respects Obsidian themes. */
+.modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
+  --modal-max-width: none;
+  width: min(570px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+  height: auto !important;
+  max-height: calc(100vh - 32px) !important;
+  box-sizing: border-box;
+  padding: 20px 24px;
+  overflow: auto;
+}
+.ec-event-edit-modal .modal-content {
+  width:100%;max-width:100%;margin:0;overflow:visible;
+}
+.ec-event-edit-modal .tk-event-modal {gap:12px;}
+.ec-event-edit-modal .tk-field textarea {min-height:105px;}
+@media (max-width:600px) {
+  .modal.ec-event-edit-modal,.modal-container.ec-event-edit-modal{padding:14px 16px;}
+  .ec-event-edit-modal .tk-form-row{gap:9px;}
+}
+
+/* 0.1.7 – Terminmaske 800px, unabhängig von der Kalenderfensterbreite. */
+.modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
+  width: min(800px, calc(100vw - 32px)) !important;
+  max-width: calc(100vw - 32px) !important;
+}
+
+/* Slight weekend shading for month and time-grid views. The selector is
+   limited to this plugin and uses an alpha grey suitable for light/dark mode. */
+.tk-root .tk-calendar .fc-day-sat,
+.tk-root .tk-calendar .fc-day-sun {
+  background-color: rgba(127,127,127,.075);
+}
+.tk-root .tk-calendar .fc-daygrid-day.fc-day-sat,
+.tk-root .tk-calendar .fc-daygrid-day.fc-day-sun {
+  background-color: rgba(127,127,127,.075);
+}
+.tk-root .tk-calendar .fc-daygrid-day-frame {
+  position:relative;
+}
+/* Date numbers are clearly visible, including days in adjacent months. */
+.tk-root .tk-calendar .fc-daygrid-day-number {
+  font-size:16px;
+  font-weight:550;
+  line-height:1.25;
+  padding:7px 9px;
+}
+.tk-root .tk-calendar .fc-day-today .fc-daygrid-day-number {
+  min-width:30px;
+  height:30px;
+  padding:5px;
+}
+/* Week numbers directly inside each Monday square, with zero hit target and
+   no title/ARIA tooltip. Leave the date number on the opposite side. */
+.tk-root .tk-calendar .tk-main-week-cell { position:relative; }
+.tk-root .tk-calendar .tk-main-week-cell .fc-daygrid-day-top { justify-content:flex-end; }
+.tk-root .tk-calendar .tk-main-week-number {
+  position:absolute;
+  top:9px;
+  left:9px;
+  z-index:1;
+  font-size:11px;
+  font-weight:600;
+  line-height:1.4;
+  color:var(--text-muted);
+  pointer-events:none;
+  user-select:none;
+}
+/* Mini calendar shares subdued weekend styling without affecting selection. */
+.tk-mini-calendar .tk-mini-day.is-weekend:not(.is-selected):not(.is-today):not(.is-range),
+.tk-mini-calendar .tk-mini-label.is-weekend {
+  background:rgba(127,127,127,.075);
+}
+.tk-mini-calendar .tk-mini-label.is-weekend {border-radius:5px;}
+
+/* FullCalendar v7's internal class names are generated. These classes are
+   added in dayCellDidMount/dayHeaderDidMount and reliably survive updates. */
+.tk-root .tk-calendar [role="cell"].tk-weekend-day,
+.tk-root .tk-calendar .tk-weekend-header {
+  background-color:rgba(127,127,127,.09) !important;
+}
+.tk-root .tk-calendar .tk-main-day-number {
+  font-size:17px !important;
+  font-weight:550 !important;
+  line-height:1.25 !important;
+  padding:6px 9px !important;
+}
+.tk-root .tk-calendar .tk-main-week-cell > [role="presentation"]:first-child {
+  justify-content:flex-end;
+}
+
+/* 0.1.8: Larger, quiet mini-month. Days remain a clean white grid rather
+   than a wall of grey rounded tiles. Only states, weekends and hover tint. */
+.tk-calendar-layout {gap:24px;}
+.tk-mini-calendar {
+  width:348px;
+  flex:0 0 348px;
+  padding:18px 17px 20px;
+  background:var(--background-primary);
+  border:1px solid var(--background-modifier-border);
+  border-radius:9px;
+  box-shadow:0 1px 4px rgba(0,0,0,.035);
+}
+.tk-mini-heading {
+  min-height:38px;
+  margin:0 0 14px;
+  padding:0 0 13px;
+  border-bottom:1px solid var(--background-modifier-border);
+}
+.tk-mini-title {font-size:16px;font-weight:600;letter-spacing:-.012em;}
+.tk-mini-nav {
+  width:30px;height:30px;
+  border-radius:5px;
+  background:transparent;
+  font-size:23px;
+}
+.tk-mini-nav:hover {background:var(--background-modifier-hover);}
+.tk-mini-grid {
+  grid-template-columns:30px repeat(7,minmax(0,1fr));
+  grid-auto-rows:39px;
+  column-gap:2px;
+  row-gap:2px;
+}
+.tk-mini-label {
+  font-size:12px;
+  font-weight:600;
+  background:transparent;
+  border-radius:0;
+}
+.tk-mini-label:first-child {font-size:10px;letter-spacing:.03em;}
+.tk-mini-day,.tk-mini-week {
+  min-height:37px;height:37px;
+  border-radius:3px;
+  font-size:14px;
+  font-weight:400;
+  background:transparent;
+  transition:background-color .12s ease;
+}
+.tk-mini-week {
+  font-size:12px;
+  font-weight:500;
+  color:var(--text-muted);
+  background:transparent;
+  border-radius:3px;
+}
+.tk-mini-day.is-other {color:var(--text-faint);background:transparent;}
+.tk-mini-day.is-range {background:transparent;}
+.tk-mini-day.is-weekend:not(.is-selected):not(.is-today),
+.tk-mini-label.is-weekend {background:rgba(127,127,127,.045);border-radius:3px;}
+.tk-mini-day.is-selected {
+  background:var(--background-secondary);
+  outline:1px solid var(--interactive-accent);
+  outline-offset:-1px;
+  font-weight:600;
+  border-radius:4px;
+}
+.tk-mini-day.is-today {
+  color:var(--interactive-accent);
+  font-weight:700;
+}
+.tk-mini-day.has-event::after {
+  width:4px;height:4px;left:calc(50% - 2px);bottom:3px;
+}
+.tk-mini-day:hover,.tk-mini-week:hover {background:var(--background-modifier-hover);}
+.tk-mini-day:focus-visible,.tk-mini-week:focus-visible,.tk-mini-nav:focus-visible {
+  outline:2px solid var(--interactive-accent);outline-offset:0;
+}
+@container (max-width:950px) { .tk-mini-calendar {display:none;} .tk-calendar-layout {gap:0;} }
+/* Weekend header remains plain text; only weekend date cells get a faint wash. */
+.tk-mini-calendar .tk-mini-label.is-weekend {
+  background:transparent;
+  border-radius:0;
+}
+
+
+/* 0.1.9: clearer event chips in the month grid. */
+.tk-root .tk-calendar .fc-daygrid-event,.tk-root .tk-calendar .tk-event{border-color:var(--background-modifier-border-hover, var(--background-modifier-border));}
+.tk-root .tk-calendar .fc-daygrid-more-link{cursor:pointer;border-radius:4px;}
+.tk-root .tk-calendar .fc-daygrid-more-link:hover{background:var(--background-modifier-hover);color:var(--text-normal);}
+
+/* Larger interactive area for time pickers while preserving manual entry. */
+.tk-time-wrap{position:relative;width:100%;}
+.tk-time-wrap input{position:relative;z-index:1;padding-right:38px;}
+.tk-time-picker-hit{position:absolute;z-index:2;top:1px;bottom:1px;left:92px;right:1px;border:0;background:transparent;cursor:pointer;border-radius:var(--radius-s);}
+.tk-time-picker-hit:hover{background:var(--background-modifier-hover);opacity:.35;}
+.tk-time-picker-hit:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:1px;}
+
+/* Modal list for hidden day events from "+ weitere x". */
+.modal.ec-day-events-modal{--modal-max-width:none;width:min(560px,calc(100vw - 40px));max-width:calc(100vw - 40px)!important;max-height:min(82vh,900px);padding:20px 24px;overflow:hidden;}
+.ec-day-events-modal .modal-content{display:flex;flex-direction:column;min-height:0;max-height:calc(82vh - 40px);}
+.tk-day-events-modal{display:flex;flex-direction:column;min-height:0;}
+.tk-daylist-title{margin:0 0 14px;line-height:1.3;}
+.tk-daylist{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto;padding:2px 2px 10px;}
+.tk-daylist-item{display:block;text-align:left;padding:10px 12px;border:1px solid var(--background-modifier-border);border-radius:8px;background:var(--background-primary);cursor:pointer;box-shadow:none;}
+.tk-daylist-item:hover{background:var(--background-modifier-hover);border-color:var(--background-modifier-border-hover,var(--background-modifier-border));}
+.tk-daylist-main{display:flex;gap:10px;align-items:flex-start;}
+.tk-daylist-time{min-width:88px;color:var(--text-muted);font-size:var(--font-ui-small);font-weight:600;}
+.tk-daylist-name{color:var(--text-normal);font-size:var(--font-ui-medium);line-height:1.35;}
+
+/* Week numbers outside the month grid via FullCalendar's dedicated column. */
+.tk-root .tk-calendar .fc .fc-daygrid-week-number,
+.tk-root .tk-calendar .fc .fc-scrollgrid-sync-inner .fc-daygrid-week-number{color:var(--text-muted);font-size:11px;font-weight:600;text-decoration:none;}
+.tk-root .tk-calendar .fc .fc-daygrid-week-number a{text-decoration:none;color:inherit;pointer-events:none;}
+.tk-root .tk-calendar .fc .fc-daygrid-week-number,
+.tk-root .tk-calendar .fc .fc-daygrid-week-number-header{background:var(--background-primary);}
+.tk-root .tk-calendar .fc .fc-daygrid-week-number-header .fc-scrollgrid-sync-inner{padding-left:8px;padding-right:8px;}
+.tk-root .tk-calendar .fc .fc-daygrid-week-number{padding-top:10px;padding-left:8px;padding-right:8px;min-width:56px;}
+/* remove legacy inline Monday KW labels */
+.tk-root .tk-calendar .tk-main-week-number,.tk-root .tk-calendar .tk-main-week-cell{display:contents;}
+
+
+/* Event Calendar 0.1.10 – explicit #999 event outlines, as requested. */
+.tk-root .tk-calendar .tk-event,
+.tk-root .tk-calendar .fc-daygrid-event.tk-event {
+  border:1px solid #999999 !important;
+}
+
+/* Center time/title groups within each row of the "+ weitere" dialog. */
+.ec-day-events-modal .tk-daylist-item {text-align:center;}
+.ec-day-events-modal .tk-daylist-main {justify-content:center;align-items:center;}
+.ec-day-events-modal .tk-daylist-time {min-width:0;flex:0 0 auto;}
+.ec-day-events-modal .tk-daylist-name {flex:0 1 auto;text-align:center;}
+
+/* Large transparent click target on native time input, independent of host
+   button styles. Render just one clock icon at the right edge. */
+.ec-event-edit-modal .tk-time-wrap input[type="time"] {
+  border-radius:var(--input-radius,8px) !important;
+  padding-right:44px !important;
+  box-sizing:border-box;
+}
+.ec-event-edit-modal .tk-time-wrap input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity:0 !important;pointer-events:none !important;
+}
+.ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit {
+  position:absolute;z-index:3;left:110px;right:2px;top:2px;bottom:2px;
+  display:flex;align-items:center;justify-content:flex-end;
+  padding:0 12px 0 0;margin:0;min-height:0;height:auto;width:auto;
+  border:none !important; border-radius:0 6px 6px 0 !important;
+  background:transparent !important;box-shadow:none !important;
+  outline-offset:-2px;appearance:none;cursor:pointer;
+}
+.ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit:hover {
+  opacity:1 !important;background:transparent !important;box-shadow:none !important;
+}
+.ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit:active {background:transparent !important;}
+.ec-event-edit-modal .tk-time-clock-icon {
+  width:19px;height:19px;stroke:var(--text-muted);fill:none;
+  stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  pointer-events:none;flex:0 0 19px;
+}
+
+/* A separate week-number gutter next to (not inside) the seven-day grid.
+   Individual row offsets come from actual FullCalendar row measurements. */
+.tk-calendar-layout > .tk-main-calendar-wrap {
+  display:flex;flex:1;min-width:0;min-height:0;position:relative;
+}
+.tk-main-calendar-wrap > .tk-calendar {flex:1;min-width:0;min-height:0;}
+.tk-month-week-gutter {display:none;flex:0 0 59px;width:59px;position:relative;}
+.tk-main-calendar-wrap.tk-has-week-gutter > .tk-month-week-gutter {display:block;}
+.tk-week-gutter-row {
+  position:absolute;left:0;right:0;box-sizing:border-box;
+  display:flex;align-items:flex-start;justify-content:center;
+  padding-top:12px;white-space:nowrap;
+  background:var(--background-primary);color:var(--text-muted);
+  font-size:11px;font-weight:600;line-height:1.3;
+  border-left:1px solid var(--background-modifier-border);
+  border-bottom:1px solid var(--background-modifier-border);
+}
+.tk-main-calendar-wrap.tk-has-week-gutter .tk-week-gutter-row:first-child {
+  border-top:1px solid var(--background-modifier-border);
+}
+
+
+/* 0.1.11: date and time are the same control family, including focus,
+   a generously clickable picker area and a right-aligned icon. */
+.ec-event-edit-modal .tk-picker-wrap {position:relative;width:100%;}
+.ec-event-edit-modal .tk-picker-wrap input[type="date"],
+.ec-event-edit-modal .tk-picker-wrap input[type="time"] {
+  display:block;width:100%;min-height:34px;box-sizing:border-box;
+  border:1px solid var(--text-muted, #666) !important;
+  border-radius:var(--input-radius,8px) !important;
+  padding-right:44px !important;
+  background:var(--background-primary);
+}
+.ec-event-edit-modal .tk-picker-wrap input[type="date"]::-webkit-calendar-picker-indicator,
+.ec-event-edit-modal .tk-picker-wrap input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity:0!important;pointer-events:none!important;
+}
+.ec-event-edit-modal .tk-picker-wrap .tk-picker-hit {
+  position:absolute;z-index:3;top:2px;right:2px;bottom:2px;
+  height:auto;width:auto;min-height:0;margin:0;
+  display:flex;justify-content:flex-end;align-items:center;
+  border:0!important;border-radius:0 6px 6px 0!important;
+  padding:0 10px 0 0;
+  background:transparent!important;box-shadow:none!important;
+  appearance:none;cursor:pointer;
+}
+.ec-event-edit-modal .tk-picker-wrap .tk-time-picker-hit {left:min(110px,36%);}
+.ec-event-edit-modal .tk-picker-wrap .tk-date-picker-hit {left:min(164px,46%);}
+.ec-event-edit-modal .tk-picker-wrap .tk-picker-hit:hover,
+.ec-event-edit-modal .tk-picker-wrap .tk-picker-hit:active {background:transparent!important;box-shadow:none!important;opacity:1!important;}
+.ec-event-edit-modal .tk-picker-wrap .tk-picker-icon {
+  width:19px;height:19px;flex:0 0 19px;
+  stroke:var(--text-muted);fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+}
+.ec-event-edit-modal .tk-picker-wrap:focus-within input {outline:1px solid var(--text-normal);outline-offset:0;}
+
+/* Only appointment days receive a grey fill in the mini-calendar. The
+   current day stays blue; selection is a blue outline, without a grey fill
+   unless that date actually contains an event. */
+.tk-mini-calendar .tk-mini-day,
+.tk-mini-calendar .tk-mini-day.is-range,
+.tk-mini-calendar .tk-mini-day.is-selected,
+.tk-mini-calendar .tk-mini-day.is-other,
+.tk-mini-calendar .tk-mini-day.is-weekend:not(.is-selected):not(.is-today):not(.is-range) {background:transparent;}
+.tk-mini-calendar .tk-mini-day.has-event,
+.tk-mini-calendar .tk-mini-day.has-event.is-weekend:not(.is-selected):not(.is-today):not(.is-range) {
+  background:var(--background-secondary);
+}
+.tk-mini-calendar .tk-mini-day.has-event::after {display:none;}
+.tk-mini-calendar .tk-mini-day.is-selected {outline:1px solid var(--interactive-accent);outline-offset:-1px;}
+.tk-mini-calendar .tk-mini-day:hover {background:var(--background-modifier-hover);}
+
+/* Obsidian appends tooltip overlays outside the plugin's modal. The plugin
+   gives them this class only while the pointer is over its own interface. */
+.tooltip.ec-tooltip-suppressed,
+[role="tooltip"].ec-tooltip-suppressed {display:none!important;}
+
+
+/* 0.1.12: requested precise mini-month palette and uniform controls. */
+.tk-mini-calendar .tk-mini-day.has-event,
+.tk-mini-calendar .tk-mini-day.has-event.is-other,
+.tk-mini-calendar .tk-mini-day.has-event.is-selected,
+.tk-mini-calendar .tk-mini-day.has-event.is-today,
+.tk-mini-calendar .tk-mini-day.has-event.is-weekend:not(.is-selected):not(.is-today):not(.is-range),
+.tk-mini-calendar .tk-mini-day.has-event:hover {background-color:#e0e0e0 !important;}
+.tk-mini-calendar .tk-mini-week,
+.tk-mini-calendar .tk-mini-week:hover {
+  background-color:#f0f0f0 !important;
+  font-weight:300 !important;
+}
+.tk-mini-calendar .tk-mini-nav {
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid #cccccc !important;
+  border-radius:5px; padding:0;
+  line-height:1;box-shadow:none;
+}
+.tk-mini-calendar .tk-mini-nav-icon {
+  display:block;width:18px;height:18px;flex:0 0 18px;
+  stroke:currentColor;stroke-width:2.25;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
+}
+/* Consistent subtle outlines on previous/next, Today, view selector and New. */
+.tk-root .tk-navigation .tk-button {border:1px solid #cccccc !important;}
+.tk-root .tk-navigation .tk-button:hover {border-color:#cccccc !important;}
+
+/* Native date field includes an unwanted leading inset (macOS Chromium).
+   Keep the editable date segments at the left edge without touching the
+   right-hand picker hit target or its custom calendar icon. */
+.ec-event-edit-modal .tk-date-wrap input[type="date"] {
+  padding-left:0 !important; text-indent:0 !important;
+}
+.ec-event-edit-modal .tk-date-wrap input[type="date"]::-webkit-datetime-edit {
+  padding:0 !important;margin:0 !important;
+}
+.ec-event-edit-modal .tk-date-wrap input[type="date"]::-webkit-datetime-edit-fields-wrapper {
+  padding:0 !important;margin:0 !important;
+}
+
+/* 0.1.12: a restrained, lighter primary action in the event editor.
+   Scope to Save only: Edit/Install and Obsidian-global buttons stay themed. */
+.ec-event-edit-modal .tk-form-actions button.tk-save-button {
+  background-color:#d6e8fb !important;
+  border:1px solid #9bbfe4 !important;
+  color:#164977 !important;
+  box-shadow:none !important;
+  border-radius:var(--button-radius, 8px);
+}
+.ec-event-edit-modal .tk-form-actions button.tk-save-button:hover:not(:disabled) {
+  background-color:#c4dcf6 !important;
+  border-color:#8bb7df !important;
+}
+.ec-event-edit-modal .tk-form-actions button.tk-save-button:active:not(:disabled) {
+  background-color:#b4d1f1 !important;
+}
+.ec-event-edit-modal .tk-form-actions button.tk-save-button:disabled {opacity:.55;cursor:default;}
+
+
+/* 0.1.13: consistent geometry for title and the date/time editors.
+   The editable native segments remain on the left, with a transparent
+   pick-target starting just after their text. No new background overlay. */
+.ec-event-edit-modal .tk-field > input[type="text"] {
+  box-sizing:border-box;
+  border:1px solid var(--text-muted, #666) !important;
+  border-radius:8px !important;
+  padding-left:10px !important;
+}
+.ec-event-edit-modal .tk-picker-wrap input[type="date"],
+.ec-event-edit-modal .tk-picker-wrap input[type="time"] {
+  padding-left:10px !important;
+  border-radius:8px !important;
+}
+.ec-event-edit-modal .tk-picker-wrap .tk-time-picker-hit {left:74px !important;}
+.ec-event-edit-modal .tk-picker-wrap .tk-date-picker-hit {left:132px !important;}
+
+
+/* 0.1.14 – individual view buttons and distinct New action. */
+.tk-root .tk-navigation .tk-view-buttons {
+  gap:8px;
+}
+.tk-root .tk-navigation .tk-add-group {
+  display:flex;
+  align-items:center;
+  padding-left:14px;
+  margin-left:11px;
+  border-left:1px solid #cccccc;
+}
+.tk-root .tk-navigation .tk-add-group .tk-add {margin-left:0;}
+@media (max-width:800px){
+  .tk-root .tk-navigation .tk-view-buttons{gap:5px;}
+  .tk-root .tk-navigation .tk-add-group{padding-left:9px;margin-left:6px;}
+}
+
+/* 0.1.14 – full-day list rows: right-aligned text, vertically centred
+   against the entire entry height (rather than resting at the bottom). */
+.ec-day-events-modal .tk-daylist-item {
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  width:100%;
+  min-height:42px;
+  padding:8px 14px;
+  text-align:right;
+}
+.ec-day-events-modal .tk-daylist-main {
+  box-sizing:border-box;
+  display:flex;
+  flex:1 1 auto;
+  align-items:center;
+  justify-content:flex-end;
+  width:100%;
+  gap:12px;
+  line-height:1.35;
+}
+.ec-day-events-modal .tk-daylist-time {
+  min-width:0;
+  flex:0 0 auto;
+  align-self:center;
+  text-align:right;
+  line-height:1.35;
+}
+.ec-day-events-modal .tk-daylist-name {
+  flex:0 1 auto;
+  align-self:center;
+  min-width:0;
+  text-align:right;
+  line-height:1.35;
+}
+
+/* 0.1.15: Obsidian's focused text input has an extra shadow/ring. Keep the
+   uniform 1px control border, suppress only the title-field focus shadow. */
+.ec-event-edit-modal .tk-field > input[type="text"],
+.ec-event-edit-modal .tk-field > input[type="text"]:focus,
+.ec-event-edit-modal .tk-field > input[type="text"]:focus-visible {
+  box-shadow:none !important;
+  outline:none !important;
+}
+
+/* EC 0.1.17: the same 1px vertical / 5px horizontal margin on all
+   event bars in MONTH and WEEK, not the separate day view. Apply to the
+   event itself rather than the FC positioned wrapper so drag/resize remain intact. */
+.tk-root .tk-calendar .tk-month-event,
+.tk-root .tk-calendar .tk-week-event {
+  margin: 1px 5px !important;
+  box-sizing: border-box;
+}
+
+
+/* 0.1.16 – Day-list text is left-aligned as one group, not centred/right;
+   both time and title remain vertically centred in the entire grey row. */
+.ec-day-events-modal .tk-daylist-item {
+  justify-content:flex-start;
+  text-align:left;
+}
+.ec-day-events-modal .tk-daylist-main {
+  justify-content:flex-start;
+  text-align:left;
+}
+.ec-day-events-modal .tk-daylist-time {
+  min-width:102px;
+  text-align:left;
+}
+.ec-day-events-modal .tk-daylist-name {
+  text-align:left;
+}
+
+
+/* EC 0.1.18 – visually detach ISO calendar weeks from actual day cells.
+   Retain existing #f0f0f0 backgrounds, font-weight 300 and all controls.
+   A single continuous hairline is independent of individual row heights. */
+.tk-mini-calendar .tk-mini-grid {
+  position:relative;
+  grid-template-columns:34px repeat(7,minmax(0,1fr));
+}
+.tk-mini-calendar .tk-mini-grid::before {
+  content:"";
+  position:absolute;
+  left:37px;
+  top:0;
+  bottom:0;
+  width:1px;
+  background:#dddddd;
+  pointer-events:none;
+  z-index:1;
+}
+/* A subtle eight-pixel breathing space after the week column. This affects
+   Monday's visible date only, without changing the grid's column sequence. */
+.tk-mini-calendar .tk-mini-grid > :nth-child(8n + 2) {
+  margin-left:6px;
+  width:calc(100% - 6px);
+}
+.tk-mini-calendar .tk-mini-week {
+  font-size:11px;
+  font-weight:300 !important;
+  color:var(--text-muted);
+}
+.tk-mini-calendar .tk-mini-label:first-child {
+  font-weight:400;
+  color:var(--text-faint);
+}
+
+
+/* EC 0.1.19 – more whitespace around the mini-calendar week-number divider
+   and a uniform, slightly stronger line colour. Scoped to the mini-month. */
+.tk-mini-calendar {
+  border-color:#d4d4d4;
+}
+.tk-mini-calendar .tk-mini-heading {
+  border-bottom-color:#d4d4d4;
+}
+.tk-mini-calendar .tk-mini-grid {
+  grid-template-columns:42px repeat(7,minmax(0,1fr));
+}
+.tk-mini-calendar .tk-mini-grid::before {
+  left:43px;
+  background:#d4d4d4;
+}
+/* 13 px of air before the line; 11 px after it (at the Monday cells). */
+.tk-mini-calendar .tk-mini-week {
+  width:calc(100% - 12px);
+}
+.tk-mini-calendar .tk-mini-grid > :nth-child(8n + 2) {
+  margin-left:10px;
+  width:calc(100% - 10px);
+}
+
+
+/* EC 0.1.20 – make KW a typographic column, matching the user's model.
+   Each week number shares the exact grid-column centre with the KW heading.
+   Keep the independent #d4d4d4 divider and the existing Monday spacing.
+   The latest design replaces the prior #f0f0f0 KW tiles with plain text. */
+.tk-mini-calendar .tk-mini-week,
+.tk-mini-calendar .tk-mini-week:hover {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:100%;
+  margin:0;
+  padding:0;
+  border:0;
+  border-radius:0;
+  background:transparent !important;
+  background-color:transparent !important;
+  box-shadow:none;
+  text-align:center;
+  font-size:11px;
+  font-weight:300 !important;
+  color:var(--text-muted);
+}
+.tk-mini-calendar .tk-mini-week:focus-visible {
+  outline:2px solid var(--interactive-accent);
+  outline-offset:-2px;
+  border-radius:2px;
+}
+
+
+/* 0.1.21 – clearer spacing in main navigation. */
+.tk-root .tk-navigation .tk-nav-prev {margin-right:7px;}
+.tk-root .tk-navigation .tk-nav-next {margin-right:11px;}
+@media (max-width:800px){
+  .tk-root .tk-navigation .tk-nav-prev {margin-right:5px;}
+  .tk-root .tk-navigation .tk-nav-next {margin-right:7px;}
+}
+
+/* 0.1.22 – ZIP updater aligned to Visual Navigator 0.1.208. */
+
+
+
+
+
+
+
+
+/* 0.1.23 — enlarge the actual FullCalendar weekday headings, not mini-month labels.
+   FC 7 uses generated CSS classes, so tag rendered day headers via dayHeaderDidMount. */
+.tk-root .tk-calendar .tk-main-weekday-header [aria-hidden="true"],
+.tk-root .tk-calendar .tk-main-weekday-header [aria-hidden="true"] *,
+.tk-root .tk-calendar .tk-main-weekday-header {
+  font-size:18px !important;
+}
+
+/* A viewport below 1600 px cannot comfortably fit the mini month and 7 main
+   columns. Hide only the mini month and reclaim the entire horizontal space. */
+@media (max-width:1599px){
+  .tk-root .tk-calendar-layout .tk-mini-calendar {display:none !important;}
+  .tk-root .tk-calendar-layout {gap:0 !important;}
+}
+
+
+/* 0.1.26: Touch layout, scoped to the mobile Obsidian host. */
+body.is-mobile .tk-root { padding: 8px; min-width: 0; }
+body.is-mobile .tk-header { flex-direction: column; align-items: stretch; gap: 6px; margin-bottom: 8px; }
+body.is-mobile .tk-heading-area { min-width: 0; }
+body.is-mobile .tk-title { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+body.is-mobile .tk-root .tk-navigation { display: flex; flex-wrap: wrap; gap: 4px; width: 100%; }
+body.is-mobile .tk-root .tk-navigation .tk-button { min-width: 44px; min-height: 44px; margin: 0; padding: 6px 8px; font-size: 14px; }
+body.is-mobile .tk-root .tk-navigation .tk-view-buttons,
+body.is-mobile .tk-root .tk-navigation .tk-add-group { display: flex; gap: 4px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
+body.is-mobile .tk-root .tk-navigation .tk-view-buttons { flex-basis: 100%; }
+body.is-mobile .tk-root .tk-calendar .tk-main-weekday-header,
+body.is-mobile .tk-root .tk-calendar .tk-main-weekday-header [aria-hidden="true"],
+body.is-mobile .tk-root .tk-calendar .tk-main-weekday-header [aria-hidden="true"] * { font-size: 12px !important; }
+body.is-mobile .tk-main-calendar-wrap.tk-has-week-gutter > .tk-month-week-gutter { flex-basis: 26px; width: 26px; }
+body.is-mobile .tk-week-gutter-row { font-size: 9px; }
+body.is-mobile .tk-root .tk-calendar .tk-main-day-number { font-size: 12px; padding: 3px; }
+body.is-mobile .tk-root .tk-calendar .tk-month-event { font-size: 11px; }
+body.is-mobile .modal.ec-event-edit-modal { padding: 12px; overflow: auto; max-height: calc(100% - 16px) !important; }
+body.is-mobile .ec-event-edit-modal .tk-form-row { flex-direction: column; grid-template-columns: minmax(0,1fr); }
+body.is-mobile .ec-event-edit-modal .tk-field { min-width: 0; width: 100%; }
+body.is-mobile .ec-event-edit-modal input,
+body.is-mobile .ec-event-edit-modal textarea { box-sizing: border-box; width: 100%; max-width: 100%; min-width: 0; font-size: 16px; }
+body.is-mobile .ec-event-edit-modal input[type="checkbox"] { width: auto; }
+body.is-mobile .ec-event-edit-modal button,
+body.is-mobile .ec-note-modal button,
+body.is-mobile .ec-day-events-modal button { min-height: 44px; white-space: normal; }
+body.is-mobile .tk-form-actions,body.is-mobile .tk-attach-row { flex-wrap: wrap; }
+body.is-mobile .ec-event-edit-modal .tk-picker-wrap .tk-picker-hit { left: auto !important; right: 0; min-width: 44px; }
+body.is-mobile .ec-note-modal .tk-note-title,body.is-mobile .ec-day-events-modal h2 { overflow-wrap: anywhere; }
+
+/* 0.1.27: One mobile scroll surface includes the heading and the whole grid.
+   A short landscape viewport must not compress six calendar weeks to a sliver. */
+body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"] .view-content.tk-root,
+body.is-mobile .tk-root {
+  box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+}
+body.is-mobile .tk-header {
+  flex: 0 0 auto;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-bottom: 6px;
+}
+body.is-mobile .tk-heading-area { flex: 0 1 auto; }
+body.is-mobile .tk-root .tk-navigation { width: auto; max-width: 100%; }
+body.is-mobile .tk-root .tk-navigation .tk-view-buttons { flex-basis: auto; }
+body.is-mobile .tk-root .tk-calendar-layout {
+  flex: 0 0 auto;
+  min-height: 480px;
+  height: 480px;
+  height: max(480px, calc(100dvh - 180px));
+}
+
+body.is-mobile .modal.ec-calendar-modal {padding:4px;margin:4px;inset:0;min-width:0;}
+body.is-mobile .ec-calendar-modal .modal-content {margin:0;padding:0;}
+body.is-mobile .ec-calendar-modal .tk-header {padding-inline-end:40px;}
+body.is-mobile .ec-calendar-modal .ec-calendar-resize {display:none;}
+
+/* 0.1.29: FullCalendar 7 generates CSS names; mark today through its actual
+   render hooks and use an inset outline without changing the grid geometry. */
+.tk-root .tk-calendar .tk-today-day {outline:2px solid var(--interactive-accent,#2862bc)!important;outline-offset:-2px;}
+
+/* Suite: safe mobile calendar bounds and compact navigation/month grid. */
+body.is-mobile .modal-container.ec-calendar-host {padding:0!important;}
+body.is-mobile .modal.ec-calendar-modal {
+  --ec-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
+  --ec-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+  position:absolute!important;
+  inset:auto!important;top:calc(var(--ec-safe-top) + 4px)!important;left:4px!important;
+  margin:0!important;padding:4px!important;
+}
+body.is-mobile .ec-calendar-modal :is(.modal-close-button,.modal-header-button) {
+  top:4px!important;right:4px!important;width:36px;height:36px;
+  min-width:36px;min-height:36px;padding:4px;
+}
+body.is-mobile .ec-calendar-modal .tk-header {padding-inline-end:40px;}
+body.is-mobile .tk-root .tk-navigation .tk-button {
+  height:38px;min-height:38px;padding:3px 7px;line-height:1.2;
+}
+body.is-mobile .tk-root .tk-navigation {gap:3px;}
+body.is-mobile .tk-root .tk-navigation .tk-view-buttons,
+body.is-mobile .tk-root .tk-navigation .tk-add-group {gap:3px;}
+body.is-mobile .tk-root .tk-calendar-layout {
+  min-height:360px;height:max(360px,calc(100dvh - 260px));
+}
+body.is-mobile .ec-calendar-modal .tk-root {padding:4px 2px 12px;}
+
+/* Equal day columns: reserve divider spacing in the KW track, never in Monday. */
+.tk-mini-calendar .tk-mini-grid {grid-template-columns:52px repeat(7,minmax(0,1fr));}
+.tk-mini-calendar .tk-mini-grid > :nth-child(8n + 2) {margin-left:0;width:100%;}
+.tk-mini-calendar .tk-mini-week,
+.tk-mini-calendar .tk-mini-week:hover,
+.tk-mini-calendar .tk-mini-label:first-child {width:42px;}
+/* Today in the month grid is identified by the existing accent outline only. */
+.tk-main-calendar-wrap.tk-has-week-gutter > .tk-calendar {--fc-classic-today:transparent;--fc-today-bg-color:transparent;}
+.tk-root .tk-main-calendar-wrap.tk-has-week-gutter .tk-calendar [role="cell"].tk-today-day {background-color:transparent!important;}
+
+/* Mobile calendar: fixed primary actions, one fluid period-navigation row,
+   and the same 40px period band as the mobile collection title. */
+body.is-mobile .ec-calendar-modal > :is(.modal-close-button,.modal-header-button) {display:none!important;}
+body.is-mobile .tk-mobile-calendar.tk-root {padding:0 0 12px;}
+body.is-mobile .tk-mobile-calendar .tk-header {
+  container-type:inline-size;display:flex;flex-direction:column;align-items:stretch;
+  flex-wrap:nowrap;gap:0;margin:0 0 8px;padding:0;width:100%;
+}
+body.is-mobile .tk-mobile-calendar .tk-mobile-primary {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-height:61px;flex:0 0 auto;padding:8px 4px;border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .tk-mobile-calendar .tk-mobile-primary .tk-button {
+  flex:0 0 auto;height:44px;min-height:44px;margin:0;padding:8px 12px;
+  font-size:var(--font-ui-medium,16px);line-height:1.2;border:1px solid var(--background-modifier-border);color:var(--text-normal);
+}
+body.is-mobile .tk-mobile-calendar .tk-mobile-primary .tk-back {
+  display:inline-flex;align-items:center;justify-content:center;width:44px;min-width:44px;padding:8px;
+}
+body.is-mobile .tk-mobile-calendar .tk-mobile-primary .tk-add {margin-left:auto;}
+body.is-mobile .tk-mobile-calendar .tk-navigation {
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) repeat(2,minmax(0,.65fr));
+  width:100%;max-width:100%;gap:clamp(3px,1cqi,6px);padding:8px 4px;flex-wrap:nowrap;
+  border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .tk-mobile-calendar .tk-navigation .tk-button {
+  width:100%;min-width:0;margin:0;padding:3px clamp(1px,.5cqi,4px);
+  height:clamp(30px,10cqi,38px);min-height:0;font-size:clamp(11px,4cqi,14px);
+  line-height:1.2;white-space:nowrap;
+}
+body.is-mobile .tk-mobile-calendar .tk-heading-area {
+  display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;
+  flex:0 0 auto;padding:6px 12px;border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .tk-mobile-calendar .tk-title {text-align:center;white-space:normal;}
+/* The calendar supplies its own header; Obsidian's empty mobile header
+   otherwise reserves a separate 40px row above the primary actions. */
+body.is-mobile .modal.ec-calendar-modal > .modal-header {display:none!important;}
+/* Mobile notes and calendars are pages, without a dialog frame or scrim. */
+body.is-mobile .modal.ec-calendar-modal {
+  left:0!important;top:var(--ec-safe-top)!important;padding:8px!important;
+  padding-inline-start:calc(8px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)))!important;
+  padding-inline-end:calc(8px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)))!important;
+  background:var(--background-primary,#fff)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+body.is-mobile .modal-container:has(> .modal.ec-calendar-modal) {
+  background:var(--background-primary,#fff)!important;
+}
+body.is-mobile .modal-container:has(> .modal.ec-calendar-modal) > .modal-bg {
+  visibility:hidden!important;
+}
+
+/* The complete mobile calendar page fits its host. FullCalendar owns any
+   necessary scrolling inside a time-grid; the header never scrolls away. */
+body.is-mobile .ec-calendar-modal .tk-mobile-calendar {
+  min-height:0;overflow:hidden;padding-bottom:0;
+}
+body.is-mobile .ec-calendar-modal .tk-mobile-calendar .tk-calendar-layout {
+  flex:1 1 0;min-height:0;height:auto;overflow:hidden;
+}
+
+/* Mobile event editing follows the same opaque page presentation as Calendar. */
+body.is-mobile .modal.ec-event-edit-modal {
+  --ec-event-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
+  --ec-event-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+  position:absolute!important;inset:auto!important;left:0!important;top:var(--ec-event-safe-top)!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;
+  height:calc(100% - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
+  max-height:calc(100% - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
+  min-height:0;margin:0!important;padding:0!important;overflow:hidden;
+  background:var(--background-primary,#fff)!important;border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+body.is-mobile .ec-event-edit-modal > :is(.modal-header,.modal-close-button,.modal-header-button) {display:none!important;}
+body.is-mobile .ec-event-edit-modal > .modal-content {
+  flex:1 1 0;min-height:0;margin:0;padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain;
+  padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+  padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .ec-event-edit-modal .tk-event-mobile-header {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;
+  min-height:61px;padding:8px 16px;border-bottom:1px solid var(--background-modifier-border);
+  padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+  padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .ec-event-edit-modal .tk-event-mobile-header h2 {flex:1;min-width:0;margin:0;text-align:right;}
+body.is-mobile .ec-event-edit-modal .tk-event-back {
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;
+  width:44px;height:44px;min-width:44px;min-height:44px;margin:0;padding:8px;
+  border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);color:var(--text-normal);
+}
+body.is-mobile .ec-event-edit-modal .tk-event-back svg {width:22px;height:22px;}
+body.is-mobile .ec-event-edit-modal :is(.tk-field,.tk-form-row,.tk-checkbox,.tk-form-actions) {flex:0 0 auto;}
+body.is-mobile .ec-event-edit-modal .tk-field textarea {height:72px;min-height:72px;line-height:1.35;}
+body.is-mobile .ec-event-edit-modal .tk-checkbox {min-height:44px;}
+body.is-mobile .ec-event-edit-modal .tk-checkbox > input[type="checkbox"] {
+  --checkbox-size:22px;flex:0 0 22px;width:22px;min-width:22px;height:22px;min-height:22px;margin:0;
+}
+body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal) {
+  background:var(--background-primary,#fff)!important;opacity:1!important;
+  box-shadow:none!important;filter:none!important;backdrop-filter:none!important;
+}
+body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal) > .modal-bg {visibility:hidden!important;}
+body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::before,
+body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::after {display:none!important;}
+
+/* A short mobile month page scrolls as a whole; week/day keep their time grid. */
+@media (orientation:landscape){
+ body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"]{overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;}
+ body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"] .tk-calendar-layout{flex:0 0 auto;min-height:480px;height:max(480px,calc(100dvh - 180px));overflow:visible;}
+}

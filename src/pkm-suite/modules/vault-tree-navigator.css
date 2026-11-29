@@ -1,0 +1,1354 @@
+/* Vault Tree Navigator 0.1.95
+   All selectors are restricted to the plugin's own ItemView. */
+
+.vtn-view-content {
+  padding: 0 !important;
+  overflow: hidden !important;
+}
+
+/* VTN 0.1.92: native Obsidian theme color tokens throughout the view.
+   Keep only non-color VTN parameters (motion timing and tree depth). */
+.vtn-root {
+  --vtn-motion-ms: 240ms;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  /* Inherit the surrounding Obsidian view's base size (as VN does).
+     A fixed 13px base incorrectly scaled relative --font-ui-medium values. */
+  font-size: inherit;
+  line-height: 1.45;
+  font-family: var(--font-interface, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+
+
+/* Native --text-*, --background-* and --interactive-accent values now
+   follow the active Obsidian theme, so separate dark color aliases are
+   unnecessary. Hover/selection/focus functionality is unchanged. */
+
+.vtn-root *, .vtn-root *::before, .vtn-root *::after { box-sizing: border-box; }
+
+.vtn-header {
+  flex: 0 0 auto;
+  padding: 0;
+  background: var(--background-primary);
+}
+
+.vtn-heading {
+  margin: 0 2px 13px;
+  color: var(--text-normal);
+  letter-spacing: normal;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+
+.vtn-search-wrap { position: relative; min-width: 0; margin: 10px 13px; }
+.vtn-search-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--icon-color, var(--text-muted));
+  pointer-events: none;
+}
+.vtn-search-icon svg { width: 20px; height: 20px; stroke-width: 1.9; }
+
+.vtn-root input.vtn-search {
+  width: 100%;
+  height: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 9px 34px 9px 42px;
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: 400;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  outline: none;
+  transition: border-color 150ms, box-shadow 150ms;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.vtn-root input.vtn-search::placeholder { color: var(--text-faint); opacity: 1; }
+.vtn-root input.vtn-search:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 12%, transparent);
+}
+.vtn-root input.vtn-search::-webkit-search-cancel-button { cursor: pointer; }
+
+.vtn-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 5px 9px 14px 11px;
+  border-top: 1px solid var(--background-modifier-border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb-bg, var(--background-modifier-border)) transparent;
+}
+.vtn-tree, .vtn-results { min-width: 0; }
+.vtn-tree[hidden], .vtn-results[hidden] { display: none !important; }
+
+.vtn-item { min-width: 0; }
+.vtn-root button.vtn-row {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  margin: 1px 0;
+  padding: 4px 6px;
+  border-radius: var(--radius-m);
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: 420;
+  line-height: 1.38;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  transition: background-color 125ms, color 125ms;
+}
+.vtn-root button.vtn-row:hover { background: var(--background-modifier-hover); }
+.vtn-root button.vtn-row:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.vtn-root button.vtn-folder-row {
+  font-weight: var(--font-normal, 400);
+  /* Reserve the selected-folder border without changing row dimensions. */
+  border: 1px solid transparent;
+  padding: 3px 5px;
+}
+/* Folder shortcuts only highlight their target in the physical tree;
+   no second tree, drop target, or file selection is created. */
+.vtn-root button.vtn-folder-row.vtn-pin-revealed-folder {
+  background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+  color: var(--text-normal);
+  border-color: var(--text-muted);
+}
+/* Programmatic focus after the shortcut jump must not overlay the
+   grey selection border with the regular blue keyboard focus ring. */
+.vtn-root button.vtn-folder-row.vtn-pin-revealed-folder:focus-visible {
+  outline: 1px solid var(--text-muted);
+  outline-offset: -1px;
+}
+
+/* Keep active-file highlighting dimension-neutral, matching folder rows. */
+.vtn-root button.vtn-file-row {
+  color: var(--text-normal);
+  border: 1px solid transparent;
+  padding: 3px 5px;
+}
+.vtn-root button.vtn-file-row.is-active {
+  border-color: var(--text-muted);
+}
+/* A focused active file should retain the subtle grey selection edge;
+   ordinary keyboard focus and drag/drop target outlines remain unchanged. */
+.vtn-root button.vtn-file-row.is-active:focus-visible {
+  outline: 1px solid var(--text-muted);
+  outline-offset: -1px;
+}
+.vtn-root button.vtn-row.is-active {
+  background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+  color: var(--text-normal);
+  font-weight: 610;
+}
+.vtn-root button.vtn-row.is-active:hover { background: color-mix(in srgb, var(--interactive-accent) 15%, var(--background-primary)); }
+
+.vtn-name { display: block; min-width: 0; flex: 1; padding-right: 2px; }
+/* Folder totals count Markdown notes and Bases recursively; allow room for
+   the number even in narrow panels and truncate only the folder name. */
+.vtn-root button.vtn-folder-row .vtn-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+}
+.vtn-root .vtn-folder-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding-left: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal, 400);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.vtn-chevron {
+  width: 17px;
+  height: 18px;
+  flex: 0 0 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  color: var(--icon-color, var(--text-muted));
+  transform: rotate(0);
+  transform-origin: 6px center;
+  transition: transform var(--vtn-motion-ms) cubic-bezier(.2,.8,.2,1), color 150ms;
+}
+.vtn-chevron svg { width: 13px; height: 13px; stroke-width: 1.75; }
+.vtn-folder.is-expanded > .vtn-folder-row > .vtn-chevron { transform: rotate(90deg); }
+.vtn-root .vtn-file-offset { flex: 0 0 17px; }
+
+/* Animating a CSS-grid track enables a real height transition even when the
+   branch's natural content height is not known ahead of time. */
+.vtn-branch {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows var(--vtn-motion-ms) cubic-bezier(.2,.8,.2,1),
+    opacity calc(var(--vtn-motion-ms) * .72) ease;
+}
+.vtn-branch.is-open { grid-template-rows: 1fr; opacity: 1; }
+.vtn-branch-inner {
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 0 0 12px;
+  padding: 0 0 0 6px;
+  border-left: 1px solid var(--background-modifier-border);
+}
+.vtn-empty-folder {
+  padding: 6px 8px 8px 23px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-faint);
+  font-style: italic;
+}
+.vtn-empty { padding: 21px 9px; color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; }
+
+.vtn-result-count {
+  margin: 9px 5px 7px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.vtn-root button.vtn-result {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  width: 100%;
+  padding: 9px 8px;
+  margin: 1px 0;
+  border-radius: var(--radius-m);
+  color: var(--text-normal);
+  transition: background-color 125ms;
+}
+.vtn-root button.vtn-result:hover { background: var(--background-modifier-hover); }
+.vtn-root button.vtn-result:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.vtn-root button.vtn-result.is-active { background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary)); }
+.vtn-result-icon { display: inline-flex; color: var(--icon-color, var(--text-muted)); padding-top: 1px; }
+.vtn-result-icon svg { width: 15px; height: 15px; stroke-width: 1.7; }
+.vtn-result-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.vtn-result-name { font-size: var(--font-ui-medium); font-weight: 550; overflow-wrap: anywhere; }
+.vtn-result-path { font-size: var(--font-ui-smaller); color: var(--text-muted); overflow-wrap: anywhere; }
+
+.vtn-footer {
+  flex: 0 0 auto;
+  padding: 9px 14px 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  font-weight: 450;
+  text-align: left;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vtn-root, .vtn-root *, .vtn-root *::before, .vtn-root *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
+
+/* Header alignment; ZIP update dialog styling remains available from settings. */
+/* Match VN .ovn-header: same 42px actions, 10px vertical/horizontal
+   padding, and the same separator directly beneath the title/actions row. */
+.vtn-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 63px;
+  margin: 0;
+  padding: 10px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.vtn-title-row .vtn-heading { margin: 0; }
+
+
+
+
+
+
+
+/* 0.1.102: VN-style ZIP-updater button hover, scoped to update controls only.
+   No effect on disabled buttons; keep all current Obsidian colors and shapes. */
+
+
+@media (prefers-reduced-motion: reduce) {
+
+}
+
+
+/* 0.1.4: Non-Markdown files remain in the same tree, with an unobtrusive type label. */
+.vtn-file-extension {
+  flex: 0 0 auto;
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: var(--font-ui-smaller);
+  font-weight: 550;
+  letter-spacing: 0.05em;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* 0.1.5: screen-reader names that do not trigger Obsidian hover tooltips.
+   Also applies to the ribbon icon outside of the plugin's ItemView. */
+.vtn-sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Match the 42px framed toolbar buttons in Visual Navigator exactly. */
+.vtn-title-buttons { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.vtn-root button.vtn-new-folder-icon {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  margin: 0;
+  background: var(--background-primary-alt);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, var(--text-muted) 25%);
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.vtn-root button.vtn-new-folder-icon:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.vtn-root button.vtn-new-folder-icon:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.vtn-root button.vtn-new-folder-icon svg { width: 23px; height: 23px; stroke-width: 1.75; }
+.vtn-root button.vtn-open-collections {
+  width: auto;
+  min-width: 42px;
+  flex-shrink: 1;
+  gap: 6px;
+  margin-inline-end: auto;
+  font-size: var(--font-ui-small);
+}
+.vtn-open-collections-icon { display: inline-flex; flex-shrink: 0; }
+.vtn-open-collections-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtn-new-folder-location { color: var(--text-muted); overflow-wrap: anywhere; }
+.vtn-new-folder-form { display: flex; flex-direction: column; gap: 10px; }
+.vtn-new-note-name-field { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.vtn-new-folder-label { font-weight: 600; }
+.vtn-new-folder-input { width: 100%; }
+.vtn-new-folder-error { color: var(--text-error); margin: 0; }
+.vtn-new-folder-error[hidden] { display: none; }
+.vtn-new-folder-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+
+
+/* 0.1.8: Same spacious DOM context-menu presentation as Visual Navigator.
+   The popup is intentionally appended to document.body, outside the clipped
+   navigation sidebar, so these selectors cannot depend on .vtn-root. */
+.vtn-context-menu {
+  position: fixed;
+  z-index: 2000;
+  box-sizing: border-box;
+  min-width: min(290px, calc(100vw - 16px));
+  max-width: min(400px, calc(100vw - 16px));
+  padding: 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-s);
+}
+.vtn-context-menu .vtn-context-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  margin: 0;
+  gap: 12px;
+  text-align: left;
+  box-shadow: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-normal);
+  font-family: var(--font-interface, inherit);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.35;
+  cursor: pointer;
+}
+.vtn-context-menu .vtn-context-item:hover,
+.vtn-context-menu .vtn-context-item:focus-visible {
+  background: var(--background-modifier-hover);
+}
+.vtn-context-menu .vtn-context-item:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.vtn-context-menu .vtn-context-icon {
+  flex: 0 0 21px;
+  width: 21px;
+  height: 21px;
+  color: var(--text-muted);
+}
+.vtn-context-menu .vtn-context-icon svg { width: 21px; height: 21px; }
+.vtn-context-menu .vtn-context-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.vtn-context-menu .vtn-context-separator {
+  height: 1px;
+  margin: 7px 5px;
+  background: var(--background-modifier-border);
+}
+.vtn-context-menu .vtn-context-item:disabled { opacity: .42; cursor: default; }
+
+/* 0.1.9: Deliberate trash confirmation; never a permanent delete action. */
+.vtn-trash-summary { margin: 12px 0; font-weight: 550; }
+.vtn-trash-warning { margin: 10px 0 6px; color: var(--text-error); font-weight: 550; }
+.vtn-trash-references { margin: 4px 0 12px; overflow-wrap: anywhere; color: var(--text-muted); }
+.vtn-trash-caution { margin: 10px 0; line-height: 1.5; color: var(--text-muted); }
+.vtn-trash-destination { margin: 11px 0; line-height: 1.5; }
+.vtn-trash-acknowledgment { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 8px; cursor: pointer; }
+.vtn-trash-acknowledgment input { margin-top: 3px; flex: 0 0 auto; }
+.vtn-trash-submit { cursor: pointer; }
+.vtn-trash-submit:disabled { opacity: .5; cursor: default; }
+
+.vtn-trash-caution.vtn-trash-warning { color: var(--text-error); font-weight: 550; }
+
+/* 0.1.12: VN-style alternating fold icon in the compact header. */
+
+/* 0.1.14: Explicit move-to-folder picker, scoped to the modal. */
+.vtn-move-dialog .vtn-move-info { margin: 8px 0; color: var(--text-muted); }
+.vtn-move-dialog .vtn-move-search { margin-top: 7px; }
+.vtn-move-dialog .vtn-move-target-list {
+  box-sizing: border-box;
+  min-height: 90px;
+  max-height: min(37vh, 350px);
+  overflow-y: auto;
+  margin-top: 10px;
+  padding: 5px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  scrollbar-width: thin;
+}
+.vtn-move-dialog .vtn-move-result-count {
+  margin: 2px 8px 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.vtn-move-dialog button.vtn-move-target {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 7px 10px;
+  gap: 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+.vtn-move-dialog button.vtn-move-target:hover:not(:disabled),
+.vtn-move-dialog button.vtn-move-target:focus-visible:not(:disabled) {
+  background: var(--background-modifier-hover);
+}
+.vtn-move-dialog button.vtn-move-target.is-selected {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+}
+.vtn-move-dialog button.vtn-move-target:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.vtn-move-dialog button.vtn-move-target:disabled { opacity: .38; cursor: not-allowed; }
+.vtn-move-dialog .vtn-move-target-icon { color: var(--text-muted); flex: 0 0 20px; }
+.vtn-move-dialog .vtn-move-target-icon svg { height: 20px; width: 20px; }
+.vtn-move-dialog .vtn-move-target-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.vtn-move-dialog .vtn-move-target-name { font-weight: 550; overflow-wrap: anywhere; }
+.vtn-move-dialog .vtn-move-target-path { color: var(--text-muted); font-size: var(--font-ui-smaller); overflow-wrap: anywhere; }
+.vtn-move-dialog .vtn-move-selected { margin: 8px 0; font-weight: 550; overflow-wrap: anywhere; }
+.vtn-move-dialog .vtn-move-empty { margin: 10px; color: var(--text-muted); }
+
+/* 0.1.15: Post-move attachment review; only scoped to VTN move modals. */
+.vtn-move-dialog .vtn-move-asset-list { max-height: 210px; overflow-y: auto; margin: 6px 0 10px; }
+.vtn-move-dialog .vtn-move-asset-row { overflow-wrap: anywhere; padding: 5px 0; margin: 0; border-bottom: 1px solid var(--background-modifier-border); font-size: var(--font-ui-small); }
+
+/* 0.1.17: Hierarchical destination picker, matching VN interaction. */
+.vtn-move-dialog .vtn-move-target-list { background: var(--background-secondary); }
+.vtn-move-dialog button.vtn-move-target {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 7px 9px 7px calc(9px + var(--vtn-folder-depth, 0) * 14px);
+  gap: 9px;
+}
+.vtn-move-dialog button.vtn-move-target.is-unavailable { color: var(--text-muted); }
+.vtn-move-dialog button.vtn-move-target.is-unavailable:not(.is-selected) .vtn-move-target-name { opacity: .7; }
+.vtn-move-dialog button.vtn-move-target.is-selected { background: var(--background-primary-alt); }
+.vtn-move-dialog .vtn-move-target-name { font-weight: inherit; }
+
+
+/* Compact, click-only help next to the section headings (VN and VTN). */
+.vn-vtn-section-info-title-group { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+/* Semantic span avoids theme-provided native button hover styling. */
+.vn-vtn-section-info-trigger,
+.vn-vtn-section-info-trigger:hover,
+.vn-vtn-section-info-trigger:active,
+.vn-vtn-section-info-trigger[aria-expanded="true"],
+.vn-vtn-section-info-trigger[aria-expanded="true"]:hover {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent !important;
+  background-image: none !important;
+  color: color-mix(in srgb, var(--text-muted) 90%, var(--background-primary) 10%) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  transition: none !important;
+  text-decoration: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.vn-vtn-section-info-glyph { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.vn-vtn-section-info-glyph svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: none;
+  color: inherit !important;
+  pointer-events: none;
+  transition: none !important;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-dot {
+  fill: currentColor;
+  stroke: none;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-stem {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+/* Only keyboard focus gets a visible outline; pointer hover is unchanged. */
+.vn-vtn-section-info-trigger:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.vn-vtn-section-info-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; }
+/* Popovers live on document.body, outside the panes' clipping containers. */
+.vn-vtn-section-info-popup {
+  position: fixed;
+  z-index: 2100;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  padding: 13px 15px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-s);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+.vn-vtn-section-info-popup:focus { outline: none; }
+.vn-vtn-section-info-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.vn-vtn-section-info-heading strong { font-size: var(--font-ui-medium); }
+.vn-vtn-section-info-popup p { margin: 0 0 8px; }
+.vn-vtn-section-info-popup p:last-child { margin-bottom: 0; }
+.vn-vtn-section-info-close { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; cursor: pointer; border-radius: var(--radius-s); color: var(--text-muted); }
+.vn-vtn-section-info-close:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vn-vtn-section-info-close:focus-visible { outline: 2px solid var(--interactive-accent); }
+.vn-vtn-section-info-close svg { width: 16px; height: 16px; }
+
+/* File names, including markdown notes and attachments, stay on one line.
+   Folder names keep their previous wrapping behavior. */
+.vtn-root button.vtn-file-row .vtn-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  overflow-wrap: normal;
+  min-width: 0;
+}
+
+/* VTN 0.1.94: trash uses the same full-width section-header button as
+   Angeheftet and Ordnerstruktur, without decorative controls. */
+.vtn-trash-section { flex: 0 0 auto; min-height: 0; border-top: 1px solid var(--background-modifier-border); }
+.vtn-trash-section[hidden], .vtn-trash-body[hidden] { display: none !important; }
+.vtn-trash-header { display: flex; align-items: stretch; min-height: 52px; padding: 0; }
+.vtn-root button.vtn-trash-toggle {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 22px;
+  color: var(--text-normal);
+  font: inherit;
+}
+.vtn-root button.vtn-trash-toggle:hover { background: var(--background-modifier-hover); }
+.vtn-root button.vtn-trash-toggle:focus-visible,
+.vtn-root button.vtn-trash-file:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.vtn-trash-title { font-size: var(--font-ui-medium); font-weight: var(--font-semibold, 600); }
+.vtn-trash-count { margin-left: auto; color: var(--text-muted); font-weight: 400; font-size: var(--font-ui-small); }
+.vtn-trash-body { padding: 0 10px 8px; }
+.vtn-root input.vtn-trash-search { width: 100%; min-height: 32px; padding: 5px 9px; font: inherit;
+  font-size: var(--font-ui-small); border: 1px solid var(--background-modifier-border); border-radius: 6px;
+  background: var(--background-primary); color: var(--text-normal); }
+.vtn-trash-list { max-height: none; min-height: 0; overflow: visible; margin-top: 5px; }
+.vtn-root button.vtn-trash-file { all: unset; box-sizing: border-box; display: flex; align-items: flex-start;
+  gap: 8px; cursor: pointer; width: 100%; padding: 6px 5px; border-radius: 5px; font: inherit;
+  color: var(--text-normal); }
+.vtn-root button.vtn-trash-file:hover { background: var(--background-modifier-hover); }
+.vtn-trash-file-icon { color: var(--text-muted); flex-shrink: 0; display: inline-flex; }
+.vtn-trash-file-icon svg { width: 16px; height: 16px; }
+.vtn-trash-file-info { min-width: 0; display: flex; flex-direction: column; }
+.vtn-trash-file-name { font-weight: 550; overflow-wrap: anywhere; }
+.vtn-trash-file-location { font-size: var(--font-ui-smaller); color: var(--text-muted); overflow-wrap: anywhere; }
+.vtn-trash-note { padding: 7px 4px; color: var(--text-muted); font-size: var(--font-ui-small); }
+.vtn-trash-error { padding: 8px 4px; color: var(--text-error); font-size: var(--font-ui-small); }
+.vtn-trash-restore-path { font-size: var(--font-ui-small); color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* 0.1.53: Weblink dialog only. Other VTN creation dialogs retain their styling. */
+.vtn-weblink-modal { width: min(560px, calc(100vw - 36px)); max-width: calc(100vw - 36px); }
+.vtn-weblink-dialog .vtn-weblink-heading { margin: 0 0 8px; font-size: calc(var(--font-ui-medium) * 1.2); font-weight: 650; }
+.vtn-weblink-dialog .vtn-weblink-location { margin: 0 0 20px; color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.vtn-weblink-dialog .vtn-weblink-form { display: flex; flex-direction: column; gap: 17px; }
+.vtn-weblink-dialog .vtn-new-folder-label { display: flex; flex-direction: column; gap: 7px; margin: 0; font-size: var(--font-ui-small); font-weight: 600; }
+.vtn-weblink-dialog input.vtn-new-folder-input {
+  width: 100%; height: 42px; min-height: 42px; margin: 0; box-sizing: border-box;
+  padding: 8px 12px; font: inherit; font-weight: 400; line-height: 1.4;
+  color: var(--text-normal); background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border); border-radius: 8px;
+  box-shadow: none; outline: none;
+}
+.vtn-weblink-dialog input.vtn-new-folder-input::placeholder { color: var(--text-faint); opacity: 1; }
+.vtn-weblink-dialog input.vtn-new-folder-input:focus-visible {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+.vtn-weblink-dialog .vtn-weblink-hint { color: var(--text-muted); font-weight: 400; font-size: var(--font-ui-smaller); }
+.vtn-weblink-dialog .vtn-new-folder-error:not([hidden]) { font-size: var(--font-ui-small); }
+.vtn-weblink-dialog .vtn-new-folder-actions { margin-top: 4px; gap: 10px; }
+
+/* Weblink target selection (VTN 0.1.54): use native controls and existing theme tokens. */
+.vtn-weblink-dialog select.vtn-weblink-folder-select { width:100%; min-height:38px; box-sizing:border-box; background:var(--background-primary); color:var(--text-normal); border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); padding:7px 10px; }
+.vtn-weblink-dialog .vtn-weblink-default-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; justify-content:space-between; }
+.vtn-weblink-dialog .vtn-weblink-default-row button { padding:5px 12px; }
+
+/* 0.1.57 – Browser HTML bookmark import: own dialog, no global pane changes. */
+.vtn-bookmark-import-modal { width: min(860px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
+.vtn-bookmark-import-dialog { max-height: min(83vh, 940px); overflow-y: auto; }
+.vtn-bookmark-import-dialog h3 { margin: 0 0 10px; font-size: calc(var(--font-ui-medium) * 1.2); }
+.vtn-bookmark-import-form { display:flex; flex-direction:column; gap: 15px; }
+.vtn-bookmark-import-form > label.vtn-new-folder-label { display:flex; flex-direction:column; gap:7px; font-size:calc(var(--font-ui-medium) * 1.2); line-height:1.35; font-weight:600; }
+.vtn-bookmark-import-form select, .vtn-bookmark-import-form input[type="text"],
+.vtn-bookmark-import-form input[type="search"], .vtn-bookmark-import-form input[type="file"] {
+  width:100%; box-sizing:border-box; min-height:38px; padding:8px 11px; font:inherit; font-size:var(--font-ui-small);
+  border:1px solid var(--background-modifier-border); border-radius:8px; background:var(--background-primary); color:var(--text-normal);
+}
+.vtn-bookmark-import-form input:focus-visible,.vtn-bookmark-import-form select:focus-visible { outline:2px solid var(--interactive-accent); outline-offset:1px; }
+.vtn-bookmark-description,.vtn-bookmark-hint { color:var(--text-muted);font-size:var(--font-ui-small);line-height:1.45;margin:0; }
+.vtn-bookmark-check { display:inline-flex;align-items:center;gap:7px;font-size:var(--font-ui-small);font-weight:400;white-space:normal; }
+.vtn-bookmark-check input { flex:0 0 auto; margin:0; }
+.vtn-bookmark-message { font-size:var(--font-ui-small);color:var(--text-muted);line-height:1.45;overflow-wrap:anywhere; }
+.vtn-bookmark-summary { padding:10px 12px;background:var(--background-secondary);border-radius:8px;font-size:var(--font-ui-small);line-height:1.6; }
+.vtn-bookmark-folders h4,.vtn-bookmark-links h4 { font-size:calc(var(--font-ui-medium) * 1.2);line-height:1.35;font-weight:600;margin:8px 0 10px; }
+.vtn-bookmark-folder-scroll,.vtn-bookmark-link-scroll { overflow:auto;max-height:260px;border:1px solid var(--background-modifier-border);border-radius:8px; }
+.vtn-bookmark-folder-row { display:grid;grid-template-columns:minmax(140px,1fr) minmax(170px,1.2fr) auto;align-items:center;gap:12px;padding:8px 10px;border-bottom:1px solid var(--background-modifier-border); }
+.vtn-bookmark-folder-row:last-child,.vtn-bookmark-link-row:last-child { border-bottom:0; }
+.vtn-bookmark-source { font-size:var(--font-ui-small);overflow-wrap:anywhere; }
+.vtn-bookmark-import-dialog .vtn-bookmark-target { min-width:0; }
+.vtn-bookmark-links { display:flex;flex-direction:column;gap:8px; }
+.vtn-bookmark-link-row { padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);display:flex;flex-direction:column;gap:5px; }
+.vtn-bookmark-link-title { font-weight:600;font-size:var(--font-ui-small); }
+.vtn-bookmark-link-url,.vtn-bookmark-link-path { font-size:var(--font-ui-smaller);color:var(--text-muted);overflow-wrap:anywhere; }
+.vtn-bookmark-status { align-self:flex-start;font-size:var(--font-ui-smaller);padding:2px 8px;border-radius:5px;background:var(--background-secondary);color:var(--text-muted); }
+.vtn-bookmark-status-new { color:var(--text-normal);font-weight:600; }
+.vtn-bookmark-status-conflict { color:var(--text-error); }
+.vtn-bookmark-link-controls { display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-top:5px; }
+.vtn-bookmark-link-controls .vtn-bookmark-target { flex:1 1 210px;width:auto; }
+.vtn-bookmark-import-dialog .vtn-bookmark-actions { position:sticky;bottom:-2px;padding:10px 0;background:var(--modal-background,var(--background-primary));justify-content:flex-end;gap:10px; }
+.vtn-bookmark-import-dialog .vtn-bookmark-actions button { border-radius:6px;padding:7px 12px;transition:filter 140ms ease; }
+.vtn-bookmark-import-dialog .vtn-bookmark-actions button:hover:not(:disabled) { filter:brightness(.90); }
+@media (max-width:650px) {
+  .vtn-bookmark-folder-row { grid-template-columns:1fr;gap:6px; }
+}
+
+/* 0.1.59: deliberate, permanently destructive operations ONLY inside .trash. */
+.vtn-trash-row { display: flex; align-items: center; gap: 2px; }
+.vtn-trash-row .vtn-trash-file { flex: 1 1 auto; width: auto; min-width: 0; }
+.vtn-root button.vtn-trash-delete-one { flex:0 0 auto; border:0; border-radius:5px; background:transparent; color:var(--text-muted);padding:5px; cursor:pointer; }
+.vtn-root button.vtn-trash-delete-one:hover { background:var(--background-modifier-error-hover,var(--background-modifier-hover)); color:var(--text-error); }
+.vtn-root button.vtn-trash-delete-one svg { width:16px;height:16px; }
+.vtn-root button.vtn-trash-delete-one:focus-visible { outline:2px solid var(--interactive-accent); }
+.vtn-trash-actions { display:flex;justify-content:flex-end;margin:8px 0 2px; }
+.vtn-root button.vtn-trash-empty { font:inherit; font-size: var(--font-ui-small);padding:5px 9px;border-radius:6px;cursor:pointer; }
+.vtn-root button.vtn-trash-empty:hover:not(:disabled) {filter:brightness(.90);}
+.vtn-root button.vtn-trash-empty:disabled {opacity:.5;cursor:default;}
+.vtn-trash-confirm-word {width:100%;margin:6px 0;}
+.vtn-bookmark-explain { padding:12px 14px; border-radius:7px; background:var(--background-secondary); color:var(--text-normal); line-height:1.55; }
+
+/* 0.1.60: Subtle drag destination marker. Only target folder rows (or the
+   Vault title) are highlighted; the existing move dialog authorizes writes. */
+.vtn-root button.vtn-row.vtn-is-dragging,
+.vtn-root button.vtn-result.vtn-is-dragging { opacity: .48; }
+.vtn-root button.vtn-folder-row.vtn-is-drop-target,
+.vtn-root button.vtn-result.vtn-is-drop-target,
+.vtn-root .vn-vtn-section-info-title-group.vtn-is-drop-target {
+  background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  border-radius: 5px;
+}
+.vtn-root button.vtn-row.vtn-is-drop-target:hover { background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary)); }
+
+/* v0.1.61: Pointer-controlled move gesture, independent of native HTML drag. */
+.vtn-root .vtn-move-source { user-select: none; -webkit-user-select: none; cursor: grab; }
+.vtn-root .vtn-move-source.vtn-is-dragging { cursor: grabbing; }
+
+/* v0.1.62: Composited, non-interactive pointer preview. Kept outside the
+   scrolling tree so clipping cannot hide it and elementFromPoint still sees
+   the real drop destination. Never affects the native move operation. */
+.vtn-move-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 99999;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  max-width: min(240px, calc(100vw - 12px));
+  padding: 7px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--text-normal) 14%, transparent);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.35;
+  opacity: .93;
+  pointer-events: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+  contain: layout style paint;
+  will-change: transform;
+}
+.vtn-move-preview-icon { flex: 0 0 auto; display: inline-flex; color: var(--text-muted); }
+.vtn-move-preview-icon svg { width: 17px; height: 17px; }
+.vtn-move-preview-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtn-move-preview.vtn-preview-valid { border-color: var(--interactive-accent); }
+.vtn-move-preview.vtn-preview-invalid { opacity: .65; border-color: var(--text-error); }
+
+/* 0.1.65 – Obsidian UI typography also in plugin forms, modal dialogs and overlays.
+   Uses native --font-ui-* tokens; no viewport-driven font shrinking or global CSS. */
+.vtn-new-folder-form,
+.vtn-new-note-name-field,
+.vtn-weblink-dialog,
+.vtn-bookmark-import-dialog,
+.vtn-move-dialog,
+.vtn-trash-dialog,
+.vtn-context-menu,
+.vtn-move-preview {
+  font-family: var(--font-interface, inherit);
+}
+.vtn-new-folder-form :is(input, select, textarea, button),
+.vtn-new-note-name-field :is(input, select, textarea, button),
+.vtn-weblink-dialog :is(input, select, textarea, button),
+.vtn-bookmark-import-dialog :is(input, select, textarea, button) {
+  font-family: inherit;
+}
+
+/* 0.1.72: DATEIEN is the top-level peer of VN's Navigation and
+   Notizvorschauen. ANGEHEFTET and Ordnerstruktur are subordinate sections.
+   The pinned shortcut list still scrolls independently of the file tree. */
+.vtn-pinned-section {
+  flex: 0 0 auto;
+  min-height: 0;
+  margin: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.vtn-pinned-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 52px;
+  padding: 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.vtn-pinned-section.is-collapsed .vtn-pinned-header { border-bottom: 0; }
+.vtn-title-row .vtn-heading,
+.vtn-pinned-title { text-transform: none; }
+.vtn-pinned-title {
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  letter-spacing: normal;
+}
+.vtn-root button.vtn-pinned-toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 22px;
+  cursor: pointer;
+  font: inherit;
+  color: var(--text-normal);
+}
+.vtn-root button.vtn-pinned-toggle:hover { background: var(--background-modifier-hover); }
+.vtn-root button.vtn-pinned-toggle:focus-visible,
+.vtn-root button.vtn-pin-row:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.vtn-pinned-count {
+  flex: 0 0 auto;
+  margin: 0;
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+  color: var(--text-muted);
+}
+.vtn-pinned-list {
+  min-height: 0;
+  max-height: none;
+  overflow: auto;
+  padding: 8px 13px 12px;
+  scrollbar-width: thin;
+}
+.vtn-pinned-list[hidden] { display: none !important; }
+.vtn-pinned-empty { padding: 5px 7px; color: var(--text-muted); font-size: var(--font-ui-small); }
+.vtn-root button.vtn-pin-row { all:unset; box-sizing:border-box; display:flex; align-items:center;
+  width:100%; min-width:0; min-height:33px; padding:5px 7px; border-radius:var(--radius-m);
+  gap:9px; cursor:grab; font:inherit; font-size:var(--font-ui-medium); color:var(--text-normal);
+  position:relative; user-select:none; -webkit-user-select:none; }
+.vtn-root button.vtn-pin-row:hover { background:var(--background-modifier-hover); }
+.vtn-root button.vtn-pin-row.is-active { background:color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));color:var(--text-normal);font-weight:610; }
+.vtn-pin-file-icon { display:inline-flex; flex:0 0 18px; color:var(--text-muted); }
+.vtn-pin-file-icon svg { height:18px;width:18px; }
+.vtn-pin-label { display:block; flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.vtn-pin-unavailable { flex:0 0 auto; font-size:var(--font-ui-smaller); color:var(--text-error); }
+.vtn-pin-missing { opacity:.75; }
+.vtn-root button.vtn-pin-is-dragging { opacity:.45;cursor:grabbing; }
+.vtn-root button.vtn-pin-drop-before { box-shadow:inset 0 3px var(--interactive-accent); }
+.vtn-root button.vtn-pin-drop-after { box-shadow:inset 0 -3px var(--interactive-accent); }
+.vtn-pin-picker-modal { width:min(620px,calc(100vw - 36px)); max-width:calc(100vw - 36px); }
+.vtn-pin-picker-title { margin:0 0 8px;font-size:var(--font-ui-medium);font-weight:650; }
+.vtn-pin-picker-help { color:var(--text-muted);font-size:var(--font-ui-small);margin:0 0 16px; }
+.vtn-pin-picker-search { width:100%;padding:9px 11px;font:inherit;font-size:var(--font-ui-medium);
+  background:var(--background-primary);color:var(--text-normal);border:1px solid var(--background-modifier-border);border-radius:7px; }
+.vtn-pin-picker-results { max-height:min(52vh,460px);overflow:auto;margin:12px 0;min-height:0; }
+.vtn-pin-picker-count,.vtn-pin-picker-empty { padding:7px 4px;color:var(--text-muted);font-size:var(--font-ui-small); }
+.vtn-pin-picker-row { all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;
+  width:100%;padding:8px 7px;cursor:pointer;border-radius:5px;color:var(--text-normal);font:inherit; }
+.vtn-pin-picker-row:hover { background:var(--background-modifier-hover); }
+.vtn-pin-picker-row:focus-visible { outline:2px solid var(--interactive-accent); }
+.vtn-pin-picker-names { min-width:0;display:flex; flex-direction:column; }
+.vtn-pin-picker-name { white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+.vtn-pin-picker-path { white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);font-size:var(--font-ui-smaller); }
+
+
+/* 0.1.72: consistent, single-line top-level header and smaller file-section labels. */
+.vtn-root .vtn-title-row {
+  min-height: 63px;
+  gap: 8px;
+  padding: 10px 13px;
+}
+.vtn-root .vtn-title-row .vn-vtn-section-info-title-group { max-width: 100%; min-width: 0; }
+.vtn-root .vtn-title-row .vtn-heading {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.vtn-root .vtn-folder-section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  min-width: 0;
+  min-height: 52px;
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.vtn-root .vtn-folder-section-label {
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+}
+/* 0.1.93: Folder-tree global expand/collapse is a full-width heading button.
+   Keep the root-folder drop target on its outer wrapper. */
+.vtn-root button.vtn-folder-section-toggle {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  width: 100%;
+  padding: 0 22px;
+  color: var(--text-normal);
+  font: inherit;
+  cursor: pointer;
+}
+.vtn-root button.vtn-folder-section-toggle:hover {
+  background: var(--background-modifier-hover);
+}
+.vtn-root button.vtn-folder-section-toggle:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.vtn-root .vtn-folder-section-title {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+.vtn-root .vtn-folder-section-label.vtn-is-drop-target {
+  background: color-mix(in srgb, var(--interactive-accent) 11%, var(--background-primary));
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+/* VTN 0.1.95: center search field vertically between pinned and folder headers.
+   The 15px combined vertical space is preserved (10+5 => 7.5+7.5). */
+.vtn-root .vtn-search-wrap { flex: 0 0 auto; margin: 7.5px 13px; }
+.vtn-root .vtn-pinned-count { font-size: var(--font-ui-smaller); }
+
+/* VTN 0.1.81: permanent two-row top-level header with a unified add menu. */
+.vtn-root .vtn-title-row {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 104px;
+  padding: 9px 10px 9px 22px;
+}
+.vtn-root .vtn-title-row > .vn-vtn-section-info-title-group {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+}
+.vtn-root .vtn-title-row .vtn-heading {
+  font-size: var(--font-ui-large, 20px);
+  line-height: 1.25;
+}
+.vtn-root .vtn-title-row > .vtn-title-buttons {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.vtn-new-note-template-status {
+  color: var(--text-muted); font-size: var(--font-ui-smaller);
+  margin: 4px 0 10px; overflow-wrap: anywhere;
+}
+
+
+/* Unified new-note dialog, kept locally in VN and VTN (no runtime dependency). */
+.vtn-create-note-modal { width: min(720px, 96vw); max-width: 96vw; }
+.vtn-create-note-dialog { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.vtn-create-note-dialog > h3 { margin: 0 0 18px; }
+.vtn-create-note-dialog .vnt-note-label { display: block; font-weight: 600; font-size: var(--font-ui-small); margin: 0 0 8px; }
+.vtn-create-note-dialog .vnt-note-folder-label { margin-top: 16px; }
+.vtn-create-note-dialog .vnt-note-name-field { margin-bottom: 0; }
+.vtn-create-note-dialog .vnt-note-search { box-sizing: border-box; width: 100%; margin: 0 0 8px; min-height: 34px; }
+.vtn-create-note-dialog .vnt-note-tree {
+  box-sizing: border-box; width: 100%; flex: 0 1 auto;
+  height: min(39vh, 360px); min-height: 120px; max-height: min(39vh, 360px);
+  overflow-y: auto; overflow-x: hidden; margin: 0; padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m); background: var(--background-secondary);
+}
+.vtn-create-note-dialog .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; min-height: 40px; font-family: inherit; font-size: var(--font-ui-small); }
+.vtn-create-note-dialog .vnt-note-summary { display: flex; flex-direction: column; gap: 9px; padding: 14px 0 2px; min-width: 0; }
+.vtn-create-note-dialog .vnt-note-selected,
+.vtn-create-note-dialog .vnt-note-default-info,
+.vtn-create-note-dialog .vnt-note-template-status {
+  font-family: inherit; font-size: var(--font-ui-small); font-weight: 400;
+  line-height: 1.4; color: var(--text-muted); overflow-wrap: anywhere;
+  margin: 0; padding: 0;
+}
+.vtn-create-note-dialog .vnt-note-default-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; }
+.vtn-create-note-dialog .vnt-note-default-info { flex: 1 1 180px; }
+.vtn-create-note-dialog .vnt-note-default-row button { margin: 0; flex: 0 0 auto; }
+.vtn-create-note-dialog .vnt-note-result-count,
+.vtn-create-note-dialog .vnt-note-empty { margin: 6px 10px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.vtn-create-note-dialog .ovn-modal-actions,
+.vtn-create-note-dialog .vtn-new-folder-actions { margin-top: 16px; }
+@media (max-height: 720px) {
+  .vtn-create-note-dialog .vnt-note-tree { height: min(30vh, 240px); min-height: 90px; max-height: min(30vh, 240px); }
+}
+
+/* Identical compact folder-row geometry in both note creation dialogs. */
+.vtn-create-note-dialog .vnt-note-tree button[role="treeitem"] {
+  width: calc(100% - var(--vnt-note-depth, 0) * 14px);
+  margin: 0 0 3px calc(var(--vnt-note-depth, 0) * 14px);
+  padding: 7px 9px; gap: 9px;
+  min-height: 40px; text-align: left;
+  font-family: inherit; font-weight: 400;
+  border-radius: var(--radius-s);
+}
+
+.vtn-create-note-dialog .vnt-note-name-field { margin-bottom: 0; }
+
+.vtn-create-note-dialog .vnt-note-title-input { box-sizing: border-box; width: 100%; min-height: 36px; font-family: inherit; font-size: var(--font-ui-small); }
+
+/* VTN 0.1.101: Match the horizontal right inset of the search field and
+   the title-row add button to the already accepted 15px left search inset.
+   No other layout, width, or interaction rules are changed. */
+.vtn-root .vtn-title-row {
+  padding-inline-end: 15px;
+}
+.vtn-root .vtn-search-wrap {
+  margin-inline-start: 15px;
+  margin-inline-end: 15px;
+}
+
+
+/* 0.1.105: align section chevrons and their title text to the first
+   (root) folder row in the physical tree, on the same vertical axes:
+   tree left padding 11px + folder-row border 1px + inner padding 5px
+   = 17px for the chevron; plus its reserved 17px width = 34px for text.
+   The previous 2.5px SVG stroke and all click/expand behavior remain. */
+.vtn-root button.vtn-pinned-toggle,
+.vtn-root button.vtn-folder-section-toggle,
+.vtn-root button.vtn-trash-toggle {
+  position: relative;
+  padding-inline-start: 34px;
+}
+.vtn-root .vtn-section-chevron {
+  position: absolute;
+  left: 17px;
+  top: 50%;
+  width: 13px;
+  height: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-normal);
+  pointer-events: none;
+  transform: translateY(-50%) rotate(0deg);
+  transition: transform var(--vtn-motion-ms) cubic-bezier(.2,.8,.2,1);
+}
+.vtn-root .vtn-section-chevron svg { width: 13px; height: 13px; stroke-width: 2; }
+.vtn-root button[aria-expanded="true"] > .vtn-section-chevron {
+  transform: translateY(-50%) rotate(90deg);
+}
+
+
+/* VTN 0.1.117: full-width, quiet grey headings for the three file
+   sections. The folder tree and pinned/trash contents stay unchanged.
+   Hover, keyboard focus, and drop target colors keep their own rules. */
+.theme-light .vtn-root :is(
+  .vtn-pinned-header,
+  .vtn-folder-section-header,
+  .vtn-trash-header
+) {
+  background-color: #f6f6f6;
+}
+
+/* Avoid a light stripe when Obsidian is switched to dark mode. */
+.theme-dark .vtn-root :is(
+  .vtn-pinned-header,
+  .vtn-folder-section-header,
+  .vtn-trash-header
+) {
+  background-color: var(--background-secondary);
+}
+
+/* Mobile: keep desktop geometry intact while reserving room for the tree. */
+body.is-mobile .vtn-root { font-size: var(--font-ui-medium, 16px); }
+body.is-mobile .vtn-root .vtn-title-row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  gap: 8px;
+  padding: 6px 8px;
+}
+body.is-mobile .vtn-root .vtn-title-row > .vn-vtn-section-info-title-group {
+  flex: 1 1 auto;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+  gap: 6px;
+}
+body.is-mobile .vtn-root .vtn-title-row .vtn-heading { font-size: var(--font-ui-medium, 16px); }
+body.is-mobile .vtn-root .vtn-title-row > .vtn-title-buttons {
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+  gap: 4px;
+}
+body.is-mobile .vtn-root button.vtn-new-folder-icon { width: 44px; height: 44px; padding: 10px; }
+body.is-mobile .vtn-root .vtn-title-row .vn-vtn-section-info-trigger { width: 44px; height: 44px; }
+body.is-mobile .vtn-root .vtn-search-wrap { margin: 4px 8px; }
+body.is-mobile .vtn-root input.vtn-search { font-size: var(--font-ui-medium, 16px); }
+body.is-mobile .vtn-root .vtn-folder-section-header,
+body.is-mobile .vtn-root .vtn-folder-section-label,
+body.is-mobile .vtn-root button.vtn-folder-section-toggle,
+body.is-mobile .vtn-root button.vtn-pinned-toggle,
+body.is-mobile .vtn-root button.vtn-trash-toggle { min-height: 44px; }
+body.is-mobile .vtn-root .vtn-footer { padding: 4px 8px; font-size: var(--font-ui-smaller, 12px); }
+body.is-mobile .vtn-root button.vtn-row { min-height: 44px; }
+body.is-mobile .vtn-root .vtn-pinned-section { display: flex; flex-direction: column; min-height: 0; max-height: none; }
+body.is-mobile .vtn-root .vtn-pinned-header { flex: 0 0 auto; }
+body.is-mobile .vtn-root .vtn-pinned-list { min-height: 0; overflow-y: auto; }
+
+/* 0.1.121: Pin ordinary commands beside existing virtual file shortcuts. */
+.vtn-pin-picker-kinds {display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;}
+.vtn-pin-picker-kind {min-height:44px;flex:1;padding:6px 10px;text-align:center;white-space:normal;}
+.vtn-pin-picker-kind[aria-pressed="true"] {background:var(--interactive-accent);color:var(--text-on-accent);}
+.vtn-root .vtn-pin-command .vtn-pin-file-icon {color:var(--interactive-accent);}
+body.is-mobile .vtn-pin-picker-row {min-height:44px;}
+
+.vtn-command-alias-modal {width:min(560px,calc(100vw - 24px));}
+.vtn-command-alias-input {width:100%;min-height:44px;}
+.vtn-command-alias-actions {display:flex;justify-content:flex-end;gap:8px;}
+.vtn-command-alias-actions button {min-height:44px;}
+
+/* Mobile shortcuts/search and folders retain independent scroll areas. */
+body.is-mobile .vtn-root .vtn-title-row .vtn-heading {font-size:var(--vn-vtn-mobile-heading-size,24px);line-height:1.2;}
+
+/* Mobile subsection headings remain subordinate to the 24px Dateien title. */
+body.is-mobile .vtn-root :is(.vtn-pinned-title,.vtn-folder-section-title) {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
+
+/* 0.1.127: one local mobile footer; native controls stay intact as fallbacks. */
+.vtn-mobile-footer,.vtn-mobile-views-button {display:none!important;}
+body.is-mobile .vtn-root {position:relative;}
+body.is-mobile .vtn-root.vtn-has-mobile-footer > .vtn-footer {display:none;}
+body.is-mobile .vtn-mobile-footer {display:flex!important;flex:0 0 48px;min-height:48px;max-height:48px;align-items:center;gap:4px;padding:2px 8px;box-sizing:border-box;border-top:1px solid var(--background-modifier-border);background:var(--background-primary);}
+body.is-mobile .vtn-mobile-footer button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;min-height:44px;padding:6px 8px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--text-muted);font-size:16px;cursor:pointer;}
+body.is-mobile .vtn-mobile-footer button:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
+body.is-mobile .vtn-mobile-footer button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
+body.is-mobile .vtn-mobile-footer button[hidden] {display:none;}
+body.is-mobile .vtn-mobile-footer svg {width:20px;height:20px;flex-shrink:0;}
+body.is-mobile .vtn-mobile-footer .vtn-mobile-vault-button {flex:1 1 auto;min-width:0;justify-content:center;color:var(--text-normal);font-weight:500;}
+body.is-mobile .vtn-mobile-vault-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+body.is-mobile .vtn-mobile-vault-chevron {display:flex;flex:0 0 auto;}
+body.is-mobile .vtn-mobile-trash-count {font-size:13px;font-variant-numeric:tabular-nums;}
+body.is-mobile .vtn-mobile-views-button {display:inline-flex!important;align-items:center;justify-content:center;}
+body.is-mobile .workspace-drawer.vtn-mobile-footer-active .workspace-drawer-header,
+body.is-mobile .workspace-drawer.vtn-mobile-footer-active .workspace-drawer-tab-select {display:none!important;}
+body.is-mobile .vtn-has-mobile-footer .vtn-trash-body {padding:10px;}
+body.is-mobile .vtn-mobile-vault-modal {width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);border-radius:16px;}
+.vtn-mobile-vault-modal .modal-title {font-size:22px;}
+.vtn-mobile-vault-list {display:flex;flex-direction:column;gap:4px;}
+.vtn-mobile-vault-row {display:flex;align-items:center;gap:12px;width:100%;min-height:56px;height:auto;padding:12px;text-align:left;white-space:normal;background:transparent;border:0;box-shadow:none;border-radius:8px;color:var(--text-normal);}
+.vtn-mobile-vault-row:hover:not(:disabled) {background:var(--background-modifier-hover);}
+.vtn-mobile-vault-row[aria-current="true"] {opacity:1;background:var(--background-secondary);color:var(--text-normal);}
+.vtn-mobile-vault-name {flex:1;min-width:0;font-size:18px;line-height:1.35;overflow-wrap:break-word;word-break:normal;}
+.vtn-mobile-vault-row-icon,.vtn-mobile-vault-check {display:flex;flex:0 0 22px;color:var(--text-muted);}
+.vtn-mobile-vault-check {color:var(--interactive-accent);}
+.vtn-mobile-vault-row.is-management {margin-top:8px;border-top:1px solid var(--background-modifier-border);border-radius:0;}
+/* Override the suite's square mobile note windows for this chooser only. */
+body.is-mobile .modal.vtn-mobile-vault-modal {border-radius:16px!important;}
+
+/* Match the mobile collection heading and button spacing. */
+body.is-mobile .vtn-root .vtn-title-row .vtn-heading {font-size:22px;}
+body.is-mobile .vtn-root .vtn-title-row > .vtn-title-buttons {gap:6px;}
+
+/* Mobile folder names grow with the selected interface text size. */
+body.is-mobile .vtn-root .vtn-folder-row > .vtn-name,
+body.is-mobile .vtn-root .vtn-pin-row > .vtn-pin-label {font-size:calc(1em + 2px);}
+
+/* 0.1.131: match the mobile collections/preview section band and gutters.
+   Root chevrons start at 15px scroll padding + 6px row inset = 21px. */
+body.is-mobile .vtn-root .vtn-title-row {
+  box-sizing:border-box;min-height:61px;padding:8px 12px 8px 21px;
+}
+body.is-mobile .vtn-root .vtn-scroll {padding-inline:15px 12px;}
+
+/* Matching full-width mobile section controls; the existing state chevron
+   is prominent at the right edge, with the full bar still clickable. */
+body.is-mobile .vtn-root :is(.vtn-pinned-header,.vtn-folder-section-header) {
+  box-sizing:border-box;height:52px;min-height:52px;flex:0 0 52px;
+}
+body.is-mobile .vtn-root .vtn-folder-section-label {height:100%;min-height:0;}
+body.is-mobile .vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle) {
+  height:100%;min-height:0;padding-inline:22px 60px;
+}
+body.is-mobile .vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle) > .vtn-section-chevron {
+  left:auto;right:21px;width:26px;height:26px;
+}
+body.is-mobile .vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle) > .vtn-section-chevron svg {width:26px;height:26px;}
+
+/* Suite 0.1.75: the three sections share a real accordion and state icon.
+   Header geometry is identical on desktop and phone; only list typography
+   retains its existing device profile. Hidden sections reserve no blank pane. */
+.vtn-root :is(.vtn-pinned-header,.vtn-folder-section-header,.vtn-trash-header) {
+ box-sizing:border-box;height:52px;min-height:52px;flex:0 0 52px;
+}
+.vtn-root .vtn-folder-section-label {height:52px;min-height:0;}
+.vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle,button.vtn-trash-toggle),
+body.is-mobile .vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle,button.vtn-trash-toggle) {
+ height:52px;min-height:52px;padding-inline:22px 60px;
+}
+.vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle,button.vtn-trash-toggle) > .vtn-section-chevron,
+body.is-mobile .vtn-root :is(button.vtn-pinned-toggle,button.vtn-folder-section-toggle,button.vtn-trash-toggle) > .vtn-section-chevron {
+ left:auto;right:21px;width:26px;height:26px;
+}
+.vtn-root .vtn-section-chevron svg {width:26px;height:26px;}
+.vtn-root :is(.vtn-scroll,.vtn-search-wrap)[hidden] {display:none!important;}
+.vtn-root .vtn-pinned-section {display:flex;flex-direction:column;flex:0 1 auto;min-height:53px;}
+.vtn-root .vtn-pinned-list {flex:0 1 auto;}
+.vtn-root .vtn-trash-section,
+body.is-mobile .vtn-has-mobile-footer .vtn-trash-section {
+ display:flex;flex-direction:column;position:static;flex:0 1 auto;min-height:53px;max-height:none;
+ border:0;border-top:1px solid var(--background-modifier-border);border-radius:0;
+ overflow:hidden;box-shadow:none;background:var(--background-primary);
+}
+body.is-mobile .vtn-has-mobile-footer .vtn-trash-header {display:flex;}
+.vtn-root .vtn-trash-body {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;}
+body.is-mobile .vtn-root .vtn-trash-title {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
+/* Collapsed accordions compact at the top; the vault/status footer stays down. */
+.vtn-root > :is(.vtn-footer,.vtn-mobile-footer) {margin-top:auto;flex-shrink:0;}
+
+/* Natural section content first, then the folder viewport gets the rest.
+   Only the available host height limits lists; reserve every section bar. */
+.vtn-root .vtn-scroll {flex:0 1 auto;}
+
+/* Four file sections, each with its own content. The viewport alone limits
+   content height; collapsed bars never surrender their space to a long list. */
+.vtn-root > :is(.vtn-folder-section,.vtn-search-section,.vtn-calendar-section) {
+ display:flex;flex-direction:column;min-height:53px;min-width:0;overflow:hidden;
+ border-top:1px solid var(--background-modifier-border);
+}
+.vtn-root > .vtn-folder-section {flex:0 1 auto;}
+.vtn-root > .vtn-search-section {flex:0 1 auto;}
+.vtn-root > :is(.vtn-folder-section,.vtn-search-section).is-collapsed {flex:0 0 53px;}
+.vtn-root .vtn-section-header {
+ display:flex;align-items:center;box-sizing:border-box;height:52px;min-height:52px;flex:0 0 52px;
+ background:var(--background-secondary);padding:0;
+}
+.theme-light .vtn-root .vtn-section-header {background:#f6f6f6;}
+.vtn-root button.vtn-section-toggle {
+ display:flex;align-items:center;justify-content:flex-start;gap:8px;position:relative;box-sizing:border-box;
+ width:100%;height:52px;min-height:52px;margin:0;padding:0 60px 0 22px;
+ border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--text-normal);
+ text-align:left;font:inherit;cursor:pointer;
+}
+.vtn-root button.vtn-section-toggle:hover {background:var(--background-modifier-hover);}
+.vtn-root button.vtn-section-toggle:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
+.vtn-root .vtn-section-title {font-weight:600;font-size:var(--font-ui-medium);}
+.vtn-root button.vtn-section-toggle > .vtn-section-chevron {left:auto;right:21px;width:26px;height:26px;}
+.vtn-root .vtn-search-body {display:flex;flex-direction:column;min-height:0;flex:0 1 auto;overflow:hidden;}
+.vtn-root .vtn-search-body > .vtn-search-wrap {flex:0 0 auto;}
+.vtn-root .vtn-search-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;}
+.vtn-root .vtn-search-body[hidden] {display:none!important;}
+body.is-mobile .vtn-root > :is(.vtn-pinned-section,.vtn-search-section,.vtn-trash-section) {
+ flex:0 1 auto;min-height:53px;max-height:none;
+}
+body.is-mobile .vtn-root > :is(.vtn-pinned-section,.vtn-folder-section,.vtn-search-section,.vtn-trash-section).is-collapsed {flex:0 0 53px;}
+body.is-mobile .vtn-root .vtn-section-title {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
+.vtn-root .vtn-search-scroll {flex:1 1 auto;}
+body.is-mobile .vtn-root button.vtn-mobile-views-button {background:transparent;}
+body.is-mobile .vtn-root button.vtn-mobile-views-button[aria-expanded="true"] {background:var(--background-modifier-hover);}
+
+.vtn-root .vtn-folder-section-header {border-top:0;}
+
+/* Touch browsers may retain :hover after tapping. Closed bars stay neutral. */
+body.is-mobile .vtn-root button.vtn-section-toggle[aria-expanded="false"]:is(:hover,:focus,:active) {background:transparent;}
+
+/* Deleted folders remain grouped and can be restored with their full contents. */
+.vtn-trash-folder{border:1px solid var(--background-modifier-border);border-radius:6px;margin-block:6px;}
+.vtn-trash-folder-summary{cursor:pointer;padding:8px;}
+.vtn-trash-folder-label{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;max-width:100%;}
+.vtn-trash-folder-restore{display:block;margin:8px 0 0 auto;min-height:36px;}
+.vtn-trash-folder-contents{padding:0 6px 6px 14px;}
+
+
+.vtn-root > .vtn-calendar-section { flex: 0 0 53px; }
+.vtn-root > .vtn-calendar-section[hidden] { display: none; }

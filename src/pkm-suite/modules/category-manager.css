@@ -1,0 +1,1027 @@
+/* Category Manager 0.2.5 – ausschließlich eigene Oberflächen. */
+.cmgr-modal { --modal-width: min(960px, 96vw); }
+.cmgr-modal .modal-content { max-height: 77vh; overflow-y: auto; }
+.cmgr-note { color: var(--text-muted); font-size: var(--font-ui-smaller); overflow-wrap: anywhere; margin: 0 0 8px; }
+.cmgr-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.4; }
+.cmgr-button { cursor: pointer; }
+.cmgr-selector-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin-top: 10px; min-width: 0; }
+.cmgr-selector-pane { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.cmgr-selector-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; min-height: 26px; font-size: var(--font-ui-small); }
+.cmgr-pane-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.cmgr-pane-tools .cmgr-filter { margin: 0; }
+.cmgr-pane-tools .cmgr-small-add { min-width: 92px; justify-self: end; }
+.cmgr-selector-head strong { min-width: 0; overflow-wrap: anywhere; }
+.cmgr-filter { box-sizing: border-box; width: 100%; min-width: 0; }
+.cmgr-selector-list { min-height: 80px; max-height: min(44vh, 360px); overflow-y: auto; overflow-x: hidden; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); padding: 5px; }
+.cmgr-option { display: block; width: 100%; padding: 7px 9px; margin: 1px 0; text-align: left; font-size: var(--font-ui-small); line-height: 1.3; border-radius: var(--radius-s); border: 0; box-shadow: none; background: transparent; color: var(--text-normal); white-space: normal; overflow-wrap: anywhere; }
+.cmgr-option:hover { background: var(--background-modifier-hover); }
+.cmgr-option.is-selected { background: var(--background-modifier-hover); color: var(--text-accent); font-weight: 600; }
+.cmgr-option.is-unknown { border: 1px dashed var(--background-modifier-border); }
+.cmgr-option.cmgr-hidden, .cmgr-modal .cmgr-hidden { display: none; }
+.cmgr-sub-group + .cmgr-sub-group { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--background-modifier-border); }
+.cmgr-sub-group .cmgr-selector-head { padding: 2px 8px 4px; color: var(--text-muted); }
+.cmgr-subgroup-head { align-items: baseline; }
+.cmgr-small-add { flex-shrink: 0; min-height: 31px; padding: 4px 10px; font-size: var(--font-ui-smaller); box-shadow: none; }
+.cmgr-catalog-sub { padding: 7px 10px; border-radius: var(--radius-s); color: var(--text-normal); }
+.cmgr-catalog-sub:nth-child(even) { background: var(--background-secondary); }
+.cmgr-pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.cmgr-pill { font-size: var(--font-ui-smaller); border: 1px solid var(--background-modifier-border); box-shadow: none; }
+.cmgr-warning { margin: 10px 0; padding: 10px; border-left: 3px solid var(--text-warning); background: var(--background-secondary); border-radius: var(--radius-s); }
+.cmgr-warning strong { display: block; font-size: var(--font-ui-small); margin-bottom: 4px; }
+.cmgr-checkline { display: flex; gap: 8px; align-items: center; margin-top: 9px; cursor: pointer; font-size: var(--font-ui-small); }
+.cmgr-checkline input { margin: 0; }
+.cmgr-add-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; margin: 0; }
+.cmgr-add-row input { width: 100%; min-width: 0; }
+.cmgr-add-row button { flex-shrink: 0; min-width: 92px; }
+.cmgr-footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--background-modifier-border); }
+.cmgr-footer .cmgr-hint { flex: 1 1 200px; }
+.cmgr-import-list { max-height: 45vh; overflow: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.cmgr-import-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; gap: 12px; border-bottom: 1px solid var(--background-modifier-border); }
+.cmgr-import-row:last-child { border-bottom: 0; }
+.cmgr-import-description { flex: 1 1 55%; overflow-wrap: anywhere; min-width: 0; }
+.cmgr-import-row select { flex: 0 1 220px; min-width: 150px; max-width: 50%; }
+.cmgr-wide { width: 100%; max-width: 100%; box-sizing: border-box; }
+
+/* CM 0.2.34: The native CAT/SUB selectors and the single button occupy
+   separate grid columns. The button spans the actual CAT/SUB rows and is
+   centred by CSS, not by absolute coordinates or post-render measurements. */
+.metadata-properties.cmgr-has-inline-trigger,
+.metadata-container.cmgr-has-inline-trigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 152px;
+  column-gap: 16px;
+  align-items: stretch;
+  padding-right: 0;
+}
+.metadata-properties.cmgr-has-inline-trigger > :not(.cmgr-inline-trigger-host),
+.metadata-container.cmgr-has-inline-trigger > :not(.cmgr-inline-trigger-host) {
+  grid-column: 1;
+  min-width: 0;
+}
+.cmgr-has-inline-trigger > .cmgr-inline-trigger-host {
+  position: static;
+  grid-column: 2;
+  align-self: center;
+  justify-self: center;
+  width: max-content;
+  min-width: 0;
+  transform: none;
+  z-index: 2;
+}
+.cmgr-inline-trigger-host > .cmgr-inline-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 10px;
+  min-height: 28px;
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  cursor: pointer;
+  box-shadow: none;
+}
+.cmgr-inline-trigger-host > .cmgr-inline-trigger:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+@media (max-width: 900px) {
+  .metadata-properties.cmgr-has-inline-trigger,
+  .metadata-container.cmgr-has-inline-trigger {
+    grid-template-columns: minmax(0, 1fr) 132px;
+    column-gap: 10px;
+  }
+}
+/* ZIP-Updater weiterhin isoliert vom Notizeditor. */
+
+
+
+
+
+
+
+
+
+
+@media (max-width: 720px) {
+  .cmgr-selector-columns { grid-template-columns: minmax(0, 1fr); }
+  .cmgr-selector-list { max-height: 145px; }
+  .cmgr-pane-tools, .cmgr-add-row, .cmgr-existing-category { grid-template-columns: minmax(0, 1fr); }
+  .cmgr-pane-tools .cmgr-small-add, .cmgr-add-row button, .cmgr-existing-import { justify-self: start; width: auto; min-width: 0; }
+  .cmgr-import-row { flex-direction: column; align-items: stretch; gap: 5px; }
+  .cmgr-import-row select { max-width: none; flex: 1 1 auto; }
+}
+
+.cmgr-existing-category { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 8px; }
+.cmgr-existing-category .cmgr-option { min-width: 0; }
+.cmgr-existing-import { min-width: 168px; padding: 4px 10px; font-size: var(--font-ui-smaller); white-space: normal; text-align: center; }
+.cmgr-orphan-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+
+/* Einheitliches CAT/SUB-Katalogformular mit lesbaren Löschaktionen. */
+.cmgr-catalog-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; min-width: 0; margin: 2px 0; }
+.cmgr-catalog-entry > .cmgr-option { margin: 0; }
+.cmgr-catalog-value { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; }
+.cmgr-catalog-remove { flex-shrink: 0; padding: 4px 8px; font-size: var(--font-ui-smaller); color: var(--text-muted); background: transparent; border: 1px solid transparent; box-shadow: none; }
+.cmgr-catalog-remove:hover { color: var(--text-error); background: var(--background-modifier-hover); border-color: var(--background-modifier-border); }
+.cmgr-catalog-context { padding: 3px 8px 6px; color: var(--text-muted); font-size: var(--font-ui-smaller); font-weight: 600; overflow-wrap: anywhere; }
+.cmgr-catalog-columns .cmgr-selector-list { min-height: 128px; }
+@media (max-width: 720px) {
+  .cmgr-catalog-entry { grid-template-columns: minmax(0, 1fr) auto; }
+}
+
+/* 0.1.7: Text in CAT-/SUB-Zeilen innerhalb seiner Zeile vertikal zentrieren. */
+.cmgr-selector-list .cmgr-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 38px;
+}
+.cmgr-catalog-entry > .cmgr-catalog-value {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 38px;
+}
+.cmgr-catalog-entry > .cmgr-catalog-remove,
+.cmgr-existing-category > .cmgr-existing-import {
+  align-self: center;
+}
+.cmgr-existing-category { align-items: center; }
+
+/* 0.1.9 – Katalogverwaltung: mehr Fensterfläche nutzen, Schaltflächen stets sichtbar.
+   Nur dieses Einstellungsmodal wird vergrößert; der Notizeditor bleibt unverändert. */
+.cmgr-catalog-modal {
+  --modal-width: min(1280px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  height: min(90vh, 920px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cmgr-catalog-modal .modal-header { flex: 0 0 auto; }
+.cmgr-catalog-modal .modal-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+.cmgr-catalog-modal .cmgr-catalog-description,
+.cmgr-catalog-modal .cmgr-catalog-help { flex: 0 0 auto; }
+.cmgr-catalog-modal .cmgr-catalog-description { margin-bottom: 8px; }
+.cmgr-catalog-modal .cmgr-catalog-help { margin-top: 10px; }
+.cmgr-catalog-modal .cmgr-catalog-save-status { flex: 0 0 auto; text-align: right; color: var(--text-warning); font-size: var(--font-ui-small); margin: 6px 0; }
+.cmgr-catalog-modal .cmgr-catalog-columns {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.cmgr-catalog-modal .cmgr-selector-pane { min-height: 0; }
+.cmgr-catalog-modal .cmgr-selector-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cmgr-catalog-modal .cmgr-footer {
+  flex: 0 0 auto;
+  margin-top: 10px;
+  padding: 12px 0 4px;
+  background: var(--background-primary);
+}
+/* Auch auf niedrigen Displays bleiben die Aktionen erreichbar. */
+@media (max-height: 600px) {
+  .cmgr-catalog-modal { height: calc(100vh - 16px); max-height: calc(100vh - 16px); }
+  .cmgr-catalog-modal .modal-content { overflow-y: auto; }
+  .cmgr-catalog-modal .cmgr-catalog-columns { flex: 0 0 auto; min-height: 220px; }
+  .cmgr-catalog-modal .cmgr-selector-list { max-height: 180px; min-height: 80px; }
+  .cmgr-catalog-modal .cmgr-footer { position: sticky; bottom: 0; z-index: 1; }
+}
+
+
+/* 0.2.0 – offizielle Bases-Ansicht für CAT/SUB, ohne globale Base-CSS-Änderungen. */
+.cmgr-bases-view { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 12px; height: 100%; box-sizing: border-box; }
+.cmgr-bases-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.cmgr-bases-controls strong { font-size: var(--font-ui-medium); }
+.cmgr-bases-count { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.cmgr-bases-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.cmgr-bases-scroll { min-height: 0; flex: 1 1 auto; overflow: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); }
+
+/* 0.2.17: Scrolling long Bases lists should be easy to grab. Only our view. */
+.cmgr-bases-scroll { scrollbar-gutter: stable; }
+.cmgr-bases-scroll::-webkit-scrollbar { width: 16px; height: 14px; }
+.cmgr-bases-scroll::-webkit-scrollbar-track { background: var(--background-secondary); border-radius: 8px; }
+.cmgr-bases-scroll::-webkit-scrollbar-thumb { background: var(--text-faint); border: 2px solid var(--background-secondary); border-radius: 8px; min-height: 46px; }
+.cmgr-bases-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+/* sr-only retains accessibility without Obsidian's intrusive aria-label tooltip. */
+.cmgr-sr-only {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important;
+  border: 0 !important;
+}
+
+/* Feste, pro Ansicht einstellbare Spalten – unabhängig von Zeilenanzahl. */
+.cmgr-bases-table { width: 100%; min-width: 1150px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-ui-small); }
+.cmgr-bases-table th { position: sticky; }
+.cmgr-bases-table .cmgr-bases-resize-handle { position: absolute; inset-block: 0; right: -5px; width: 12px; z-index: 3; cursor: col-resize; touch-action: none; user-select: none; }
+.cmgr-bases-table .cmgr-bases-resize-handle::after { content: ''; position: absolute; width: 2px; top: 5px; bottom: 5px; left: 5px; background: var(--interactive-accent); opacity: 0; }
+.cmgr-bases-table .cmgr-bases-resize-handle:hover::after,
+.cmgr-bases-table .cmgr-bases-resize-handle:focus-visible::after,
+.cmgr-bases-table .cmgr-bases-resize-handle.cmgr-bases-dragging::after { opacity: 1; }
+.cmgr-bases-table .cmgr-bases-resize-handle.cmgr-bases-dragging { z-index: 5; }
+.cmgr-bases-table .cmgr-bases-resize-handle:focus-visible { outline: 1px solid var(--interactive-accent); }
+.cmgr-bases-reset-widths { font-size: var(--font-ui-smaller); }
+.cmgr-bases-table th, .cmgr-bases-table td { padding: 8px 10px; vertical-align: middle; text-align: left; border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
+.cmgr-bases-table th { position: sticky; top: 0; z-index: 1; background: var(--background-primary); color: var(--text-muted); font-weight: 600; }
+
+.cmgr-bases-table tr:hover { background: var(--background-modifier-hover); }
+
+
+.cmgr-bases-table a { cursor: pointer; }
+.cmgr-bases-invalid { color: var(--text-error); }
+.cmgr-bases-edit { font-size: var(--font-ui-smaller); }
+.cmgr-bases-pagination { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.cmgr-bases-page-size { display: inline-flex; align-items: center; gap: 8px; margin-left: 12px; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.cmgr-bases-page-size select { width: auto; min-width: 76px; max-width: 110px; }
+.cmgr-bulk-modal { --modal-width: min(900px, 96vw); }
+.cmgr-bulk-fields { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 12px; margin: 16px 0; }
+.cmgr-bulk-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cmgr-bulk-field label { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.cmgr-bulk-field select { max-width: 100%; width: 100%; }
+.cmgr-bulk-preview { margin-top: 14px; border-top: 1px solid var(--background-modifier-border); padding-top: 12px; }
+.cmgr-bulk-preview-list { max-height: min(34vh, 300px); overflow-y: auto; margin-top: 10px; font-size: var(--font-ui-smaller); }
+.cmgr-bulk-preview-row { padding: 5px 8px; border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
+.cmgr-bulk-confirm { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+.cmgr-bulk-confirm button { margin-left: auto; }
+@media (max-width: 680px) { .cmgr-bulk-fields { grid-template-columns: 1fr; } .cmgr-bases-view { padding: 6px; } }
+
+/* 0.2.14: Lange Mehrfachwerte in einer Zeile mit Ellipse, statt die Zeilenhöhe
+   zu erhöhen oder den Text außerhalb der Buttonfläche weiterlaufen zu lassen.
+   Alle CAT/SUB-Werte sind zusätzlich im einzigen kompakten title-Tooltip sichtbar. */
+.cmgr-bases-cell-button {
+  display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%;
+  padding: 3px 4px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal;
+  background: transparent; border: 0; box-shadow: none;
+  font: inherit; color: inherit; cursor: pointer;
+}
+.cmgr-bases-cell-button:hover { background: var(--background-modifier-hover); color: var(--text-accent); }
+
+/* 0.2.8: Auch der über die Befehlspalette geöffnete Notizdialog erhält
+   die bereits für Bases bestätigte Breite. Nur Notizeditor-Modals sind betroffen;
+   die Properties-Buttons öffnen jetzt ebenfalls dieses Modal. */
+.cmgr-note-editor-modal {
+  --modal-width: min(1280px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+}
+.cmgr-note-editor-modal .modal-content {
+  max-height: min(82vh, 820px);
+  overflow-y: auto;
+}
+/* 0.2.1: In Bases lässt sich der breite Notizdialog zusätzlich verschieben. */
+.cmgr-bases-note-modal {
+  --modal-width: min(1280px, calc(100vw - 32px));
+  box-sizing: border-box;
+  width: min(1280px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+}
+.cmgr-bases-note-modal .modal-content {
+  max-height: min(82vh, 820px);
+  overflow-y: auto;
+}
+.cmgr-bases-note-modal .modal-header {
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+.cmgr-bases-note-modal .modal-close-button { cursor: pointer; }
+
+/* 0.2.15: CAT/SUB-Notizeditor: feste Aktionsleiste unabhängig von der
+   Fensterhöhe. Nur der Inhaltsbereich scrollt, niemals Übernehmen/Abbrechen. */
+.cmgr-note-editor-modal {
+  height: min(90vh, 920px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cmgr-note-editor-modal .modal-header { flex: 0 0 auto; }
+.cmgr-note-editor-modal .modal-content,
+.cmgr-bases-note-modal .modal-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+.cmgr-note-editor-modal .cmgr-note-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 5px;
+  padding-bottom: 8px;
+}
+.cmgr-note-editor-modal .cmgr-note-editor-footer {
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 12px 0 4px;
+  background: var(--modal-background, var(--background-primary));
+  position: relative;
+  z-index: 1;
+}
+/* In flachen Fenstern bleibt die Buttonreihe vollständig sichtbar; der
+   bereits im Dialog erklärte Speicherhinweis kann platzsparend entfallen. */
+@media (max-height: 600px) {
+  .cmgr-note-editor-modal {
+    height: calc(100vh - 16px);
+    max-height: calc(100vh - 16px);
+  }
+  .cmgr-note-editor-modal .cmgr-note-editor-footer .cmgr-hint { display: none; }
+  .cmgr-note-editor-modal .cmgr-note-editor-footer { padding-top: 8px; }
+}
+
+/* 0.2.2: Kompakte Übersicht aller aktuell ausgewählten CAT/SUB-Werte.
+   Die Werte bleiben unabhängig von den beiden scrollbaren Auswahllisten sichtbar. */
+.cmgr-modal .cmgr-selection-summary {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  margin: 0 0 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+.cmgr-selection-summary-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-bottom: 7px; font-size: var(--font-ui-small); }
+.cmgr-selection-summary-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; }
+.cmgr-selection-summary-pane { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: var(--font-ui-smaller); }
+.cmgr-selection-summary-pane > strong { color: var(--text-muted); }
+.cmgr-selection-summary-items { display: flex; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 5px; max-height: 92px; overflow-y: auto; min-width: 0; overscroll-behavior: contain; }
+.cmgr-selection-value { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0; max-width: 100%; overflow-wrap: anywhere; padding: 4px 7px; border-radius: var(--radius-s); background: var(--background-secondary); font-size: var(--font-ui-smaller); }
+.cmgr-selection-unassigned { border: 1px solid var(--text-warning); }
+.cmgr-selection-attention { color: var(--text-warning); }
+.cmgr-selection-empty { color: var(--text-muted); }
+/* Ungeklärte SUB-Werte gehören zur aktuellen Notiz, nicht automatisch zur angezeigten CAT. */
+.cmgr-unassigned-list { display: flex; flex-direction: column; gap: 8px; margin-top: 9px; }
+.cmgr-unassigned-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-width: 0; }
+.cmgr-unassigned-info { flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; }
+.cmgr-unassigned-info > strong { margin: 0 0 2px; }
+.cmgr-unassigned-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+@media (max-width: 720px) { .cmgr-selection-summary-columns { grid-template-columns: minmax(0, 1fr); } }
+
+/* 0.2.4: Mehrere Notizen – parallele Mehrfachauswahl für CAT und SUB. */
+.cmgr-bulk-modal {
+  --modal-width: min(1280px, calc(100vw - 32px));
+  width: min(1280px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+}
+.cmgr-bulk-modal .modal-content { max-height: min(84vh, 820px); overflow-y: auto; }
+.cmgr-bulk-intro { margin-bottom: 10px; }
+.cmgr-bulk-panes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; min-width: 0; }
+.cmgr-bulk-pane { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+.cmgr-bulk-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cmgr-bulk-pane-head strong { overflow-wrap: anywhere; }
+.cmgr-bulk-selected-count { white-space: nowrap; }
+.cmgr-bulk-tools { display: grid; grid-template-columns: minmax(125px, .75fr) minmax(0, 1fr); gap: 8px; }
+.cmgr-bulk-tools select, .cmgr-bulk-tools input { width: 100%; min-width: 0; max-width: none; margin: 0; }
+.cmgr-bulk-options { display: flex; flex-direction: column; gap: 2px; min-height: 130px; max-height: min(42vh, 375px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.cmgr-bulk-sub-group { margin: 0 0 8px; }
+.cmgr-bulk-sub-group > strong { display: block; padding: 7px 8px 4px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.cmgr-bulk-choice { display: flex; align-items: center; gap: 9px; padding: 6px 9px; min-height: 36px; border-radius: var(--radius-s); background: var(--background-secondary); cursor: pointer; overflow-wrap: anywhere; }
+.cmgr-bulk-choice input[type=checkbox] { flex: 0 0 auto; margin: 0; }
+.cmgr-bulk-choice span { min-width: 0; }
+.cmgr-bulk-choice:hover { background: var(--background-modifier-hover); }
+.cmgr-bulk-choice:has(input:checked) { color: var(--text-accent); font-weight: 600; }
+.cmgr-bulk-choice:has(input:disabled) { opacity: .7; cursor: default; }
+.cmgr-bulk-explanation { margin-top: 12px; }
+.cmgr-bulk-footer { margin-top: 12px; }
+@media (max-width: 760px) {
+  .cmgr-bulk-panes { grid-template-columns: minmax(0, 1fr); }
+  .cmgr-bulk-options { max-height: 190px; }
+}
+
+.cmgr-bulk-modal .modal-header { cursor: move; user-select: none; touch-action: none; }
+.cmgr-bulk-modal .modal-close-button { cursor: pointer; }
+
+.cmgr-bulk-picked-area { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cmgr-bulk-picked { padding: 6px 9px; min-height: 30px; max-height: 72px; overflow-y: auto; overflow-wrap: anywhere; border-radius: var(--radius-s); background: var(--background-secondary); color: var(--text-normal); font-size: var(--font-ui-smaller); }
+
+
+/* 0.2.6: noch besser erkennbare Checkboxen in der Mehrfachbearbeitung.
+   Auf dieses Modal begrenzt, ohne globale Obsidian-Checkboxen zu verändern. */
+.cmgr-bulk-modal .cmgr-bulk-choice input[type="checkbox"],
+.cmgr-bulk-modal .cmgr-bulk-confirm input[type="checkbox"] {
+  --checkbox-size: 26px;
+  box-sizing: border-box;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  flex: 0 0 26px;
+  margin: 0;
+}
+.cmgr-bulk-modal .cmgr-bulk-choice { min-height: 42px; }
+
+/* 0.2.9: Tatsächlicher Ordnerpfad und gefilterte Mehrfach-Verschiebung. */
+.cmgr-bases-table .cmgr-bases-folder { overflow-wrap: anywhere; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.cmgr-move-modal { --modal-width: min(900px, calc(100vw - 32px)); width: min(900px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
+.cmgr-move-label { display: flex; flex-direction: column; gap: 5px; margin: 12px 0; font-size: var(--font-ui-small); }
+.cmgr-move-label input, .cmgr-move-label select { width: 100%; min-width: 0; }
+.cmgr-move-summary { margin: 12px 0 8px; font-weight: 600; }
+.cmgr-move-preview { max-height: min(40vh, 320px); overflow: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.cmgr-move-preview-row { display: grid; grid-template-columns: minmax(92px, auto) minmax(0, 1fr); gap: 10px; padding: 7px 10px; border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; font-size: var(--font-ui-smaller); }
+.cmgr-move-preview-row:last-child { border-bottom: 0; }
+.cmgr-move-status { color: var(--text-muted); }
+
+/* 0.2.10: Breiteres *natives* Bases-Filtermenü (offizielle Obsidian-CSS-Variable).
+   Der Popover wird außerhalb des Plugin-View-DOMs gerendert; :has() bindet
+   das Styling an ein Fenster mit aktiver Category-Manager-Bases-Ansicht. */
+body:has(.cmgr-bases-view) {
+  --bases-filter-menu-width: min(1060px, calc(100vw - 36px));
+}
+/* Der DOM-Knoten des Popovers darf selbst eine lokale Variable überschreiben. */
+body:has(.cmgr-bases-view) .bases-filter-menu {
+  --bases-filter-menu-width: min(1060px, calc(100vw - 36px));
+}
+/* 0.2.13: Sortierköpfe als dezente Schaltflächen mit voller Zellbreite.
+   Die rechten 12 px bleiben ausschließlich dem Spalten-Resize-Griff vorbehalten. */
+.cmgr-bases-table th.cmgr-bases-sort-header { padding: 3px 12px 3px 3px; cursor: pointer; }
+.cmgr-bases-table .cmgr-bases-sort {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; box-sizing: border-box; width: 100%; min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  box-shadow: none; padding: 5px 8px;
+  min-height: 30px; color: var(--text-normal);
+  font: inherit; font-weight: 550;
+  cursor: pointer; text-align: left; white-space: nowrap;
+}
+.cmgr-bases-table .cmgr-bases-sort:hover {
+  color: var(--text-normal); background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+}
+.cmgr-bases-table .cmgr-bases-sort:focus-visible {
+  outline: 2px solid var(--interactive-accent); outline-offset: 1px;
+}
+.cmgr-bases-table .cmgr-bases-sort-indicator {
+  display: inline-block; flex: none; margin-left: auto;
+  font-size: 12px; font-weight: 400; line-height: 1;
+  color: var(--text-normal); opacity: .84;
+}
+.cmgr-bases-table .cmgr-bases-sort-active .cmgr-bases-sort-indicator { opacity: 1; }
+/* 0.2.11: links fortlaufende Zeilennummer; Selektion bleibt sofort bedienbar. */
+.cmgr-bases-table .cmgr-bases-row-number {
+  text-align: right;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 4px 6px;
+}
+.cmgr-bases-table .cmgr-bases-select-cell { text-align: center; padding-inline: 4px; }
+.cmgr-bases-table .cmgr-bases-select-cell input[type="checkbox"] { cursor: pointer; }
+
+/* 0.2.19 – Mehrfachbearbeitung: exakt eine feste Aktionsleiste.
+   Keine Scrollleiste am Modal oder an .modal-content; nur CAT/SUB-Listen
+   und (nach der Pruefung) die Vorschau haben eigene, begrenzte Scrollbereiche.
+   Andere Category-Manager-Dialoge und der Obsidian-Editor bleiben unberuehrt. */
+.cmgr-bulk-modal {
+  box-sizing: border-box;
+  height: min(92vh, 960px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cmgr-bulk-modal .modal-header { flex: 0 0 auto; }
+.cmgr-bulk-modal .modal-content {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+.cmgr-bulk-modal .cmgr-bulk-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.cmgr-bulk-modal .cmgr-bulk-intro { flex: 0 0 auto; margin: 0; }
+.cmgr-bulk-modal .cmgr-bulk-panes {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+.cmgr-bulk-modal .cmgr-bulk-pane { min-height: 0; overflow: hidden; }
+.cmgr-bulk-modal .cmgr-bulk-options {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.cmgr-bulk-modal .cmgr-bulk-options::-webkit-scrollbar,
+.cmgr-bulk-modal .cmgr-bulk-preview-list::-webkit-scrollbar { width: 12px; }
+.cmgr-bulk-modal .cmgr-bulk-options::-webkit-scrollbar-thumb,
+.cmgr-bulk-modal .cmgr-bulk-preview-list::-webkit-scrollbar-thumb {
+  background: var(--text-faint); border-radius: 6px; border: 2px solid var(--background-primary);
+}
+.cmgr-bulk-modal .cmgr-bulk-picked-area { flex: 0 0 auto; }
+.cmgr-bulk-modal .cmgr-bulk-explanation,
+.cmgr-bulk-modal .cmgr-bulk-validation-hint { flex: 0 0 auto; margin: 0; }
+.cmgr-bulk-modal.cmgr-bulk-has-preview .cmgr-bulk-panes { flex: 0 1 48%; }
+.cmgr-bulk-modal.cmgr-bulk-has-preview .cmgr-bulk-explanation,
+.cmgr-bulk-modal.cmgr-bulk-has-preview .cmgr-bulk-validation-hint { display: none; }
+.cmgr-bulk-modal .cmgr-bulk-preview {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  padding-top: 8px;
+}
+.cmgr-bulk-modal .cmgr-bulk-preview-head,
+.cmgr-bulk-modal .cmgr-bulk-preview-hint { flex: 0 0 auto; }
+.cmgr-bulk-modal .cmgr-bulk-preview-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.cmgr-bulk-modal .cmgr-bulk-footer {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 0;
+  padding: 11px 0 5px;
+  background: var(--modal-background, var(--background-primary));
+}
+.cmgr-bulk-modal .cmgr-bulk-confirm {
+  display: flex;
+  flex: 1 1 270px;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  margin: 0;
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+}
+.cmgr-bulk-modal .cmgr-bulk-confirm-placeholder { color: var(--text-muted); cursor: default; }
+.cmgr-bulk-modal .cmgr-bulk-confirm span { min-width: 0; }
+.cmgr-bulk-modal .cmgr-bulk-footer-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cmgr-bulk-modal .cmgr-bulk-footer-actions button { white-space: nowrap; }
+.cmgr-bulk-modal .cmgr-bulk-result {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+@media (max-height: 650px) {
+  .cmgr-bulk-modal { height: calc(100vh - 16px); max-height: calc(100vh - 16px); }
+  .cmgr-bulk-modal .cmgr-bulk-intro,
+  .cmgr-bulk-modal .cmgr-bulk-explanation,
+  .cmgr-bulk-modal .cmgr-bulk-validation-hint { display: none; }
+  .cmgr-bulk-modal .cmgr-bulk-picked-area { display: none; }
+  .cmgr-bulk-modal .cmgr-bulk-body { gap: 5px; }
+  .cmgr-bulk-modal .cmgr-bulk-footer { padding-top: 7px; }
+}
+@media (max-width: 760px) {
+  .cmgr-bulk-modal .cmgr-bulk-panes {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .cmgr-bulk-modal .cmgr-bulk-pane { flex: 0 0 auto; min-height: 0; overflow: visible; }
+  /* Kompakt: nur der Pane-Container scrollt, nicht nochmals die CAT/SUB-Liste. */
+  .cmgr-bulk-modal .cmgr-bulk-options { flex: 0 0 auto; max-height: none; min-height: 0; overflow: visible; }
+  .cmgr-bulk-modal .cmgr-bulk-footer-actions { flex: 1 1 100%; }
+  .cmgr-bulk-modal .cmgr-bulk-confirm { flex-basis: 100%; }
+}
+
+/* 0.2.20 – Neue CAT/SUB direkt im Batch-Dialog anlegen, ohne den festen Footer zu verschieben. */
+.cmgr-bulk-modal .cmgr-bulk-head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 9px; min-width: 0; flex-wrap: wrap; }
+.cmgr-bulk-modal .cmgr-bulk-head-actions .cmgr-small-add { padding: 3px 10px; min-height: 27px; height: auto; white-space: nowrap; }
+.cmgr-bulk-modal .cmgr-bulk-add-row { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; min-width: 0; padding: 8px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.cmgr-bulk-modal .cmgr-bulk-add-owner { display: flex; align-items: center; gap: 8px; font-size: var(--font-ui-smaller); }
+.cmgr-bulk-modal .cmgr-bulk-add-owner select { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.cmgr-bulk-modal .cmgr-bulk-add-input-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.cmgr-bulk-modal .cmgr-bulk-add-input-row input { flex: 1 1 auto; width: 0; min-width: 0; }
+.cmgr-bulk-modal .cmgr-bulk-add-row .cmgr-hint { margin: 0; font-size: var(--font-ui-smaller); }
+
+/* 0.2.21: CAT/SUB-Batch: gleich große Aktionen und ausdrücklicher Abbruch. */
+.cmgr-bulk-modal .cmgr-bulk-head-actions .cmgr-bulk-new-button {
+  min-height: 34px; padding: 5px 13px; font-size: var(--font-ui-medium, 14px);
+  font-weight: 500; line-height: 1.35;
+}
+.cmgr-bulk-modal .cmgr-bulk-add-input-row .cmgr-bulk-add-cancel {
+  min-height: 34px; padding: 5px 12px; font-size: var(--font-ui-medium, 14px);
+}
+.cmgr-catalog-entry { grid-template-columns: minmax(0, 1fr) auto auto; }
+.cmgr-catalog-rename {
+  flex-shrink: 0; padding: 4px 8px; font-size: var(--font-ui-smaller);
+  color: var(--text-normal); background: transparent; border: 1px solid transparent; box-shadow: none;
+}
+.cmgr-catalog-rename:hover { background: var(--background-modifier-hover); border-color: var(--background-modifier-border); }
+.cmgr-rename-modal .cmgr-rename-input input { display:block; width:100%; max-width:100%; }
+.cmgr-rename-modal .cmgr-rename-status { max-height: 110px; overflow:auto; overflow-wrap:anywhere; }
+
+/* 0.2.22 – eigenständige, lesbare und kopierbare Löschvorschau. */
+.cmgr-delete-modal {
+  --modal-width: min(920px, calc(100vw - 32px));
+  width: min(920px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 24px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cmgr-delete-modal .modal-header { flex: 0 0 auto; }
+.cmgr-delete-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow: hidden;
+}
+.cmgr-delete-summary { font-weight: 600; margin: 8px 0; }
+.cmgr-delete-list-label { color: var(--text-normal); font-weight: 600; font-size: var(--font-ui-small); margin-top: 8px; }
+.cmgr-delete-list {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 110px;
+  height: min(41vh, 350px);
+  flex: 1 1 auto;
+  resize: none;
+  overflow: auto;
+  white-space: pre;
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.55;
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  padding: 10px;
+}
+.cmgr-delete-copy-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.cmgr-delete-confirm { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; cursor: pointer; }
+.cmgr-delete-confirm input { flex: 0 0 auto; margin-top: 3px; }
+.cmgr-delete-footer { flex: 0 0 auto; margin-top: 4px; background: var(--background-primary); }
+@media (max-height: 520px) {
+  .cmgr-delete-modal .modal-content { overflow-y: auto; }
+  .cmgr-delete-list { min-height: 90px; height: 100px; flex: 0 0 auto; }
+  .cmgr-delete-footer { position: sticky; bottom: 0; z-index: 2; }
+}
+
+/* 0.2.23: Hellerer Hintergrund nur für die CAT/SUB-Wert-Chips
+   in nativen Notizeigenschaften und die Wertlisten im CM-Notizdialog.
+   Obsidian-Standardfarben bleiben maßgeblich (Light/Dark kompatibel). */
+:is(.metadata-property[data-property-key="CAT" i], .metadata-property[data-property-key="SUB" i]) .multi-select-pill {
+  background: var(--background-secondary);
+  background: color-mix(in srgb, var(--background-secondary) 65%, var(--background-primary));
+}
+.cmgr-note-editor-modal .cmgr-option,
+.cmgr-note-editor-modal .cmgr-selection-value {
+  background: var(--background-secondary);
+  background: color-mix(in srgb, var(--background-secondary) 70%, var(--background-primary));
+}
+.cmgr-note-editor-modal .cmgr-option.is-selected {
+  background: var(--background-modifier-hover);
+  background: color-mix(in srgb, var(--background-modifier-hover) 60%, var(--background-primary));
+}
+
+/* 0.2.23: Updater-Schaltflächen mit dem bewährten VN/LMS-Hover;
+   keine Verschiebung, Skalierung oder zusätzliche Layoutberechnung. */
+
+
+@media (prefers-reduced-motion: reduce) {
+
+}
+
+/* CM 0.2.25 – ruhige, direkt hierarchische CAT→SUB-Auswahl ohne Prüf-Workflow. */
+.cmgr-bulk-modal {
+  --modal-width: min(980px, calc(100vw - 32px));
+  width: min(980px, calc(100vw - 32px));
+  height: min(76vh, 690px);
+  min-height: min(520px, calc(100vh - 24px));
+}
+.cmgr-bulk-modal .cmgr-bulk-simple-panes { gap: 18px; }
+.cmgr-bulk-modal .cmgr-bulk-search-full { width: 100%; min-width: 0; flex: 0 0 auto; }
+.cmgr-bulk-modal .cmgr-bulk-empty {
+  color: var(--text-muted);
+  padding: 18px 12px;
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+.cmgr-bulk-modal .cmgr-bulk-sub-caption {
+  padding: 10px 7px 5px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.cmgr-bulk-modal .cmgr-bulk-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 0 0 auto;
+  padding: 3px 0;
+}
+.cmgr-bulk-modal .cmgr-bulk-advanced-toggle {
+  align-self: flex-start;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  border-color: transparent;
+  background: transparent;
+  padding-left: 3px;
+}
+.cmgr-bulk-modal .cmgr-bulk-advanced-toggle:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.cmgr-bulk-modal .cmgr-bulk-advanced-operations { display: flex; gap: 12px; flex-wrap: wrap; }
+.cmgr-bulk-modal .cmgr-bulk-advanced-operations label { display: flex; align-items: center; gap: 8px; }
+.cmgr-bulk-modal .cmgr-bulk-advanced-operations select { min-width: 140px; }
+.cmgr-bulk-modal .cmgr-bulk-error {
+  flex: 0 1 auto;
+  padding: 10px 12px;
+  margin-top: 0;
+  border-radius: var(--radius-s);
+  overflow-y: auto;
+  max-height: 140px;
+}
+.cmgr-bulk-modal .cmgr-bulk-error-details { margin-top: 5px; font-size: var(--font-ui-smaller); }
+.cmgr-bulk-modal .cmgr-bulk-simple-footer > .cmgr-hint { flex: 1 1 220px; font-size: var(--font-ui-smaller); }
+.cmgr-bulk-modal .cmgr-bulk-simple-footer { border-top: 1px solid var(--background-modifier-border); }
+
+
+/* 0.2.26-test – deutlichere Titel im CAT/SUB-Notizdialog.
+   Der Nutzer wünscht im einzelnen Kategorien-Dialog eine klarere visuelle
+   Hierarchie für Fenstertitel sowie die beiden Spaltenüberschriften. */
+.cmgr-note-editor-modal .modal-title {
+  font-size: var(--h2-size);
+  line-height: var(--h2-line-height, 1.3);
+  font-weight: var(--font-bold, 700);
+}
+.cmgr-note-editor-modal .cmgr-selector-head strong {
+  font-size: var(--font-ui-large);
+  line-height: 1.3;
+  font-weight: var(--font-semibold, 600);
+}
+.cmgr-note-editor-modal .cmgr-selection-summary-head strong {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+
+/* CM 0.2.36: IDs nur auf ausdrücklichen Wunsch einblenden */
+.cmgr-identity-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0 12px; }
+.cmgr-id-wrapper { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 0 1 auto; }
+.cmgr-id-label { font-family: var(--font-monospace); font-size: var(--font-ui-smaller); color: var(--text-muted); word-break: break-all; }
+.cmgr-catalog-entry .cmgr-id-copy { font-size: var(--font-ui-smaller); padding: 2px 5px; height: auto; }
+.cmgr-backup-select { width: 100%; margin: 10px 0; }
+.cmgr-backup-summary { display: grid; gap: 4px; padding: 8px 0; }
+.cmgr-backup-confirm { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; }
+.cmgr-backup-confirm input { flex-shrink: 0; }
+
+.cmgr-catalog-main { display:flex; flex-direction:column; align-items:stretch; gap:1px; min-width:0; }
+.cmgr-catalog-main > .cmgr-option { margin:0; min-width:0; text-align:left; }
+.cmgr-catalog-main > .cmgr-catalog-value { min-height:38px; display:flex; align-items:center; }
+.cmgr-catalog-main .cmgr-id-wrapper { margin:0 0 3px 10px; }
+
+.cmgr-audit-report { width:100%; min-height:190px; max-height:50vh; resize:vertical; font-family:var(--font-monospace); font-size:var(--font-ui-smaller); }
+
+/* 0.2.37 – Technische Identitaets-Properties werden nur im nativen
+   Eigenschaften-Panel verborgen. Die Werte bleiben in den Markdown-Dateien
+   und im SOURCE-Modus vollstaendig erhalten und koennen im CM-Katalog
+   ueber die ID-Anzeige nachvollzogen werden. */
+.metadata-property[data-property-key="CM_CAT_IDS" i],
+.metadata-property[data-property-key="CM_SUB_IDS" i] {
+  display: none !important;
+}
+
+/* 0.2.39: SUB im Notizdialog nur nach gewählten CAT; Katalog kann alle Werte zeigen */
+.cmgr-note-editor-modal .cmgr-sub-group.is-active-cat .cmgr-subgroup-head { color: var(--text-normal); }
+.cmgr-catalog-modal .cmgr-catalog-show-all { font-size: var(--font-ui-smaller); white-space: nowrap; }
+
+/* 0.2.41 – Mehrfachauswahl im Kategorienkatalog mit echten Checkboxen.
+   Nur der Katalog, nicht die CAT/SUB-Auswahl im Notizdialog. */
+.cmgr-catalog-modal .cmgr-catalog-cat-choice {
+  display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 38px;
+  padding: 7px 9px; box-sizing: border-box; cursor: pointer; border-radius: var(--radius-s);
+  background: transparent; color: var(--text-normal); font-size: var(--font-ui-small);
+  line-height: 1.3;
+}
+.cmgr-catalog-modal .cmgr-catalog-cat-choice:hover { background: var(--background-modifier-hover); }
+.cmgr-catalog-modal .cmgr-catalog-cat-choice.is-selected { background: var(--background-modifier-hover); color: var(--text-accent); font-weight: 600; }
+.cmgr-catalog-modal .cmgr-catalog-cat-choice input[type=checkbox] {
+  flex: 0 0 auto; width: 18px; height: 18px; margin: 0; cursor: pointer;
+  accent-color: var(--interactive-accent);
+}
+.cmgr-catalog-modal .cmgr-catalog-cat-choice span { min-width: 0; overflow-wrap: anywhere; }
+.cmgr-catalog-modal .cmgr-catalog-cat-choice:focus-within { outline: 1px solid var(--interactive-accent); outline-offset: -1px; }
+
+/* Alphabetische SUB-Gesamtübersicht: optionale CAT-Zugehörigkeit dezent anzeigen. */
+.cmgr-catalog-parent-label { color: var(--text-muted); font-size: 0.85em; }
+
+/* 0.2.48: Katalog-Hierarchie mit nativen responsiven UI-Schriftgrößen. */
+.cmgr-catalog-modal .cmgr-selector-head > strong {
+  font-size: var(--font-ui-large, 20px);
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.25;
+}
+.cmgr-catalog-modal .modal-title {
+  font-size: var(--font-ui-large, 20px);
+  font-weight: var(--font-semibold, 600);
+}
+
+/* Batch property assignment: readable names, empty-field option, explicit preview. */
+.cmgr-bulk-modal .cmgr-bulk-ensure { display:flex; gap:8px; align-items:flex-start; text-align:left; padding:10px 0; line-height:1.4; }
+.cmgr-bulk-modal .cmgr-bulk-ensure input { flex:0 0 auto; margin-top:3px; }
+.cmgr-bulk-modal .cmgr-bulk-choice { justify-content:flex-start; text-align:left; }
+.cmgr-bulk-modal .cmgr-bulk-preview-list { max-height:50vh; overflow:auto; margin:12px 0; }
+.cmgr-bulk-modal .cmgr-bulk-preview-row { padding:10px 0; border-bottom:1px solid var(--background-modifier-border); overflow-wrap:anywhere; }
+.cmgr-bulk-modal .cmgr-warning { overflow-wrap:anywhere; }
+
+/* Mobile native properties keep their natural flow. The desktop button's
+   fixed grid column / row span is inappropriate for narrow mobile fields. */
+body.is-mobile .metadata-properties.cmgr-has-inline-trigger,
+body.is-mobile .metadata-container.cmgr-has-inline-trigger {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
+}
+body.is-mobile .cmgr-has-inline-trigger > .cmgr-inline-trigger-host {
+  align-self: flex-start;
+  max-width: 100%;
+  margin-block: 6px;
+}
+body.is-mobile .cmgr-inline-trigger-host > .cmgr-inline-trigger {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 8px 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Compact native-property shortcut, retaining a distinct tap target. */
+body.is-mobile .cmgr-has-inline-trigger > .cmgr-inline-trigger-host {margin-block:4px;}
+body.is-mobile .cmgr-inline-trigger-host > .cmgr-inline-trigger {min-height:32px;height:32px;padding:4px 10px;font-size:14px;line-height:20px;}
+
+/* PKM Suite: bounded header/body/footer and one content scroller. */
+.modal.cmgr-category-workspace {
+  display:flex;flex-direction:column;box-sizing:border-box;
+  height:min(92dvh,960px);max-height:calc(100dvh - 16px);overflow:hidden;
+}
+.modal.cmgr-category-workspace .modal-header {
+  position:relative;flex:0 0 auto;min-width:0;min-height:44px;
+  padding-inline-end:60px;box-sizing:border-box;
+}
+.modal.cmgr-category-workspace .modal-title {
+  min-width:0;max-width:100%;margin:0;white-space:normal;overflow-wrap:anywhere;
+  text-align:start;line-height:1.25;
+}
+.modal.cmgr-category-workspace .modal-content {
+  display:flex;flex-direction:column;flex:1 1 0;min-height:0;max-height:none;overflow:hidden;
+}
+.cmgr-category-tabs {display:none;flex:0 0 auto;gap:8px;padding-block:4px 10px;}
+.cmgr-category-tabs button {flex:1 1 0;min-width:0;min-height:44px;height:auto;white-space:normal;padding:8px;line-height:1.25;}
+.cmgr-category-tabs button[aria-selected="true"] {background:var(--background-modifier-hover);color:var(--text-accent);font-weight:600;}
+.modal.cmgr-category-workspace .cmgr-category-body {
+  display:block;flex:1 1 0;min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;padding:0 4px 12px 0;
+}
+.modal.cmgr-category-workspace .cmgr-selector-columns {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;flex:none;min-height:0;overflow:visible;}
+.modal.cmgr-category-workspace .cmgr-selector-pane {min-height:0;overflow:visible;}
+.modal.cmgr-category-workspace .cmgr-selector-head {flex:0 0 auto;min-height:32px;height:auto;flex-wrap:wrap;}
+.modal.cmgr-category-workspace .cmgr-selector-list {flex:none;min-height:0;max-height:none;height:auto;overflow:visible;}
+.modal.cmgr-category-workspace .cmgr-footer {position:static;flex:0 0 auto;min-height:0;margin:0;padding:10px 0 0;gap:8px;}
+.modal.cmgr-category-workspace .cmgr-footer button {min-height:44px;height:auto;white-space:normal;line-height:1.25;}
+.modal.cmgr-category-workspace .cmgr-selection-summary {position:static;margin-bottom:8px;padding:8px;}
+.modal.cmgr-category-workspace .cmgr-selection-summary-items {max-height:none;overflow:visible;}
+.cmgr-catalog-advanced {margin:8px 0;}
+.cmgr-catalog-advanced > summary {min-height:40px;display:list-item;cursor:pointer;color:var(--text-muted);}
+.cmgr-catalog-advanced .cmgr-identity-tools {display:flex;gap:8px;flex-wrap:wrap;padding:8px 0;}
+@media(max-width:760px) {
+  .modal.cmgr-category-workspace .cmgr-category-tabs {display:flex;}
+  .modal.cmgr-category-workspace .cmgr-selector-columns {display:block;margin-top:8px;}
+  .modal.cmgr-category-workspace[data-category-pane="CAT"] .cmgr-sub-pane,
+  .modal.cmgr-category-workspace[data-category-pane="SUB"] .cmgr-cat-pane {display:none;}
+  .modal.cmgr-category-workspace .cmgr-footer > .cmgr-hint {display:none;}
+  .modal.cmgr-category-workspace .cmgr-footer > button {flex:1 1 0;min-width:0;}
+  .modal.cmgr-category-workspace .cmgr-selection-summary-head {display:none;}
+  .modal.cmgr-category-workspace .cmgr-selection-summary-columns {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+  .modal.cmgr-category-workspace .cmgr-pane-tools {grid-template-columns:minmax(0,1fr) auto;}
+  .modal.cmgr-category-workspace .cmgr-catalog-help {font-size:var(--font-ui-smaller);}
+}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-category-tabs {display:flex;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-selector-columns {display:block;margin-top:8px;}
+body.is-mobile .modal.cmgr-category-workspace[data-category-pane="CAT"] .cmgr-sub-pane,
+body.is-mobile .modal.cmgr-category-workspace[data-category-pane="SUB"] .cmgr-cat-pane {display:none;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-footer > .cmgr-hint {display:none;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-footer > button {flex:1 1 0;min-width:0;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-selection-summary-head {display:none;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-selection-summary-columns {grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;}
+body.is-mobile .modal.cmgr-category-workspace .cmgr-pane-tools {grid-template-columns:minmax(0,1fr) auto;}
+
+/* Familiar catalog actions keep long category names readable on phones. */
+.cmgr-catalog-entry > :is(.cmgr-catalog-rename,.cmgr-catalog-remove) {display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.cmgr-catalog-entry > :is(.cmgr-catalog-rename,.cmgr-catalog-remove) svg {width:18px;height:18px;flex:none;}
+@media(max-width:760px) {
+ .cmgr-category-workspace .cmgr-catalog-entry {grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;}
+ .cmgr-category-workspace .cmgr-catalog-entry > :is(.cmgr-catalog-rename,.cmgr-catalog-remove) {width:44px;height:44px;padding:0;}
+ .cmgr-category-workspace .cmgr-action-label {display:none;}
+}
+body.is-mobile .cmgr-category-workspace .cmgr-catalog-entry {grid-template-columns:minmax(0,1fr) 44px 44px;gap:6px;}
+body.is-mobile .cmgr-category-workspace .cmgr-catalog-entry > :is(.cmgr-catalog-rename,.cmgr-catalog-remove) {width:44px;height:44px;padding:0;}
+body.is-mobile .cmgr-category-workspace .cmgr-action-label {display:none;}
+
+/* Actionable identity repair, including small screens. */
+.cmgr-repair-row {padding:10px 0;border-bottom:1px solid var(--background-modifier-border);overflow-wrap:anywhere;}
+.cmgr-repair-row button {margin:6px 6px 0 0;}
+.cmgr-repair-pager {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-block:8px;}
+.cmgr-repair-preview {margin-block:12px;overflow-wrap:anywhere;}
+.cmgr-repair-preview > div {padding:8px 0;border-bottom:1px solid var(--background-modifier-border);font-size:var(--font-ui-small);}
+
+/* Explicit, reviewable migration to portable CAT/SUB names. */
+.pkm-name-migration-modal{width:min(900px,94vw);max-height:90vh}.pkm-name-migration-modal .modal-content{overflow:auto}.pkm-name-rename{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,1fr);gap:10px;align-items:center;margin:8px 0}.pkm-name-rename input{width:100%}.pkm-name-preview-list{max-height:38vh;overflow:auto;border:1px solid var(--background-modifier-border);padding:8px}.pkm-name-preview-list>div{padding:8px 0;border-bottom:1px solid var(--background-modifier-border);overflow-wrap:anywhere}.pkm-name-confirm{display:flex;gap:8px;align-items:flex-start;margin-top:12px}.pkm-name-migration-modal .cmgr-footer{display:flex;flex-wrap:wrap;gap:8px}.pkm-name-migration-modal button{white-space:normal;height:auto;min-height:32px}.pkm-name-migration-modal select{max-width:100%}@media(max-width:600px){.pkm-name-rename{grid-template-columns:minmax(0,1fr)}}
+
+.pkm-name-migration-modal .modal-content>*{flex-shrink:0}.pkm-name-migration-modal .pkm-name-preview-list:not(:empty){min-height:120px}
+
+.pkm-name-migration-modal details{margin:12px 0}.pkm-name-migration-modal summary{cursor:pointer;color:var(--text-muted)}.pkm-name-issue{padding:12px;margin:8px 0;overflow-wrap:anywhere}.pkm-name-issue select{width:100%;margin-top:8px}.pkm-name-filter-resolution{padding:8px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s)}
+
+/* PKM 0.1.43: per-SUB note counts, immediately before the row actions. */
+.cmgr-sub-with-count {display:flex;align-items:center;gap:10px;}
+.cmgr-sub-note-name {flex:1;min-width:0;overflow-wrap:anywhere;}
+.cmgr-sub-note-count {flex:none;min-width:3ch;text-align:right;font-variant-numeric:tabular-nums;color:var(--text-muted);font-size:var(--font-ui-small);}
+
+.cmgr-catalog-modal .cmgr-catalog-save-status.is-saved {color:var(--text-muted);}
+
+/* Unified note categories: five distinct sections, native checkbox selection. */
+.cmgr-note-editor-modal :is(.cmgr-note-section,.cmgr-selection-summary,.cmgr-selector-columns,.cmgr-note-new-section,.cmgr-note-options-section){margin:0 0 20px;padding:12px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);}
+.cmgr-note-editor-modal .cmgr-note-section{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}
+.cmgr-note-editor-modal .cmgr-note{margin:0;overflow-wrap:anywhere;}
+.cmgr-note-editor-modal .cmgr-note-section-title{display:block;font-size:var(--font-ui-medium);font-weight:600;margin:0 0 10px;}
+.cmgr-note-editor-modal .cmgr-note-section > .cmgr-note-section-title{margin:0;}
+.cmgr-note-editor-modal .cmgr-selection-summary-columns{display:flex;flex-direction:column;gap:8px;}
+.cmgr-note-editor-modal .cmgr-selection-summary-pane{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:baseline;gap:12px;}
+.cmgr-note-editor-modal label.cmgr-option{display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;font:inherit;padding:8px;border-radius:var(--radius-s);}
+.cmgr-note-editor-modal label.cmgr-option input{flex:0 0 auto;margin:0;}
+.cmgr-note-editor-modal .cmgr-note-new-columns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;}
+.cmgr-note-editor-modal .cmgr-note-new-columns .cmgr-add-row{margin:0;min-width:0;}
+.cmgr-note-editor-modal .cmgr-note-new-columns input{min-width:0;width:100%;}
+.cmgr-note-editor-modal .cmgr-note-reset-row{display:flex;justify-content:flex-end;margin-top:14px;}
+@media(max-width:600px){.cmgr-note-editor-modal .cmgr-note-new-columns{grid-template-columns:minmax(0,1fr);}}
+
+/* Keep the mobile catalog focused on its lists and current save status. */
+body.is-mobile .cmgr-catalog-modal :is(.cmgr-catalog-description,.cmgr-catalog-help){display:none!important;}
+body.is-mobile .cmgr-catalog-modal .pkm-dialog-messages > .cmgr-catalog-help + .cmgr-catalog-save-status{margin-top:0!important;}
+body.is-mobile .cmgr-catalog-modal .cmgr-catalog-save-status{font-size:var(--font-ui-small)!important;}

@@ -1,0 +1,9 @@
+{
+  "source": "https://raw.githubusercontent.com/hyphenation/tex-hyphen/5684c0f51c0b81133db2efbe60a408b4155a3ff5/hyph-utf8/tex/generic/hyph-utf8/patterns/tex/hyph-de-1996.tex",
+  "commit": "5684c0f51c0b81133db2efbe60a408b4155a3ff5",
+  "sourceSha256": "374ad1ce3263f8a2791ec070ef9b516c532dae64456f3fb656e617e8ae53a9d3",
+  "patternVersion": "2024-02-28",
+  "patternCount": 36709,
+  "license": "MIT",
+  "transformation": "Extract patterns block; remove TeX comments; compact whitespace. Original attribution and full license retained in legal comment."
+}

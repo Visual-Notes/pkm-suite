@@ -1,0 +1,9 @@
+{
+  "id": "vault-tree-navigator",
+  "name": "Vault Tree Navigator",
+  "version": "0.1.131",
+  "minAppVersion": "1.5.0",
+  "description": "Helle, animierte Ordner- und Notiznavigation für den Obsidian-Vault.",
+  "author": "Michael Singer",
+  "isDesktopOnly": false
+}

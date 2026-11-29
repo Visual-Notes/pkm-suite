@@ -1,0 +1,1864 @@
+/*
+ * LMS 0.19.1 – optionale Benutzer-/Theme-Palette fuer die LMS-Bedienelemente.
+ *
+ * Hier werden bewusst KEINE Standardwerte auf :root, body oder .cm-editor
+ * gesetzt: Diese wuerden geerbte Theme-Werte oder Benutzer-Snippets mit
+ * anderen Spezifitaeten unbeabsichtigt uebersteuern. Alle Fallbacks unten
+ * entsprechen exakt dem bisherigen CSS aus 0.19.0.
+ *
+ * Anpassbar, ohne LMS-Geometrie oder JavaScript zu veraendern:
+ *   --lms-mouse-surface-background
+ *   --lms-scroll-arrow-color
+ *   --lms-hover-background
+ *   --lms-hover-border-color
+ *   --lms-selection-background
+ *   --lms-selection-border-color
+ *   --lms-drop-line-color
+ *   --lms-external-drop-color
+ *
+ * Benutzer setzen diese Variablen z. B. in body { ... } ihres CSS-Snippets.
+ * Die bestehende LMS-Einstellung fuer die Mausflaechenfarbe (--lms-color)
+ * bleibt als Fallback erhalten. Zeilenhoehen, Abstaende, Pointer-Events,
+ * Positionierung und andere funktionskritische Eigenschaften bleiben fix.
+ */
+.lms-overlay {
+  position: fixed;
+  /*
+   * Die Mausfläche liegt geometrisch nur innerhalb des jeweiligen Notizfensters
+   * (Begrenzung in updatePosition), nicht über Seitenleisten/Nachbarfenstern.
+   * Layer 49 bleibt wie bisher unter Obsidian-Modals und Menüs.
+   */
+  z-index: 49;
+  box-sizing: border-box;
+  cursor: default;
+  background: transparent;
+  pointer-events: auto;
+  border-radius: 6px;
+  /* Sanftes Ein-/Ausblenden der sichtbaren Mausfläche. */
+  transition: background-color 180ms ease;
+}
+
+.lms-overlay:hover {
+  /* Dezent dunkler als zuvor, damit die sensitive Fläche besser erkennbar ist. */
+  background: var(--lms-mouse-surface-background, var(--lms-color, #f3f3f3));
+}
+
+
+/* Scrollpfeile ohne Gradienten/Schattierung; keine Eingriffe in Scrolllogik. */
+.lms-scroll-indicator {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 60px;
+  display: flex;
+  box-sizing: border-box;
+  background: transparent;
+  color: transparent;
+  font-size: 28px;
+  font-weight: 300;
+  line-height: 1;
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+  z-index: 2;
+  border-radius: 0;
+  transition: color 180ms ease;
+  overflow: hidden;
+}
+
+.lms-overlay:hover .lms-scroll-indicator.is-visible {
+  color: var(--lms-scroll-arrow-color, var(--text-muted));
+}
+
+.lms-scroll-indicator-up {
+  top: 0;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 25px;
+}
+
+.lms-scroll-indicator-down {
+  bottom: 0;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 25px;
+}
+
+/* 0.18.280: Nur echte, erforderliche äußere Markdown-Trennzeilen
+   visuell verkürzen. CodeMirror misst die neue Zeilenhöhe selbst; keine
+   Pseudozeilen, negativen Margins oder Änderung der Dokumentstruktur. */
+/* 0.18.281: Das Standard-Padding der .cm-line muss bei genau diesen
+   erforderlichen Trennzeilen entfallen, sonst bleibt ihre Höhe zu groß. */
+.cm-editor .cm-content .cm-line.lms-required-separator-compact {
+  line-height: 1em;
+  min-height: 0;
+  padding: 0 !important;
+}
+/* Auch eine aktive Pflichtzeile bleibt kompakt. Sobald Text eingegeben wird,
+   entfernt das StateField die Zeilendekoration und Obsidian stellt automatisch
+   die normale Eingabehöhe wieder her. Kein Höhen-Sprung beim Fokuswechsel. */
+
+.cm-line.lms-hover-line {
+  position: relative;
+  background-color: transparent;
+}
+
+.cm-line.lms-hover-line::after {
+  content: "";
+  position: absolute;
+  inset: -6px -10px 6px -10px;
+  background-color: var(--lms-hover-background, color-mix(
+    in srgb,
+    var(--interactive-accent) 6%,
+    transparent
+  ));
+  border: 1px solid var(--lms-hover-border-color, color-mix(
+    in srgb,
+    var(--interactive-accent) 45%,
+    transparent
+  ));
+  pointer-events: none;
+  z-index: 0;
+  border-radius: 6px;
+}
+
+
+/*
+ * Fallback-Hoverrahmen für speziell dekorierte CodeMirror-Zeilen, bei denen
+ * kein normales .cm-line-Element zuverlässig ermittelt werden kann
+ * (z. B. Markdown-Horizontalregeln wie ***).
+ *
+ * Die Geometrie wird von JavaScript anhand des CodeMirror-LineBlocks gesetzt.
+ */
+.lms-hover-marker {
+  position: fixed;
+  box-sizing: border-box;
+  background-color: var(--lms-hover-background, color-mix(
+    in srgb,
+    var(--interactive-accent) 6%,
+    transparent
+  ));
+  border: 1px solid var(--lms-hover-border-color, color-mix(
+    in srgb,
+    var(--interactive-accent) 45%,
+    transparent
+  ));
+  pointer-events: none;
+  /* Auf derselben Ebene wie die Mausfläche, damit der Hover-Rahmen bei
+   * aktiver Auswahl sichtbar bleibt. Obsidian-Modals liegen darüber. */
+  z-index: 49;
+  border-radius: 6px;
+}
+
+
+
+
+
+/* Bilder als eigenständige visuelle Blöcke behandeln.
+ * Keine Breite vorgeben: Image Kit soll weiterhin die verfügbare Breite,
+ * Größe und Ausrichtung selbst bestimmen können. */
+.cm-editor .cm-content .image-embed,
+.cm-editor .cm-content .internal-embed.image-embed,
+.cm-editor .cm-content .media-embed.image-embed {
+  display: block;
+  /* Keine zusaetzlichen Embed-Aussenabstaende. Die Zeilenstruktur bleibt intakt. */
+  margin-block: 0;
+  padding-block: 0;
+}
+/* Bild-eigenen Abstand beseitigen, ohne CodeMirror-Zeilenhoehengriffe. */
+.cm-editor .cm-content .image-embed > img,
+.cm-editor .cm-content .internal-embed.image-embed img {
+  margin-block: 0;
+  vertical-align: top;
+}
+/* Bei einer ausgewählten Bild-Blockquelle wird der reale CodeMirror-Cursor
+ * bewusst unsichtbar gehalten. Der Cursor liegt technisch weiterhin auf der
+ * Quellposition des Embeds, ist aber kein eigenständiger editierbarer Block.
+ * Sobald eine andere Auswahl aktiv wird, erscheint der normale Cursor wieder. */
+.cm-editor .cm-cursorLayer.lms-image-selected-no-caret {
+  display: none !important;
+  visibility: hidden !important;
+}
+.cm-editor .cm-content.lms-image-selected-no-caret {
+  caret-color: transparent !important;
+}
+
+/* 0.19.104 – Isolierter Performance-Test: LMS-Auswahlstatus nur auf
+ * der CodeMirror-Selection-Layer, nicht auf dem gesamten Editor-Stamm.
+ * Der LMS-Rahmen bleibt die sichtbare Auswahl; CodeMirror bleibt logisch aktiv.
+ * Auf absichtlich globale oder vom Editor-Root abhängige Selektoren verzichten,
+ * damit der PDF-Viewer nicht mit jeder LMS-Auswahl neu gestylt werden muss.
+ * Die Browser-::selection-Regeln aus 0.19.103 sind nur für diesen Test entfernt.
+ * Native Textmarkierungen bei Blockauswahl sind deshalb explizit zu prüfen. */
+.cm-editor .cm-selectionLayer.lms-selection-active {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.cm-editor .cm-selectionLayer.lms-selection-active .cm-selectionBackground,
+.cm-editor .cm-selectionLayer.lms-selection-active .cm-selectionBackground::before,
+.cm-editor .cm-selectionLayer.lms-selection-active .cm-selectionBackground::after {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Statische Rahmenhost-Eigenschaften gehoeren ins Stylesheet.
+ * Die einzelnen Auswahlrahmen bekommen ihre dynamische Geometrie weiter via JS. */
+.lms-selection-marker-host {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 60;
+}
+
+.lms-hover-marker.lms-selected-marker {
+  background-color: var(--lms-selection-background, color-mix(
+    in srgb,
+    var(--interactive-accent) 12%,
+    transparent
+  ));
+  /* Im Original identisch zum Hover-Rahmen; eigener Override fuer Benutzer. */
+  border-color: var(--lms-selection-border-color, var(--lms-hover-border-color, color-mix(
+    in srgb, var(--interactive-accent) 45%, transparent
+  )));
+}
+
+/* Beim LMS ausgewählte Bild-/PDF-Embeds: Die Markdown-Quellzeile wird
+ * optisch ausgeblendet, während das gerenderte Embed sichtbar bleibt.
+ * Beim Deselect entfernt das Plugin die Klasse wieder. */
+.markdown-source-view.is-live-preview .cm-line.lms-embed-source-hidden {
+  color: transparent !important;
+  caret-color: transparent !important;
+}
+
+/* Bei ausgewählten Bild-/PDF-Embeds bleibt die CodeMirror-Selection logisch
+ * erhalten, ihre zusätzliche visuelle Markierung der Markdown-Quellzeile
+ * wird jedoch ausgeblendet. Der eigentliche Embed-Rahmen kommt vom LMS. */
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground.lms-hide-embed-selection,
+.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground.lms-hide-embed-selection {
+  background: transparent !important;
+}
+
+
+
+/* 0.17.19: PDF-Mehrfachauswahl wird innerhalb des PDF-Elements gezeichnet.
+ * Der Overlay-Knoten liegt damit im selben Stacking-Context wie der PDF-Renderer
+ * und kann ihn nicht von aussen ueberdecken. */
+.cm-editor .pdf-embed.lms-pdf-selection-container {
+  position: relative !important;
+}
+
+.cm-editor .lms-pdf-selection-overlay {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: 2px solid var(--lms-selection-border-color, var(--lms-hover-border-color, color-mix(in srgb, var(--interactive-accent) 45%, transparent)));
+  background-color: var(--lms-selection-background, color-mix(in srgb, var(--interactive-accent) 12%, transparent));
+  border-radius: 6px;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+
+/* Drag-and-drop target indicator */
+.lms-overlay.lms-moving {
+  cursor: grabbing;
+}
+
+.lms-drop-indicator {
+  position: absolute;
+  height: 2px;
+  box-sizing: border-box;
+  background: var(--lms-drop-line-color, var(--interactive-accent));
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 20;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lms-drop-line-color, var(--interactive-accent)) 18%, transparent);
+}
+
+
+/* External file drag: visual-only preview of CodeMirror's native insertion
+ * position. Never catches a mouse event or changes any editor line geometry. */
+.lms-external-image-drop-marker {
+  position: fixed;
+  pointer-events: none;
+  box-sizing: border-box;
+  background: var(--lms-external-drop-color, var(--lms-drop-line-color, var(--interactive-accent)));
+  border-radius: 2px;
+  z-index: 49;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--lms-external-drop-color, var(--lms-drop-line-color, var(--interactive-accent))) 22%, transparent);
+}
+
+/* When a file is dragged over a paragraph, CodeMirror's exact insertion
+ * caret can be hidden by the OS drag pointer. Keep the 2px caret AT the
+ * native insertion x; attach a clearly visible side flag ~25px to the right.
+ * This is purely visual; it never changes hit testing or the drop location. */
+.lms-external-image-drop-marker.is-caret::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 19px;
+  height: 2px;
+  background: var(--lms-external-drop-color, var(--lms-drop-line-color, var(--interactive-accent)));
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px var(--background-primary);
+  pointer-events: none;
+}
+
+.lms-external-image-drop-marker.is-caret::after {
+  content: "";
+  position: absolute;
+  left: 23px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 11px;
+  height: 11px;
+  box-sizing: border-box;
+  border: 2px solid var(--background-primary);
+  border-radius: 50%;
+  background: var(--lms-external-drop-color, var(--lms-drop-line-color, var(--interactive-accent)));
+  box-shadow: 0 0 0 1px var(--lms-external-drop-color, var(--lms-drop-line-color, var(--interactive-accent)));
+  pointer-events: none;
+}
+
+/* 0.19.60: Markdown-Heading-Marker (#, ## usw.) bleiben auch bei aktiver
+ * Live-Preview-Bearbeitung unsichtbar. Die Syntax bleibt im Markdown erhalten.
+ * Bewusst unabhaengig von .cm-active: kein kurzes Aufblitzen beim Fokuswechsel.
+ * Selektor und Verhalten wurden zuvor als externes CSS-Snippet im Obsidian-
+ * Praxistest bestaetigt. Reading View und Source Mode bleiben unberuehrt. */
+.markdown-source-view.is-live-preview .cm-line.HyperMD-header .cm-formatting-header {
+  display: none !important;
+}
+
+/* Bei aktiver LMS-Auswahl werden nur die bereits gerenderten Heading-Marker
+ * (#, ##, ...) aus dem Layout entfernt. Der Markdown-Text im Dokument
+ * bleibt unverändert. */
+.lms-heading-markup-hidden {
+  display: none !important;
+}
+
+/* 0.18.138: One visual line per *actual* trailing quoted `>` line in a
+   rendered callout. No Markdown modification and no injected DOM children. */
+.callout-content.lms-callout-trailing-empties::after {
+  content: "";
+  display: block;
+  height: var(--lms-trailing-empty-height, 0px);
+  pointer-events: none;
+}
+
+/* 0.18.141: Distinct rows for source-backed leading quoted blanks. */
+.callout-content.lms-callout-leading-empties::before {
+  content: "";
+  display: block;
+  height: var(--lms-leading-empty-height, 0px);
+  pointer-events: none;
+}
+
+/* Source-backed rows for a Callout consisting entirely of quoted blanks.
+   On Obsidian this Callout can have no .callout-content DOM node at all. */
+.callout.lms-callout-only-empties::after {
+  content: "";
+  display: block;
+  height: var(--lms-only-empty-height, 0px);
+  pointer-events: none;
+}
+
+
+/* =========================================================
+ * LMS 0.19.7 – Codeblock-Palette (Live Preview und Leseansicht)
+ * =========================================================
+ * Die bisherigen drei Variablen sind weiterhin optional:
+ *   --lms-codeblock-background
+ *   --lms-codeblock-border
+ *   --lms-codeblock-radius
+ * Ihre Originalwerte stehen DIREKT als var()-Fallback an den CSS-Regeln.
+ * Keine lokalen Standard-Zuweisungen auf .markdown-source-view oder
+ * .markdown-reading-view: Sonst wuerden Benutzer-/Theme-Werte auf body
+ * durch vererbungsnaehere Default-Werte verdeckt. Das bisherige Aussehen
+ * bleibt ohne Override identisch. Rahmen/Abmessungen sind unveraendert.
+ *
+ * Hintergrund-/Rahmenfarben bleiben deutlich gegenueber --code-background.
+ * Syntaxfarben, Fence-Zeichen und Toolbar-Elemente bleiben nativ.
+ */
+
+/* In Live Preview ist ein Codeblock eine Folge von CodeMirror-Zeilen.
+ * .HyperMD-codeblock selbst ist die verlaessliche gemeinsame Klasse;
+ * -bg/-begin-bg/-end-bg koennen je nach Renderer/Theme variieren. */
+/* Obsidian setzt in CodeMirror eigenes Padding auf .cm-line.
+ * Die höhere Spezifität + !important stellt den sichtbaren Innenabstand
+ * wirklich her. Positionsabstaende werden separat getestet. */
+.markdown-source-view.mod-cm6 .cm-editor .cm-content .cm-line.HyperMD-codeblock {
+  box-sizing: border-box;
+  background-color: var(--lms-codeblock-background, color-mix(in srgb, var(--background-primary, #fff) 90%, var(--text-muted, #777) 10%)) !important;
+  border-inline: 1px solid var(--lms-codeblock-border, color-mix(in srgb, var(--background-primary, #fff) 59%, var(--text-muted, #777) 41%));
+  padding-inline-start: 20px !important;
+  padding-inline-end: 20px !important;
+}
+
+/* Zaun-/Sprachzeile: obere Kante und Ecken (ohne display/height-Tricks). */
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-begin {
+  border-block-start: 1px solid var(--lms-codeblock-border, color-mix(in srgb, var(--background-primary, #fff) 59%, var(--text-muted, #777) 41%));
+  border-start-start-radius: var(--lms-codeblock-radius, 8px);
+  border-start-end-radius: var(--lms-codeblock-radius, 8px);
+  padding-block-start: 8px !important;
+}
+
+/* Abschlusszeile: untere Kante und Ecken. */
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-end {
+  border-block-end: 1px solid var(--lms-codeblock-border, color-mix(in srgb, var(--background-primary, #fff) 59%, var(--text-muted, #777) 41%));
+  border-end-start-radius: var(--lms-codeblock-radius, 8px);
+  border-end-end-radius: var(--lms-codeblock-radius, 8px);
+  padding-block-end: 8px !important;
+}
+
+/* Fallback auf Obsidian-Hintergrundklassen, falls das Theme auf
+ * .HyperMD-codeblock-bg explizit eine eigene Hintergrundfarbe setzt. */
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-bg {
+  background-color: var(--lms-codeblock-background, color-mix(in srgb, var(--background-primary, #fff) 90%, var(--text-muted, #777) 10%)) !important;
+}
+
+/* Reading View: derselbe Rahmen an einem echten pre-Element. */
+.markdown-reading-view .markdown-rendered pre,
+.markdown-preview-view .markdown-rendered pre {
+  box-sizing: border-box;
+  background-color: var(--lms-codeblock-background, color-mix(in srgb, var(--background-primary, #fff) 90%, var(--text-muted, #777) 10%)) !important;
+  border: 1px solid var(--lms-codeblock-border, color-mix(in srgb, var(--background-primary, #fff) 59%, var(--text-muted, #777) 41%));
+  border-radius: var(--lms-codeblock-radius, 8px);
+  padding: 12px 16px;
+}
+
+.markdown-reading-view .markdown-rendered pre > code,
+.markdown-preview-view .markdown-rendered pre > code {
+  background-color: transparent;
+  padding: 0;
+}
+
+
+/* =========================================================
+ * LMS 0.19.8 – optionale visuelle Theme-/Benutzer-Palette
+ * fuer Bildraster und Bildgrossansicht.
+ *
+ * --lms-grid-tile-background: Hintergrund einer Rasterkachel
+ * --lms-grid-tile-radius:     Eckenrundung einer Rasterkachel
+ * --lms-lightbox-caption-color: Beschriftungsfarbe im Bildmodal
+ * --lms-lightbox-focus-color:  Fokusrahmen bei Tab-Bedienung
+ *
+ * Keine Default-Zuweisungen auf den Unterelementen: Die bisherigen
+ * Originalwerte stehen direkt als var()-Fallback. So koennen Benutzer
+ * ihre Farben auf body definieren und Themes diese vererben.
+ *
+ * Geometrie (Spaltenzahl, Gap, Seitenverhaeltnis, Kachelmasse,
+ * Platzhalterhoehen) und Drag-/Auswahllogik bleiben unangetastet.
+ * Normale INFO-/WARNING-Callouts werden weiter vom aktiven Theme gestaltet.
+ * ========================================================= */
+
+/* Ordinary Info and Note callouts share the exact same discreet outline.
+ * Each type keeps its native Obsidian theme color, icon, background, radius. */
+.callout[data-callout="info"] {
+  border: 1px solid rgba(var(--callout-color, 8, 109, 221), 0.30);
+}
+
+/* LMS 0.19.31: Theme compatibility for NOTE's subtle INFO-like outline.
+ * Some themes provide --callout-color as a full CSS color (#086ddd), not
+ * as the comma-separated RGB tuple expected by rgba(var(...)).  Using that
+ * invalid rgba() used to make NOTE's entire border declaration disappear.
+ * The guaranteed CSS color token --color-blue avoids that format mismatch.
+ * Keep border width/style independent of the color calculation, so a future
+ * theme color override cannot remove the 1px border.  Applies in Live Preview
+ * and Reading View; original note icon/background/radius are unaffected. */
+.markdown-source-view.mod-cm6 .callout[data-callout="note"],
+.markdown-reading-view .callout[data-callout="note"],
+.markdown-preview-view .callout[data-callout="note"],
+.markdown-rendered .callout[data-callout="note"] {
+  border-width: 1px !important;
+  border-style: solid !important;
+  border-color: color-mix(in srgb, var(--color-blue, #086ddd) 30%, transparent) !important;
+  /* The NOTE theme's own radius can be smaller than INFO's. Use Obsidian's
+   * medium radius, which styles the ordinary INFO callout in the default
+   * theme, without affecting other callout types or their colors. */
+  border-radius: var(--radius-m, 8px) !important;
+}
+
+/* Rendered empty ordinary callout: interactive CSS-only invitation. It does
+ * not create a Markdown row or alter Obsidian's widget DOM. LMS inserts one
+ * real quoted content row only when the user clicks the invitation. */
+.markdown-source-view .callout.lms-callout-empty-editor::after {
+  content: "Hier klicken und schreiben …";
+  display: block;
+  min-height: 34px;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-s, 4px);
+  color: var(--text-muted);
+  font-size: var(--font-small);
+  cursor: text;
+}
+
+/* LMS image grid: native Markdown callout, not a foreign editor layout. */
+.callout[data-callout="lms-grid"] {
+  --callout-color: #777777;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  /* Only this gallery is a query container: no global viewport rule, JS
+   * resize listener, or recurring layout measurement. */
+  container: lms-image-grid / inline-size;
+}
+/* Local per-grid configuration is encoded in portable Callout metadata.
+ * Specificity beats the inherited root setting for legacy unannotated grids.
+ * The same selectors work in Live Preview and Reading View. */
+/* Legacy grids without a ratio suffix stay at 4:3. Only a grid's own
+ * portable callout metadata affects its tiles (Live Preview + Reading View). */
+.callout[data-callout="lms-grid"] { --lms-grid-tile-aspect-ratio: 4 / 3; }
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-3x4"] {
+  --lms-grid-tile-aspect-ratio: 3 / 4;
+}
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-3x2"] {
+  --lms-grid-tile-aspect-ratio: 3 / 2;
+}
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-2x3"] {
+  --lms-grid-tile-aspect-ratio: 2 / 3;
+}
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-16x9"] {
+  --lms-grid-tile-aspect-ratio: 16 / 9;
+}
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-1"], [data-callout-metadata^="cols-1-"]) { --lms-grid-columns: 1; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-2"], [data-callout-metadata^="cols-2-"]) { --lms-grid-columns: 2; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-3"], [data-callout-metadata^="cols-3-"]) { --lms-grid-columns: 3; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-4"], [data-callout-metadata^="cols-4-"]) { --lms-grid-columns: 4; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-5"], [data-callout-metadata^="cols-5-"]) { --lms-grid-columns: 5; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-6"], [data-callout-metadata^="cols-6-"]) { --lms-grid-columns: 6; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-7"], [data-callout-metadata^="cols-7-"]) { --lms-grid-columns: 7; }
+.callout[data-callout="lms-grid"]:is([data-callout-metadata="cols-8"], [data-callout-metadata^="cols-8-"]) { --lms-grid-columns: 8; }
+.callout[data-callout="lms-grid"] > .callout-title { display: none; }
+.callout[data-callout="lms-grid"] > .callout-content {
+  display: grid;
+  /* Raster-Metadaten überschreiben nur diesen Rastercontainer. */
+  grid-template-columns: repeat(var(--lms-grid-columns, 3), minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+}
+/* Responsive galleries (0.19.115): the configured 1–8 columns are a
+ * maximum. Each width limit caps the grid at a lower column count, so tiles
+ * remain roughly >= 160 px wide even in narrow Obsidian split panes.
+ * Breakpoints use the actual grid callout's inline size. Existing metadata,
+ * per-grid aspect ratio, captions and image drag hit-testing are unchanged.
+ * No :has(), global hover selectors, ResizeObserver or JavaScript added. */
+@container lms-image-grid (max-width: 1350px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 7), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 1180px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 6), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 1010px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 5), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 840px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 4), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 670px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 3), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 500px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(min(var(--lms-grid-columns, 3), 2), minmax(0, 1fr));
+  }
+}
+@container lms-image-grid (max-width: 330px) {
+  .callout[data-callout="lms-grid"] > .callout-content {
+    grid-template-columns: repeat(1, minmax(0, 1fr));
+  }
+}
+
+.callout[data-callout="lms-grid"] > .callout-content > p {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: var(--lms-grid-tile-aspect-ratio, 4 / 3);
+  overflow: hidden;
+  border-radius: var(--lms-grid-tile-radius, 6px);
+  background: var(--lms-grid-tile-background, var(--background-secondary));
+}
+.callout[data-callout="lms-grid"] > .callout-content > p .image-embed,
+.callout[data-callout="lms-grid"] > .callout-content > p .internal-embed,
+.callout[data-callout="lms-grid"] > .callout-content > p img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: cover;
+  margin: 0;
+  cursor: pointer;
+}
+/* 0.19.19: captions live in the same Markdown paragraph as their image.
+ * Uncaptioned grids retain the per-grid tile ratio. For captioned
+ * tiles, the image uses the same ratio and the text follows below. */
+.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) {
+  aspect-ratio: auto;
+  display: flex;
+  flex-direction: column;
+}
+.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) .image-embed,
+.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) .internal-embed {
+  flex: 0 0 auto;
+  aspect-ratio: var(--lms-grid-tile-aspect-ratio, 4 / 3);
+  height: auto !important;
+}
+.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) img {
+  aspect-ratio: var(--lms-grid-tile-aspect-ratio, 4 / 3);
+  height: auto !important;
+}
+/* 0.19.166: The original-format setting preserves every embedded image's
+ * intrinsic proportions. Use automatic tile/wrapper/image heights instead
+ * of a fixed crop; no JavaScript image measurement and no object-fit: cover.
+ * Variable-height images in multi-column grids follow ordinary CSS grid rows.
+ * The rule also covers captioned tiles in Live Preview and Reading View. */
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-original"] > .callout-content > p {
+  aspect-ratio: auto;
+  align-self: start;
+}
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-original"] > .callout-content > p .image-embed,
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-original"] > .callout-content > p .internal-embed,
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-original"] > .callout-content > p img {
+  aspect-ratio: auto;
+  height: auto !important;
+  max-height: none;
+  object-fit: contain;
+}
+.callout[data-callout="lms-grid"] > .callout-content > p .lms-grid-caption {
+  display: block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 7px 9px 9px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: center;
+  cursor: text;
+}
+/* Preserve readable captions when a captioned image is extracted from a grid. */
+.markdown-preview-view .lms-grid-caption,
+.markdown-source-view .lms-grid-caption {
+  overflow-wrap: anywhere;
+}
+
+/* Modal-Klasse sitzt auf Obsidian modalEl, nicht dem inneren contentEl.
+ * Eigene Modal-Variablen und explizite Abmessungen überwinden Theme-Defaults. */
+.modal.lms-image-lightbox-modal {
+  --modal-width: min(96vw, 2000px);
+  --modal-max-width: 96vw;
+  --modal-height: 90vh;
+  --modal-max-height: 94vh;
+  box-sizing: border-box;
+  width: min(96vw, 2000px);
+  max-width: 96vw;
+  height: 90vh;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+}
+.modal.lms-image-lightbox-modal .modal-content.lms-image-lightbox {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 52px minmax(0,1fr) 52px;
+  grid-template-rows: minmax(0,1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+/* Lightbox 0.19.117: konstante Bildfläche für formatunabhängige Überblendungen. */
+.lms-image-lightbox-stage {
+  grid-column: 2;
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  justify-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  cursor: pointer;
+}
+.lms-image-lightbox-picture {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(78vh, 100%);
+  object-fit: contain;
+  justify-self: center;
+  align-self: center;
+  grid-column: 1;
+  grid-row: 1;
+}
+/* Keine Layoutmessungen: Animationen betreffen ausschließlich opacity. */
+@keyframes lms-lightbox-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes lms-lightbox-fade-out {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+.lms-image-lightbox-container .modal-bg,
+.lms-image-lightbox-container .modal.lms-image-lightbox-modal {
+  animation: lms-lightbox-fade-in 220ms ease-out both;
+}
+.lms-image-lightbox-container.lms-image-lightbox-closing .modal-bg,
+.lms-image-lightbox-container.lms-image-lightbox-closing .modal.lms-image-lightbox-modal {
+  animation: lms-lightbox-fade-out 180ms ease-in both;
+}
+.lms-image-lightbox-picture.lms-image-lightbox-entering {
+  animation: lms-lightbox-fade-in 250ms ease-in-out both;
+}
+.lms-image-lightbox-picture.lms-image-lightbox-leaving {
+  animation: lms-lightbox-fade-out 250ms ease-in-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lms-image-lightbox-container .modal-bg,
+  .lms-image-lightbox-container .modal.lms-image-lightbox-modal,
+  .lms-image-lightbox-picture.lms-image-lightbox-entering,
+  .lms-image-lightbox-picture.lms-image-lightbox-leaving {
+    animation: none !important;
+  }
+}
+
+.lms-image-lightbox-prev { grid-column:1; grid-row:1; }
+.lms-image-lightbox-next { grid-column:3; grid-row:1; }
+.lms-image-lightbox-caption { grid-column:1 / -1; text-align:center;
+  color:var(--lms-lightbox-caption-color, var(--text-muted)); font-size:var(--font-ui-small); overflow-wrap:anywhere; }
+
+/* Larger slideshow navigation hit areas without stretching the image. */
+.lms-image-lightbox-prev, .lms-image-lightbox-next {
+  min-height: 100px;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 0;
+  font-size: 32px;
+  cursor: pointer;
+}
+/* 0.19.39: center the actual symmetric vector shape instead of a font
+ * glyph with platform-dependent side bearings. The button geometry stays. */
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev > svg,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next > svg {
+  width: 64px;
+  height: 64px;
+  display: block;
+  flex: none;
+  margin: 0;
+  padding: 0;
+}
+/* 0.19.130: Keep the original SVG chevron shape. Its larger icon has no
+ * button surface or border, even when the pointer hovers or presses. */
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev:is(:hover, :active, :focus),
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next:is(:hover, :active, :focus) {
+  appearance: none;
+  background: transparent !important;
+  background-image: none !important;
+  border: 0 !important;
+  outline: none !important;
+  box-shadow: none !important;
+  transition: none;
+}
+
+/* 0.19.134: Readily perceptible but soft 350ms hover transition.
+ * The idle chevrons remain subdued (80% white), while hover keeps the
+ * established brighter 0.19.133 color (18% white). */
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev > svg,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next > svg {
+  transform: scale(1);
+  color: color-mix(in srgb, currentColor 20%, white 80%);
+  transition: color 350ms ease-in-out, transform 350ms ease-in-out;
+}
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev > svg > path,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next > svg > path {
+  stroke: currentColor;
+}
+/* 0.19.135: During pointer navigation, only the JS-controlled active half
+ * receives hover styling. A lingering :focus-visible state on the opposite
+ * button must never keep its hover color. Keyboard focus remains available
+ * solely in the explicit Tab-navigation mode. */
+.modal.lms-image-lightbox-modal .lms-image-lightbox-prev.lms-image-lightbox-area-hover > svg,
+.modal.lms-image-lightbox-modal .lms-image-lightbox-next.lms-image-lightbox-area-hover > svg,
+.modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-prev:focus-visible > svg,
+.modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-next:focus-visible > svg {
+  transform: scale(1.06);
+  color: color-mix(in srgb, currentColor 82%, white 18%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-prev > svg,
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-next > svg,
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-prev.lms-image-lightbox-area-hover > svg,
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-next.lms-image-lightbox-area-hover > svg,
+  .modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-prev:focus-visible > svg,
+  .modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-next:focus-visible > svg {
+    transform: none;
+    transition: none;
+  }
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-prev > svg > path,
+  .modal.lms-image-lightbox-modal .lms-image-lightbox-next > svg > path {
+    transition: none;
+  }
+}
+
+/* Keep keyboard navigation discoverable without framing the entire button. */
+.modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-prev:focus-visible > svg,
+.modal.lms-image-lightbox-modal.lms-image-lightbox-tab-focus .lms-image-lightbox-next:focus-visible > svg {
+  outline: 1px solid var(--lms-lightbox-focus-color, var(--text-muted));
+  outline-offset: 2px;
+  border-radius: var(--radius-s);
+}
+.lms-grid-target-button { display: block; width: 100%; margin-block: 8px; }
+
+/* LMS note tags (0.19.9): isolated modal styling using Obsidian theme tokens.
+   No CodeMirror line heights, callout geometry or selection styles are touched. */
+.modal.lms-tags-modal {
+  width: min(650px, calc(100vw - 32px));
+  max-height: min(850px, 88vh);
+}
+.lms-tags-modal .modal-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+.lms-tags-file {
+  font-weight: 600;
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+.lms-tags-help {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.lms-tags-inline-hint { font-size: var(--font-ui-smaller); }
+.lms-tags-summary {
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.lms-tags-summary-count {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  margin-bottom: 8px;
+}
+.lms-tags-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lms-tags-chip {
+  padding: 4px 9px;
+  border-radius: var(--radius-s);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  height: auto;
+  line-height: 1.3;
+}
+.lms-tags-search { display: flex; }
+.lms-tags-search-input { flex: 1; width: 100%; }
+.lms-tags-tree-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.lms-tags-tree-actions button { font-size: var(--font-ui-smaller); }
+.lms-tags-tree {
+  flex: 1 1 auto;
+  min-height: 110px;
+  max-height: 340px;
+  overflow: auto;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  border-radius: var(--radius-m);
+  padding: 4px 0;
+}
+.lms-tags-row {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  min-height: 32px;
+  margin-inline-start: calc(var(--lms-tag-depth, 0) * 14px);
+  margin-inline-end: 6px;
+}
+.lms-tags-disclosure,
+.lms-tags-disclosure-placeholder {
+  flex: 0 0 25px;
+  width: 25px;
+  height: 30px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  color: var(--text-muted);
+  background: transparent;
+  box-shadow: none;
+}
+.lms-tags-disclosure:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.lms-tags-row-button {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  height: auto;
+  text-align: start;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--font-ui-small);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+}
+.lms-tags-row-button:hover { background: var(--background-modifier-hover); }
+.lms-tags-row-button.is-selected {
+  background: color-mix(in srgb, var(--interactive-accent) 9%, transparent);
+}
+.lms-tags-check {
+  flex: 0 0 17px;
+  width: 17px;
+  height: 17px;
+  box-sizing: border-box;
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+}
+.lms-tags-row-button.is-selected .lms-tags-check {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  border-color: var(--interactive-accent);
+}
+.lms-tags-label { min-width: 0; overflow-wrap: anywhere; }
+.lms-tags-inline-label {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.lms-tags-new { display: flex; gap: 8px; }
+.lms-tags-new input { min-width: 0; flex: 1; }
+.lms-tags-error { color: var(--text-error); }
+.lms-tags-muted { color: var(--text-muted); padding: 5px 10px; }
+.lms-tags-footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px; }
+@media (max-width: 520px) {
+  .lms-tags-new { flex-direction: column; }
+  .lms-tags-tree { max-height: 42vh; }
+}
+
+/* Updater: native Obsidian buttons and a compact, accessible file chooser. */
+
+
+
+
+
+
+/* 0.19.20: Native Obsidian image-information modal (read-only). */
+.lms-image-info-values { margin: 10px 0 16px; }
+.lms-image-info-row {
+  display: grid;
+  grid-template-columns: minmax(115px, 32%) minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.lms-image-info-label { color: var(--text-muted); }
+.lms-image-info-value { overflow-wrap: anywhere; user-select: text; }
+.lms-image-info-hint { color: var(--text-muted); font-size: var(--font-ui-small); }
+.lms-image-info-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+
+/* LMS 0.19.22: Independent, read-only Notiz-Info. Scoped to this modal only. */
+.modal.lms-note-info-modal { width: min(530px, 94vw); }
+.lms-note-info-modal .lms-note-info-details { display: grid; gap: 15px; margin: 18px 0 24px; }
+.lms-note-info-modal .lms-note-info-field { min-width: 0; }
+.lms-note-info-modal .lms-note-info-label { font-size: var(--font-ui-smaller); color: var(--text-muted); margin-bottom: 4px; }
+.lms-note-info-modal .lms-note-info-value { overflow-wrap: anywhere; color: var(--text-normal); line-height: 1.45; }
+.lms-note-info-modal .lms-note-info-path-line { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.lms-note-info-modal .lms-note-info-path-line .lms-note-info-value { flex: 1; min-width: 0; }
+.lms-note-info-modal .lms-note-info-copy { flex: none; font-size: var(--font-ui-smaller); white-space: normal; }
+.lms-note-info-modal .lms-note-info-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; margin: 0; }
+.lms-note-info-modal .lms-note-info-copy:not(:disabled) { cursor: pointer; }
+.lms-note-info-modal .lms-note-info-copy:not(:disabled):hover { filter: brightness(.90); }
+.lms-note-info-modal .lms-note-info-actions { display: flex; justify-content: flex-end; gap: 12px; }
+
+/* 0.19.41: The link title has intrinsic inline width again. Obsidian's
+ * native external-link background icon consequently follows the link text
+ * (including wrapped final line) rather than the far right of the card.
+ * The native source-edit button remains untouched. */
+/* Global body:has(...:hover) tooltip suppression removed in 0.19.81.
+ * Its presence coincided with document-wide style recalculations during
+ * VN multi-selection. Native tooltips on LMS web cards remain visible. */
+
+/* 0.19.25: Portable website card (native Obsidian callout + link + local image).
+ * No JS/remote request is necessary to display stored cards. */
+.callout[data-callout="lms-web"] {
+  --callout-color: 125, 125, 125;
+  /* One-pixel outline with slightly increased contrast; no extra thickness. */
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, var(--text-muted) 30%);
+  border-radius: 10px;
+  padding: 0;
+  background: var(--background-secondary);
+  box-shadow: none;
+  overflow: hidden;
+}
+.callout[data-callout="lms-web"] > .callout-title { display: none; }
+.callout[data-callout="lms-web"] > .callout-content {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  gap: 0;
+  padding: 0;
+  margin: 0;
+  min-height: 86px;
+  align-items: stretch;
+}
+.callout[data-callout="lms-web"] > .callout-content > p {
+  min-width: 0;
+  margin: 0;
+}
+.callout[data-callout="lms-web"] > .callout-content > p:first-child {
+  padding: 14px 16px;
+  grid-column: 1;
+  grid-row: 1;
+  overflow-wrap: anywhere;
+}
+.callout[data-callout="lms-web"] > .callout-content > p:first-child > a {
+  display: inline;
+  color: var(--text-normal);
+  font-size: 1.05em;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+/* The following description/domain is block-level. Keep the former title
+ * spacing after changing the anchor from block to inline. */
+.callout[data-callout="lms-web"] > .callout-content > p:first-child > a + :is(.lms-web-domain, .lms-web-description) {
+  margin-top: 7px;
+}
+/* 0.19.43: Retain the native external-link background icon directly after
+ * the title, with a slightly larger text-to-icon gap. Scope to LMS web cards
+ * only; keep the browser/Obsidian icon and source edit action untouched. */
+.callout[data-callout="lms-web"] > .callout-content > p:first-child > a.external-link {
+  padding-right: calc(var(--icon-xs, 16px) + 16px) !important;
+  background-position: right center !important;
+}
+.callout[data-callout="lms-web"] > .callout-content > p:first-child > a:hover { text-decoration: underline; }
+/* Live Preview only: reserve the top-right native edit control on a card
+ * without a preview image. This prevents long inline titles from painting
+ * underneath its clickable area; Reading View remains full width. */
+.markdown-source-view.mod-cm6 .callout[data-callout="lms-web"] > .callout-content > p:first-child:only-child {
+  padding-right: 60px;
+}
+
+.callout[data-callout="lms-web"] .lms-web-domain {
+  display: block;
+  font-size: 0.78em;
+  color: var(--text-faint);
+  margin-top: 6px;
+}
+.callout[data-callout="lms-web"] .lms-web-description {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.87em;
+  line-height: 1.42;
+  margin-top: 4px;
+}
+.callout[data-callout="lms-web"] > .callout-content > p:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+  width: 145px;
+  height: 100%;
+  min-height: 86px;
+  max-height: 190px;
+  overflow: hidden;
+  align-self: stretch;
+}
+.callout[data-callout="lms-web"] > .callout-content > p:nth-child(2) .image-embed,
+.callout[data-callout="lms-web"] > .callout-content > p:nth-child(2) .internal-embed,
+.callout[data-callout="lms-web"] > .callout-content > p:nth-child(2) img {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover;
+  margin: 0;
+}
+.lms-web-dialog .lms-web-url { overflow-wrap: anywhere; color: var(--text-muted); margin-bottom: 12px; }
+.lms-web-dialog .lms-web-hint { color: var(--text-muted); font-size: var(--font-small); }
+.lms-web-dialog .lms-web-actions { display: flex; gap: 12px; margin: 10px 0; }
+.lms-web-dialog .lms-web-footer { justify-content: flex-end; }
+
+/* 0.19.94: Webcard create/edit modal only; match VN's prominent dialog heading.
+   Keep the label column while letting both editable fields use the row width. */
+.modal.lms-web-modal .modal-title {
+  font-size: var(--h2-size, 1.6em);
+  font-weight: 700;
+  line-height: 1.25;
+}
+.lms-web-dialog .lms-web-field .setting-item-info {
+  flex: 0 0 30%;
+  min-width: 0;
+}
+.lms-web-dialog .lms-web-field .setting-item-control {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.lms-web-dialog .lms-web-field .setting-item-control :is(input, textarea) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+/* Same restrained darkening as VN modal actions, animated without layout changes. */
+.lms-web-dialog .lms-web-secondary-action:not(:disabled) {
+  cursor: pointer;
+  transition: filter 130ms ease;
+}
+.lms-web-dialog .lms-web-secondary-action:not(:disabled):hover {
+  filter: brightness(.90);
+}
+@media (max-width: 520px) {
+  .lms-web-dialog .lms-web-field { flex-direction: column; align-items: stretch; }
+  .lms-web-dialog .lms-web-field .setting-item-info { flex: none; }
+  .lms-web-dialog .lms-web-field .setting-item-control { flex: none; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lms-web-dialog .lms-web-secondary-action { transition: none; }
+}
+
+/* 0.19.136: VN-style ZIP-updater hover on file picker and action buttons.
+   Preserve native button backgrounds, focus behavior and disabled states. */
+
+
+@media (prefers-reduced-motion: reduce) {
+
+}
+.lms-table-modal-actions {
+  display:flex; gap:10px; justify-content:flex-end; margin-top:18px;
+}
+
+/* LMS-Tabellenformatierung: bewusst nur Darstellung, keine Zell-Editor-Widgets. */
+.markdown-source-view.is-live-preview table.lms-table-header-accent thead th,
+.markdown-preview-view table.lms-table-header-accent thead th {
+  background: var(--background-secondary);
+  font-weight: 700;
+}
+.markdown-source-view.is-live-preview table.lms-table-first-column-accent tbody tr > :first-child,
+.markdown-preview-view table.lms-table-first-column-accent tbody tr > :first-child {
+  background: var(--background-secondary);
+  font-weight: 600;
+}
+
+/* 0.19.83: Only LMS table-format metadata attached to a verified table.
+   In Live Preview the line is collapsed to one CSS pixel; its HTML comment
+   remains untouched in the Markdown file and editable in Source Mode.
+   No global :has() selector or DOM-writing pass is involved. */
+.markdown-source-view.is-live-preview .cm-line.lms-table-format-metadata-line:not(.cm-active) {
+  visibility: hidden !important;
+  height: 1px !important;
+  min-height: 1px !important;
+  max-height: 1px !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  overflow: hidden !important;
+}
+
+/* LMS 0.19.90: isolated note-trash confirmation layout. */
+.lms-trash-note-path {
+  overflow-wrap: anywhere;
+  font-weight: var(--font-semibold);
+}
+.lms-trash-note-error {
+  color: var(--text-error);
+}
+.lms-trash-note-error:empty {
+  display: none;
+}
+.lms-trash-note-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* LMS 0.19.95 – Image sorting/insertion uses one deferred grip per editor.
+   No global :has() selector; avoids the confirmed forced-reflow regression. */
+.lms-grid-drag-grip {
+  position: fixed;
+  z-index: 80;
+  width: 27px;
+  height: 27px;
+  box-sizing: border-box;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  box-shadow: var(--shadow-s);
+  font-size: 22px;
+  line-height: 1;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lms-grid-drag-grip:active { cursor: grabbing; }
+.lms-grid-drag-insert-line {
+  position: fixed;
+  z-index: 81;
+  width: 4px;
+  border-radius: 3px;
+  background: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--background-primary);
+  pointer-events: none;
+}
+
+/* LMS 0.19.106: explicit confirmation only for older ZIP versions. */
+
+
+
+
+
+
+/* LMS 0.19.109 – optionale kompakte Leerzeilen.
+ * Wortlaut und Sonderfall-Ausschluesse aus dem bestaetigten Snippet v6;
+ * einziges Gating: statische HTML-Klasse bei geaenderter Einstellung.
+ * Keine DOM-Beobachter, keine Klassenwechsel bei Hover/Blockauswahl.
+ * Andere Obsidian-CSS-Snippets fuer Absatzabstaende bitte deaktivieren.
+ */
+/* LIVE PREVIEW – kompakte Leerzeilen in allen Markdown-Notizen */
+html.lms-compact-blank-lines-enabled .markdown-source-view.is-live-preview
+  .cm-line:is(
+    :has(> br:only-child),
+    :has(> img.cm-widgetBuffer):not(:has(> span))
+  ):not(.lms-required-separator-compact):not(.HyperMD-frontmatter):not(.HyperMD-codeblock):not(.HyperMD-list-line):not(.HyperMD-quote) {
+  line-height: 0.8em !important;
+  min-height: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* READING VIEW – Absatzabstand in allen Markdown-Notizen */
+html.lms-compact-blank-lines-enabled .markdown-preview-view {
+  --p-spacing: 0.8em;
+}
+
+/* Blocktyp menu: show the already-known Markdown format without opening the submenu.
+   Scoped to this one LMS menu item; no :has(), hover selectors or measurements. */
+.menu .menu-item.lms-block-type-parent .menu-item-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.menu .menu-item.lms-block-type-parent .lms-block-type-current {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.9em;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+/* LMS 0.19.116: VTN native Weblink INFO callout, identified by its exact
+   title and 'Webseite öffnen' URL link. All ordinary INFOs and LMS web cards
+   retain the native theme. No :has(), global style or editor geometry rules. */
+.callout.lms-vtn-weblink > .callout-content {
+  min-width: 0;
+}
+.callout.lms-vtn-weblink > .callout-content > .lms-vtn-weblink-address {
+  display: block;
+  min-width: 0;
+  margin: 0 0 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.callout.lms-vtn-weblink .lms-vtn-weblink-address-label {
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: 0.75em;
+  font-weight: 650;
+  letter-spacing: 0.055em;
+}
+.callout.lms-vtn-weblink .lms-vtn-weblink-address-value {
+  display: block;
+  min-width: 0;
+  color: var(--text-normal);
+  font-size: 0.9em;
+  line-height: 1.45;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.callout.lms-vtn-weblink > .callout-content > p > a.lms-vtn-weblink-open-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 6px 13px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s, 5px);
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  font-size: 0.88em;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  /* Obsidian's external-link icon is not needed on a button. */
+  background-image: none;
+}
+.callout.lms-vtn-weblink > .callout-content > p > a.lms-vtn-weblink-open-link:hover {
+  background-color: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover, var(--interactive-accent));
+  text-decoration: none;
+}
+.callout.lms-vtn-weblink > .callout-content > p > a.lms-vtn-weblink-open-link:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+
+/* LMS 0.19.128 – faithful to reference: thin dark square outline, simple roof-chevron.
+ * Only the appearance changes. Visibility, scrolling and mouse/keyboard
+ * behavior stay identical to the last tested LMS 0.19.124 implementation. */
+.view-content.lms-go-top-host {
+  position: relative;
+}
+.lms-go-top-host > .lms-go-top {
+  position: absolute;
+  z-index: 55;
+  right: 58px;
+  bottom: 70px;
+  display: grid;
+  place-items: center;
+  line-height: 0;
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  border: 1px solid var(--text-normal);
+  border-radius: 5px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(7px);
+  transition: opacity 180ms ease, transform 180ms ease, visibility 180ms,
+    background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+.lms-go-top-host > .lms-go-top.is-visible {
+  opacity: 0.96;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+.lms-go-top-host > .lms-go-top.is-visible:hover {
+  opacity: 1;
+  color: var(--text-normal);
+  background: var(--background-primary);
+  border-color: var(--text-normal);
+  box-shadow: none;
+}
+.lms-go-top-host > .lms-go-top:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 3px;
+}
+.lms-go-top-host > .lms-go-top svg { display: block; width: 36px; height: 36px; margin: 0; padding: 0; flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lms-go-top-host > .lms-go-top { transition: none; transform: none; }
+}
+
+/* LMS 0.19.138 – native Obsidian properties are slightly indented, like a
+ * subordinate block under the note title. Function and native collapse state
+ * stay entirely Obsidian-owned. */
+.markdown-source-view.mod-cm6.is-live-preview .metadata-container,
+.markdown-reading-view .metadata-container {
+  margin-inline-start: 28px;
+}
+
+
+/* LMS 0.19.139 – portable native Markdown file card. Compact single row. */
+.callout[data-callout="lms-file"] {
+  --callout-icon: lucide-file;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 54px 10px 15px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border-hover);
+  border-radius: 7px;
+  box-shadow: none;
+}
+.callout[data-callout="lms-file"] > .callout-title {
+  flex: 1 1 auto; min-width: 160px; margin: 0; padding: 0;
+  color: var(--text-normal); font-weight: 500; align-items: center;
+}
+.callout[data-callout="lms-file"] > .callout-title .callout-title-inner {
+  overflow-wrap: anywhere;
+}
+.callout[data-callout="lms-file"] > .callout-content {
+  display: block; flex: 0 0 auto; min-width: 0; margin: 0; padding: 0;
+}
+.callout[data-callout="lms-file"] > .callout-content > p { margin: 0; }
+.callout[data-callout="lms-file"] > .callout-content a {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 32px; padding: 5px 12px; border-radius: 5px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary); color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  text-decoration: none; white-space: nowrap; cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+.callout[data-callout="lms-file"] > .callout-content a:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .callout[data-callout="lms-file"] > .callout-content a { transition: none; }
+}
+
+/* 0.19.140: native CodeMirror/Obsidian source-edit affordance occupies the
+ * 36px rail on the right. The download link ends BEFORE that rail, avoiding
+ * overlap without hiding a native editing function. */
+.markdown-source-view.is-live-preview .callout[data-callout="lms-file"] > .edit-block-button {
+  inset-inline-end: 9px;
+}
+/* LMS 0.19.145: the external Finder/Yoink insertion line must sit above
+ * the VN native modal's editor, just like its portaled LMS selection overlay.
+ * Fixed viewport coordinates and pointer-events:none stay unchanged. This
+ * selector is deliberately restricted to the owning modal container. */
+.modal-container.lms-modal-editor-portal > .lms-external-image-drop-marker {
+  z-index: 102;
+}
+
+/* LMS 0.19.148 – native Chromium audio: show the current seek position
+ * even without mouse hover. The timeline itself and all controls remain
+ * browser-owned; paint only a small theme-colored circle on its background.
+ * Native timeline horizontal padding is 16 px at either end. */
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  audio.lms-audio-seek-indicator::-webkit-media-controls-timeline {
+  background-image: radial-gradient(
+    circle at calc(16px + (100% - 32px) * var(--lms-audio-seek-ratio, 0)) center,
+    var(--text-normal, #333333) 0 5px,
+    transparent 6px
+  );
+  background-repeat: no-repeat;
+}
+
+/* LMS 0.19.149: filename header directly above native Obsidian audio controls.
+ * All playback controls and the 0.19.148 position indicator remain native. */
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-labeled {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-primary);
+  overflow: hidden;
+}
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-labeled > .lms-audio-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 12px;
+  line-height: 1.3;
+  font-size: var(--font-ui-small);
+  font-weight: 500;
+  color: var(--text-normal);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  user-select: none;
+  cursor: default;
+}
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--text-muted);
+}
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-title-icon svg { width: 16px; height: 16px; }
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-title-filename {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:is(.markdown-source-view, .markdown-reading-view, .markdown-preview-view)
+  .lms-audio-labeled audio[controls] {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  border-radius: 0 0 8px 8px;
+}
+
+/* 0.19.173: Width and height of validated native YouTube iframes are
+ * applied directly in JS to also cover VN custom CM6 modals. The original
+ * embed is not replaced. No other media or Source Mode is affected. */
+:root:is(.lms-youtube-size-fixed, .lms-youtube-size-fluid)
+  iframe.lms-youtube-resized { box-sizing: border-box; }
+
+/* 0.19.171: Inactive YouTube pixel-width slider is clearly disabled.
+   Only the control is dimmed; the explanation remains legible. */
+.lms-youtube-width-inactive .setting-item-control {
+  opacity: 0.4;
+}
+
+/* LMS 0.19.179: thumbnail cover is mounted outside CodeMirror and leaves
+ * Markdown and native iframe geometry untouched. The player is resumed only
+ * after an explicit click, so Live Preview does not reveal Markdown. */
+/* Native iframe is kept as a fallback if the poster cannot be displayed. */
+button.lms-youtube-poster {
+  position: fixed;
+  z-index: 100000;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: #101010;
+  color: white;
+  line-height: 1;
+  box-shadow: none;
+  appearance: none;
+}
+button.lms-youtube-poster:focus-visible { outline: 3px solid var(--interactive-accent); outline-offset: -3px; }
+.lms-youtube-poster-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+.lms-youtube-poster-noimage .lms-youtube-poster-image { display:none; }
+.lms-youtube-poster-play {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 50px;
+  border-radius: 13px;
+  background: #f03;
+  color: white;
+  font: 27px/1 sans-serif;
+  text-indent: 3px;
+  pointer-events: none;
+  transition: background-color 150ms ease;
+}
+button.lms-youtube-poster:hover .lms-youtube-poster-play,
+button.lms-youtube-poster:focus-visible .lms-youtube-poster-play { background: #e00028; }
+@media (prefers-reduced-motion: reduce) {
+  .lms-youtube-poster-play { transition: none; }
+}
+
+/* LMS 0.19.181 – retain the thumbnail over the player until playback begins. */
+button.lms-youtube-poster-starting { cursor: progress; }
+.lms-youtube-poster-starting .lms-youtube-poster-play { font-size: 0; text-indent: 0; }
+.lms-youtube-poster-starting .lms-youtube-poster-play::after {
+  content: ''; width: 22px; height: 22px; border-radius: 50%;
+  border: 2px solid rgba(255,255,255,.55); border-top-color: white;
+  animation: lms-youtube-start-spin .9s linear infinite;
+}
+@keyframes lms-youtube-start-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lms-youtube-poster-starting .lms-youtube-poster-play::after { animation: none; }
+}
+button.lms-youtube-poster-fallback { cursor: pointer; }
+
+/* Native mobile note properties need the full available note width. */
+body.is-mobile .markdown-source-view.mod-cm6.is-live-preview .metadata-container,
+body.is-mobile .markdown-reading-view .metadata-container {
+  margin-inline-start: 0;
+}
+
+/* 0.19.187: 36px visual control inside a 44px mobile touch target. */
+body.is-mobile .lms-go-top-host > .lms-go-top {
+  width:44px;height:44px;right:max(4px,env(safe-area-inset-right,0px));bottom:max(4px,env(safe-area-inset-bottom,0px));
+  background:transparent;border:0;border-radius:4px;
+}
+body.is-mobile .lms-go-top-host > .lms-go-top::before {content:'';position:absolute;inset:4px;border:1px solid var(--text-normal);border-radius:4px;background:var(--background-primary);pointer-events:none;}
+body.is-mobile .lms-go-top-host > .lms-go-top svg {position:relative;width:22px;height:22px;}
+body.is-mobile .lms-go-top-host > .lms-go-top.is-visible:hover {background:transparent;border:0;}
+
+/* 0.19.188: A mobile touch surface belongs to its editor, not the viewport.
+   Hidden tabs/sidebars hide it automatically; padding is reserved by LMS. */
+body.is-mobile .cm-editor.lms-mobile-surface-owner {position:relative;overflow:hidden;}
+body.is-mobile .lms-mobile-surface-owner > .lms-overlay {
+  position:absolute;touch-action:none;border-radius:0;
+  background:var(--lms-mouse-surface-background,var(--lms-color,#f3f3f3));
+}
+body.is-mobile .lms-overlay .lms-scroll-indicator {display:none!important;}
+
+/* Square is local to each grid, including captioned tiles. */
+.callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-1x1"] { --lms-grid-tile-aspect-ratio: 1 / 1; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-1-ratio-1x1"] { --lms-grid-columns: 1; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-2-ratio-1x1"] { --lms-grid-columns: 2; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-3-ratio-1x1"] { --lms-grid-columns: 3; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-4-ratio-1x1"] { --lms-grid-columns: 4; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-5-ratio-1x1"] { --lms-grid-columns: 5; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-6-ratio-1x1"] { --lms-grid-columns: 6; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-7-ratio-1x1"] { --lms-grid-columns: 7; }
+.callout[data-callout="lms-grid"][data-callout-metadata="cols-8-ratio-1x1"] { --lms-grid-columns: 8; }
+
+/* Suite lightbox size modes. Size follows the image-viewer viewport, never
+   the unrelated settings dialog. Image assets and Markdown stay untouched. */
+.modal.lms-image-lightbox-modal[data-lightbox-size] {
+  min-width:0!important;min-height:0!important;max-width:100vw!important;max-height:100vh!important;
+  padding:16px;overflow:hidden;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] .modal-content.lms-image-lightbox {
+  margin:0;padding:0;overflow:hidden;max-height:none;gap:8px;
+  grid-template-columns:44px minmax(0,1fr) 44px;grid-template-rows:minmax(0,1fr) 28px;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] .lms-image-lightbox-picture {
+  /* The frame may be large; the image must never grow to fill it. */
+  width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] .lms-image-lightbox-caption {
+  margin:0;max-width:100%;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  color:#777;background:transparent;border:0;border-radius:0;box-shadow:none;text-shadow:none;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-background="custom"] {color:var(--lms-lightbox-ink);}
+.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next)>svg {
+  width:64px;height:64px;flex:none;color:var(--lms-lightbox-ink)!important;
+  opacity:1;filter:none!important;box-shadow:none!important;transform:none!important;transition:none!important;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next) {
+  background:transparent!important;background-image:none!important;border:0!important;
+  border-radius:0!important;box-shadow:none!important;filter:none!important;text-shadow:none!important;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] .lms-lightbox-close {
+  display:flex!important;align-items:center;justify-content:center;position:absolute;z-index:10;
+  top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
+  width:64px;height:64px;padding:0;color:var(--lms-lightbox-ink)!important;outline:none!important;
+  opacity:1;transition:opacity 180ms ease;cursor:pointer;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size] .lms-lightbox-close>svg {width:48px;height:48px;}
+.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-image-lightbox-prev,.lms-image-lightbox-next):disabled {opacity:1;cursor:default;}
+.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-image-lightbox-prev,.lms-image-lightbox-next):disabled>svg {opacity:.12;}
+.modal.lms-image-lightbox-modal[data-lightbox-size].lms-image-lightbox-tab-focus .lms-lightbox-close:focus-visible {outline:2px solid var(--lms-lightbox-ink)!important;outline-offset:2px;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] {
+  position:fixed!important;inset:0!important;margin:0!important;transform:none!important;border:0!important;
+  padding:0!important;border-radius:0!important;box-shadow:none!important;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] .modal-content.lms-image-lightbox {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:calc(72px + env(safe-area-inset-top,0px)) minmax(0,1fr) calc(72px + env(safe-area-inset-bottom,0px));gap:0;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] .lms-image-lightbox-stage {grid-column:1;grid-row:2;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] :is(.lms-image-lightbox-prev,.lms-image-lightbox-next) {
+  position:absolute;top:calc(50% - 50px);width:64px;z-index:5;transition:opacity 180ms ease;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] .lms-image-lightbox-prev {left:8px;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] .lms-image-lightbox-next {right:8px;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"] .lms-image-lightbox-caption {
+  grid-column:1;grid-row:3;align-self:center;justify-self:center;
+  width:calc(100% - 32px);padding:0;z-index:5;
+}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"].lms-image-lightbox-controls-hidden:not(.lms-image-lightbox-tab-focus) :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next) {opacity:0;pointer-events:none;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"].lms-image-lightbox-tab-focus :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next):focus-visible {opacity:1!important;pointer-events:auto!important;}
+@media(prefers-reduced-motion:reduce){.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next,.lms-image-lightbox-caption){transition:none!important;}}
+
+.modal.lms-image-lightbox-modal[data-lightbox-size] .modal-header{display:none;}
+
+/* Nested viewers replace an already visible backdrop. Fading that layer
+   would briefly expose the undimmed app while the lower backdrop is hidden.
+   The window/image entrance and exit animations remain unchanged. */
+.modal-container.lms-image-lightbox-container.lms-image-lightbox-stacked>.modal-bg{
+  animation:none!important;
+  transition:none!important;
+}
+
+/* The empty native portal still owns input/Escape while its first image loads.
+   It must not paint a fallback-sized window or take over the lower backdrop. */
+.modal-container.lms-image-lightbox-container.pkm-modal-pending>:is(.modal-bg,.modal){
+  visibility:hidden!important;
+  opacity:0!important;
+}
+/* Reveal the complete, correctly sized first frame without a translucent
+   window over the note. Closing and image-to-image crossfades stay animated. */
+.modal-container.lms-image-lightbox-container:not(.lms-image-lightbox-closing)>.modal.lms-image-lightbox-modal{
+  animation:none!important;
+  transition:none!important;
+}
+
+/* PKM 0.1.39: smartphone web cards, sketch 3. Text flows below the icon. */
+body.is-mobile .callout[data-callout="lms-web"] > .callout-content {
+  display: flow-root;
+  padding: 14px 16px;
+}
+body.is-mobile .callout[data-callout="lms-web"] > .callout-content > p:first-child {
+  padding: 0;
+}
+body.is-mobile .callout[data-callout="lms-web"] .lms-web-mobile-image {
+  float: right;
+  display: block;
+  width: min(28%, 88px) !important;
+  height: auto !important;
+  max-height: 88px;
+  object-fit: contain;
+  margin: 0 0 8px 12px;
+  overflow: hidden;
+}
+body.is-mobile .callout[data-callout="lms-web"] .lms-web-mobile-image img {
+  display: block;
+  width: 100% !important;
+  height: auto !important;
+  max-height: 88px;
+  object-fit: contain;
+  margin: 0;
+}
+body.is-mobile .callout[data-callout="lms-web"] > .callout-content > .lms-web-mobile-image-origin {
+  display: none;
+}
+
+/* Compact mobile card typography, scaled from the user's note text size.
+ * Size the paragraph strut too: a small inline anchor alone still inherits
+ * the note's taller line boxes. Preserve title/description/domain sizes. */
+body.is-mobile .callout[data-callout="lms-web"] > .callout-content > p:first-child {
+  font-size: .82em;
+  line-height: 1.35;
+}
+body.is-mobile .callout[data-callout="lms-web"] > .callout-content > p:first-child > a {
+  font-size: 1em;
+  line-height: 1.35;
+}
+body.is-mobile .callout[data-callout="lms-web"] .lms-web-description {
+  font-size: calc(74em / 82);
+  line-height: 1.4;
+}
+
+body.is-mobile .callout[data-callout="lms-web"] .lms-web-domain {
+  font-size: calc(78em / 82);
+}
+
+/* Native Weblink files: same subtle outline and rounded corners as NOTE. */
+.callout.lms-vtn-weblink {
+  border-width:1px !important;
+  border-style:solid !important;
+  border-color:color-mix(in srgb, var(--color-blue, #086ddd) 30%, transparent) !important;
+  border-radius:var(--radius-m,8px) !important;
+}
+
+/* Optional per-grid image frame. Border-box keeps existing tile dimensions;
+   captions remain outside the frame and original-format images keep their ratio. */
+.callout[data-callout="lms-grid"].lms-grid-border-enabled {
+  --lms-grid-tile-radius: 12px;
+}
+.callout[data-callout="lms-grid"].lms-grid-border-enabled > .callout-content > p img {
+  box-sizing: border-box;
+  border: 1px solid var(--lms-grid-border-color, #cccccc) !important;
+  border-radius: 12px !important;
+}
+
+/* Opt-in per PDF occurrence; outranks a legacy .pdf-embed width !important. */
+.pdf-embed[data-pkm-pdf-width] {max-width:100%!important;box-sizing:border-box;border:1px solid #999999;}
+.pdf-embed[data-pkm-pdf-width="half"] {width:50%!important;}
+.pdf-embed[data-pkm-pdf-width="two-thirds"] {width:66.666667%!important;}
+.pdf-embed[data-pkm-pdf-width="full"] {width:100%!important;}
+
+.lms-image-rename-button{margin-left:12px;}
+.lms-image-remove-option{display:flex;align-items:center;gap:10px;}
+.lms-image-remove-hint{font-size:var(--font-ui-smaller);color:var(--text-muted);}
+
+/* Caption field and its explanatory text use separate full-width rows. */
+.lms-grid-caption-modal .pkm-dialog-body > .setting-item{display:flex;flex-direction:column;align-items:stretch;gap:10px;}
+.lms-grid-caption-modal .pkm-dialog-body .setting-item-info{display:contents;}
+.lms-grid-caption-modal .pkm-dialog-body .setting-item-name{order:0;}
+.lms-grid-caption-modal .pkm-dialog-body .setting-item-control{order:1;width:100%;}
+.lms-grid-caption-modal .pkm-dialog-body textarea{width:100%;min-height:90px;box-sizing:border-box;}
+.lms-grid-caption-modal .pkm-dialog-body .setting-item-description{order:2;margin:0;}
+
+/* Keep complete Euro amounts together, without preventing ordinary cell wrapping. */
+body.is-mobile td.lms-table-euro-amount {white-space:nowrap;word-break:normal;overflow-wrap:normal;}
+body.is-mobile .modal-container:has(> .lms-note-info-modal) {padding-top:calc(48px + env(safe-area-inset-top,0px));padding-bottom:24px;}
+body.is-mobile .modal.lms-note-info-modal {height:auto;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px));}
+
+/* Mobile PDFs need a visible boundary even without an explicit width preset. */
+body.is-mobile .pdf-embed {box-sizing:border-box;width:100%!important;max-width:100%!important;border:1px solid #909090!important;}
+
+/* Desktop PDFs use the native border width and medium corner radius. */
+body:not(.is-mobile) .pdf-embed {
+  box-sizing:border-box;
+  border:var(--border-width) solid #909090!important;
+  border-radius:var(--radius-m)!important;
+}
+
+/* Embedded desktop PDF sidebars reserve space while staying inside the note. */
+body:not(.is-mobile) .pdf-embed[data-pkm-pdf-sidebar="open"] {
+  width:calc(var(--pkm-pdf-base-width,100%) + var(--pkm-pdf-sidebar-width,140px))!important;
+  max-width:100%!important;
+}
+body:not(.is-mobile) .pdf-embed[data-pkm-pdf-sidebar="open"] .pdf-content-container.sidebarOpen > .pdf-viewer-container {
+  inset-inline-start:var(--pkm-pdf-sidebar-width,140px)!important;
+  inset-inline-end:0!important;
+  width:calc(100% - var(--pkm-pdf-sidebar-width,140px))!important;
+}
+
+/* Device defaults are presentation only; explicit desktop widths remain available. */
+body:not(.is-mobile) .pdf-embed {width:66.666667%;max-width:100%;}
+body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([data-pkm-pdf-sidebar="open"]) {width:66.666667%!important;}

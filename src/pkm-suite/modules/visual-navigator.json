@@ -1,0 +1,9 @@
+{
+  "id": "visual-navigator",
+  "name": "Visual Navigator",
+  "version": "0.1.310",
+  "minAppVersion": "1.6.6",
+  "description": "Navigation mit virtuellen Gruppen, Sammlungen und Notizvorschauen im nativen Obsidian-Workspace.",
+  "isDesktopOnly": false,
+  "author": "Michael Singer"
+}

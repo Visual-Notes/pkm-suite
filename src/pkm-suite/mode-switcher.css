@@ -1,0 +1,99 @@
+/* =========================================================
+   MODE SWITCHER BUTTONS
+   Three explicit Markdown view-mode buttons:
+   LIVE / SOURCE / READING, plus a settings shortcut
+   ========================================================= */
+
+.msb-mode-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-end: 10px;
+  padding-inline-end: 10px;
+  flex: 0 0 auto;
+  border-inline-end: 1px solid var(--background-modifier-border);
+}
+
+.msb-mode-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  background: transparent;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.msb-mode-button:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.msb-mode-button.is-active {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border);
+}
+
+.msb-mode-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.msb-mode-icon .svg-icon {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+
+.msb-mode-label {
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .msb-mode-label {
+    display: none;
+  }
+
+  .msb-mode-button {
+    min-width: 28px;
+    padding: 0 6px;
+  }
+}
+
+/* Permanent settings shortcut at the far right of the note header. */
+.msb-settings-container {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin-inline-start: 6px;
+  padding-inline-start: 6px;
+  border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+.msb-settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 4px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--icon-color);
+  cursor: pointer;
+}
+
+.msb-settings-button:hover {
+  color: var(--icon-color-hover);
+  background: var(--background-modifier-hover);
+}

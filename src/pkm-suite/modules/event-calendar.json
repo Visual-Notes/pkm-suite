@@ -1,0 +1,9 @@
+{
+  "id": "event-calendar",
+  "name": "Event Calendar",
+  "version": "0.1.29",
+  "minAppVersion": "1.10.0",
+  "description": "Eigenständiger Offline-Kalender mit Markdown-Terminen, Monats-, Wochen-, Tagesansicht und Drag & Drop (Testversion).",
+  "author": "Michael Singer",
+  "isDesktopOnly": false
+}

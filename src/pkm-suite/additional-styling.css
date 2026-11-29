@@ -1,0 +1,62 @@
+/* Optional styling adapted from the user-supplied obsidian-vault-styles.css.
+   Only native Obsidian/Suite views; no foreign-plugin variables or resources. */
+body.pkm-suite-additional-styling {
+  --h1-weight:600;--h2-weight:600;--h3-weight:600;
+  --h4-weight:600;--h5-weight:600;--h6-weight:600;
+  --inline-title-weight:600;
+  --inline-title-line-height:1.3;
+  --inline-title-style:normal;
+  --inline-title-margin-bottom:0.5em;
+  --line-height-normal:1.6;
+  --line-height-tight:1.3;
+  --text-highlight-bg:#eff58eb5;
+  --hr-color:#666;
+  --hr-thickness:1px;
+}
+body.pkm-suite-additional-styling .inline-title {
+  color:var(--inline-title-color);
+  white-space:pre-wrap;
+  margin-block-end:var(--inline-title-margin-bottom);
+  padding:0;
+  border-bottom:1px solid #ccc;
+}
+/* Native note images and Suite grids, excluding the separate image viewer. */
+body.pkm-suite-additional-styling :is(.markdown-source-view,.markdown-preview-view) .image-embed img,
+body.pkm-suite-additional-styling .callout[data-callout="lms-grid"] > .callout-content > p img {
+  border-radius:12px!important;
+}
+body.pkm-suite-additional-styling div.hr.cm-line {padding:16px 0!important;}
+body.pkm-suite-additional-styling .metadata-container {margin-block-end:1rem;}
+body.pkm-suite-additional-styling .markdown-rendered :is(h1,h2,h3,h4,h5,h6),
+body.pkm-suite-additional-styling .markdown-source-view.mod-cm6 .HyperMD-header {--p-spacing:0.6rem;}
+body.pkm-suite-additional-styling .markdown-preview-view {--heading-spacing:1.75rem;}
+
+/* Reuse the actual Suite profile, including settings-window ownership. */
+body.pkm-suite-additional-styling[data-pkm-font-profile="desktop"] {
+  --icon-xs:18px;--icon-s:20px;--icon-m:25px;--icon-l:28px;--icon-xl:40px;
+}
+body.pkm-suite-additional-styling[data-pkm-font-profile="desktopSmall"] {
+  --icon-xs:16px;--icon-s:18px;--icon-m:22px;--icon-l:26px;--icon-xl:36px;
+}
+body.pkm-suite-additional-styling[data-pkm-font-profile="mobile"] {
+  --icon-xs:14px;--icon-s:18px;--icon-m:22px;--icon-l:26px;--icon-xl:32px;
+}
+body.pkm-suite-additional-styling:not(.is-mobile) {
+  --status-bar-font-size:var(--font-ui-smaller);
+  --ribbon-width:56px;
+}
+body.pkm-suite-additional-styling .workspace-ribbon .svg-icon {--icon-size:var(--icon-m);}
+body.pkm-suite-additional-styling:not(.is-mobile) .menu .menu-item {padding:7px 12px;}
+body.pkm-suite-additional-styling .menu .menu-item-title {font-size:inherit;}
+body.pkm-suite-additional-styling.is-mobile {
+  --nav-item-size:var(--font-ui-medium);
+  --inline-title-margin-bottom:0.75em;
+}
+body.pkm-suite-additional-styling.is-mobile .menu .menu-item {min-height:44px;padding:10px 12px;}
+
+body.pkm-suite-additional-styling.theme-light {
+  --text-normal:#222222;--text-muted:#444444;--text-faint:#666666;
+  --nav-item-color:#1A1A1D;--nav-item-color-hover:#222222;--nav-item-color-active:#181818;--nav-heading-color:#333333;
+  --tab-text-color:#444444;--tab-text-color-active:#222222;--tab-text-color-focused:#333333;--tab-text-color-focused-active-current:#181818;
+  --icon-color:#555555;--icon-color-hover:#222222;--icon-color-active:#222222;
+}

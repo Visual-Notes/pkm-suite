@@ -1,0 +1,28 @@
+/* Scoped to suite-owned form/selection dialogs; loaded after module styles. */
+.modal.pkm-suite-sized-dialog[data-pkm-dialog-size] {
+  width: var(--pkm-dialog-width) !important;
+  min-width: 0 !important;
+  max-width: calc(100vw - 16px) !important;
+  box-sizing: border-box;
+  container-type: inline-size;
+}
+.pkm-suite-sized-dialog[data-pkm-dialog-size="compact"] { --pkm-dialog-width: var(--pkm-dialog-compact-width, min(720px, 96vw)); }
+.pkm-suite-sized-dialog[data-pkm-dialog-size="selection"] { --pkm-dialog-width: var(--pkm-dialog-selection-width, min(1200px, 96vw)); }
+.pkm-suite-sized-dialog[data-pkm-dialog-size="management"] { --pkm-dialog-width: var(--pkm-dialog-management-width, min(1600px, 96vw)); }
+.pkm-suite-sized-dialog[data-pkm-dialog-size="wide"] { --pkm-dialog-width: var(--pkm-dialog-wide-width, min(1800px, 96vw)); }
+
+/* A deliberately narrow class setting must also narrow its category panes,
+   even while the surrounding desktop window is wide. */
+@container (max-width: 700px) {
+  .pkm-suite-sized-dialog .ovn-filter-cm-columns,
+  .pkm-suite-sized-dialog .ovn-filter-source-row { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 760px) {
+  .modal.cmgr-category-workspace .cmgr-category-tabs { display: flex; }
+  .modal.cmgr-category-workspace .cmgr-selector-columns { display: block; margin-top: 8px; }
+  .modal.cmgr-category-workspace[data-category-pane="CAT"] .cmgr-sub-pane,
+  .modal.cmgr-category-workspace[data-category-pane="SUB"] .cmgr-cat-pane { display: none; }
+  .cmgr-category-workspace .cmgr-catalog-entry { grid-template-columns: minmax(0, 1fr) 44px 44px; gap: 6px; }
+  .cmgr-category-workspace .cmgr-catalog-entry > :is(.cmgr-catalog-rename, .cmgr-catalog-remove) { width: 44px; height: 44px; padding: 0; }
+  .cmgr-category-workspace .cmgr-action-label { display: none; }
+}

@@ -1,0 +1,3606 @@
+/* Visual Navigator 0.1.10
+   All styles scoped to the own view; no Obsidian editor styles are overridden.
+   Theme variables are preferred over hard-coded colors. */
+
+.ovn-root {
+  padding: 0 !important;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+.ovn-root .ovn-shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  color: var(--text-normal);
+  font-family: var(--font-interface, inherit);
+  /* A named container keeps the two VN headers in the same layout mode. */
+  container: ovn-layout / inline-size;
+}
+.ovn-root .ovn-nav-pane {
+  flex: 0 0 var(--ovn-nav-width, 320px);
+  min-width: 220px;
+  max-width: min(540px, 65%);
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: var(--background-secondary);
+}
+/* VN 0.1.234: only a one-pixel visible seam between collections and cards.
+   Retain a 9px invisible pointer target for the existing drag-to-resize action. */
+.ovn-root .ovn-resizer {
+  flex: 0 0 1px;
+  position: relative;
+  z-index: 2;
+  cursor: col-resize;
+  background: var(--background-modifier-border);
+  border: 0;
+  touch-action: none;
+}
+.ovn-root .ovn-resizer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 9px;
+  transform: translateX(-50%);
+  background: transparent;
+  cursor: col-resize;
+}
+.ovn-root .ovn-resizer:hover { background: var(--interactive-accent); }
+.ovn-root .ovn-cards-pane {
+  --ovn-card-preferred-width: 500px;
+  --ovn-card-image-height: 132px;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ovn-root .ovn-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 53px;
+  flex: 0 0 auto;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ovn-root .ovn-section-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+}
+.ovn-root .ovn-toolbar {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ovn-root .ovn-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 9px;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  background: var(--background-primary-alt);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, var(--text-muted) 25%);
+  cursor: pointer;
+}
+.ovn-root .ovn-icon-button:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
+.ovn-root .ovn-icon-button svg { width: 23px; height: 23px; }
+/* Center toolbar SVG in its 42px button independently of the theme's text line-height. */
+.ovn-root .ovn-icon-button > .ovn-toolbar-glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 23px;
+  width: 23px;
+  height: 23px;
+  line-height: 0;
+}
+.ovn-root .ovn-icon-button > .ovn-toolbar-glyph svg {
+  display: block;
+  flex: none;
+}
+
+.ovn-root .ovn-tree {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 10px 20px;
+  scrollbar-gutter: stable;
+}
+.ovn-root .ovn-container-row {
+  position: relative;
+  width: 100%;
+  margin: 0;
+}
+.ovn-root .ovn-container {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 12px 10px;
+  min-height: 54px;
+  gap: 8px;
+  text-align: left;
+  color: var(--text-normal);
+  background: var(--background-primary-alt);
+  border: 1px solid #d9d9d9;
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-normal, 400);
+  line-height: 1.3;
+}
+/* VN 0.1.66 – One outer frame for an open group, without a second
+   border around its header. Preserve the original button's text baseline and
+   full click/drop area; all colors continue to follow the Obsidian theme. */
+.ovn-root .ovn-container-branch {
+  position: relative;
+  min-width: 0;
+  margin-bottom: 10px;
+}
+.ovn-root .ovn-container-branch > .ovn-container-row {
+  width: 100%;
+  margin: 0;
+}
+.ovn-root .ovn-container-branch.is-expanded {
+  padding: 0 0 5px;
+  /* Slightly darker than ordinary card borders, including against hover-gray. */
+  border: 1px solid #999;
+  border-radius: var(--radius-m);
+  background: color-mix(in srgb, var(--background-primary-alt) 35%, var(--background-secondary));
+}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container {
+  /* The GROUP owns the visible border; avoid a 1px double border and the
+     open/closed text and height jump. +1px bottom padding compensates for
+     the absent inner border at the bottom of this header. */
+  min-height: 53px;
+  padding: 12px 10px 13px;
+  border: 0;
+  border-radius: max(0px, calc(var(--radius-m) - 1px)) max(0px, calc(var(--radius-m) - 1px)) 0 0;
+  background: var(--background-primary-alt);
+}
+.ovn-root .ovn-container-child-group {
+  position: relative;
+  /* Keep the inset before the first nested row. */
+  margin: 7px 7px 0 13px;
+  padding-left: 18px;
+  min-width: 0;
+}
+.ovn-root .ovn-container-child-group > .ovn-container-branch {
+  position: relative;
+  margin-bottom: 10px;
+}
+.ovn-root .ovn-container-child-group > .ovn-container-branch:last-child {
+  margin-bottom: 0;
+}
+/* Each child contributes one L-branch. Intermediate children continue the
+   vertical line behind their entire (possibly expanded) subtree. */
+/* 0.1.227: remove decorative connector lines for expanded child collections.
+   Keep indentation, spacing and card layout unchanged. */
+.ovn-root .ovn-container-child-group > .ovn-container-branch::before,
+.ovn-root .ovn-container-child-group > .ovn-container-branch::after {
+  content: none;
+  display: none;
+}
+.ovn-root .ovn-container-chevron {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex: 0 0 17px;
+  width: 17px;
+  height: 21px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.ovn-root .ovn-container-chevron svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2;
+}
+/* Keep the existing selected, hover, drag-over and custom-color feedback. */
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-selected {
+  background: var(--background-modifier-hover);
+}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color {
+  background: color-mix(in srgb, var(--ovn-container-accent) 9%, var(--background-primary-alt));
+}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-selected {
+  background: color-mix(in srgb, var(--ovn-container-accent) 10%, var(--background-modifier-hover));
+}
+
+/* Optional muted colors are per-container annotations; theme variables
+   continue to own text color, borders and selection/focus feedback. */
+.ovn-root .ovn-container.has-color {
+  position: relative;
+  padding-left: 17px;
+  background: color-mix(in srgb, var(--ovn-container-accent) 9%, var(--background-primary-alt));
+}
+.ovn-root .ovn-container.has-color::before {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  top: 7px;
+  bottom: 7px;
+  left: 3px;
+  width: 5px;
+  border-radius: 999px;
+  background: var(--ovn-container-accent);
+}
+.ovn-root .ovn-container.has-color.is-selected {
+  background: color-mix(in srgb, var(--ovn-container-accent) 10%, var(--background-modifier-hover));
+}
+.ovn-root .ovn-container-source-indicators {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  color: var(--text-muted);
+}
+.ovn-root .ovn-container-source-indicator {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+}
+.ovn-root .ovn-container-source-indicator svg { width: 15px; height: 15px; stroke-width: 1.8; }
+.ovn-root .ovn-container:hover { background:var(--background-primary-alt);border-color:color-mix(in srgb,var(--background-modifier-border) 65%,#000 35%); }
+.ovn-root .ovn-container.has-color:hover {background:color-mix(in srgb,var(--ovn-container-accent) 9%,var(--background-primary-alt));}
+.ovn-root .ovn-container.is-selected {
+  background: var(--background-modifier-hover);
+  border-color: #d9d9d9;
+  font-weight: 600;
+}
+/* VN 0.1.155: show the entire active container path without modifying
+   the existing group border, click targets or rendering lifecycle. */
+.ovn-root .ovn-container.is-active-ancestor {
+  background: color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt));
+  font-weight: 600;
+}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor {
+  background: color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt));
+}
+.ovn-root .ovn-container.has-color.is-active-ancestor,
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
+  background: color-mix(in srgb, var(--ovn-container-accent) 9%,
+    color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt)));
+}
+/* VN 0.1.270: keep the active group and the selected collection at the
+   same neutral background tone. This is only for the light theme: dark-theme
+   selection colors retain their existing Obsidian-variable styling.
+   Place these selectors after the general/color-tinted active state rules
+   so custom-color annotations cannot override the selected gray fill. */
+body.theme-light .ovn-root .ovn-container.is-selected,
+body.theme-light .ovn-root .ovn-container.is-active-ancestor,
+body.theme-light .ovn-root .ovn-container.has-color.is-selected,
+body.theme-light .ovn-root .ovn-container.has-color.is-active-ancestor,
+body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-selected,
+body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor,
+body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-selected,
+body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
+  background: #e9e9e9;
+}
+/* VN 0.1.273: top-level group TITLES only in the light theme.
+   Preserve collection accent titles, group icons/counts, hover and dark theme. */
+body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-row > .ovn-container.is-node > .ovn-container-name {
+  color: #363636;
+}
+/* Selected collection name and icon share its derived system text accent. */
+.ovn-root .ovn-container.is-selected:not(.is-node) > .ovn-container-icon {
+  color: var(--ovn-selected-collection-accent,var(--text-accent,var(--interactive-accent)));
+}
+.ovn-root .ovn-container.is-selected:not(.is-node) > .ovn-container-name {
+  color: var(--ovn-selected-collection-accent,var(--text-accent,var(--interactive-accent)));
+}
+
+
+
+/* Selected collections use600, active groups500 (below), other rows400. */
+
+.ovn-root .ovn-container:focus-visible,
+.ovn-root .ovn-icon-button:focus-visible,
+.ovn-root .ovn-card:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.ovn-root .ovn-container-icon {
+  display: inline-flex;
+  flex: 0 0 21px;
+  color: var(--text-muted);
+}
+.ovn-root .ovn-container-icon svg { width: 21px; height: 21px; }
+/* VN 0.1.209: truncate only the visible group/collection title. Preserve
+   the full text in the DOM and leave source indicators, count badges and
+   the full-width button click/keyboard/drag targets unchanged. */
+.ovn-root .ovn-container-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ovn-root .ovn-container-count {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-align: right;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal, 400);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.ovn-root .ovn-container-count.is-empty { color: var(--text-faint); }
+.ovn-root .ovn-container.has-warning { padding-right: 48px; }
+.ovn-root .ovn-container-warning {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px;
+  width: 30px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  color: var(--text-warning, var(--text-muted));
+}
+.ovn-root .ovn-container-warning:hover,
+.ovn-root .ovn-container-warning:focus-visible {
+  background: var(--background-modifier-hover);
+}
+.ovn-root .ovn-container-warning:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 0;
+}
+.ovn-root .ovn-container-warning svg { width: 19px; height: 19px; }
+/* Screenreader text, without Obsidian auto-tooltips from aria-label. */
+.ovn-root .ovn-sr-only,
+.ovn-properties-modal .ovn-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.ovn-root .ovn-missing-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.ovn-root .ovn-empty-tree { padding: 14px 8px; color: var(--text-muted); line-height: 1.5; }
+/* 0.1.80 – Fixed card-pane heading with selected container name below. */
+.ovn-root .ovn-current-container-header {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ovn-root .ovn-current-container-title {
+  display: block;
+  color: var(--text-normal);
+  font-size: calc(var(--font-ui-medium,16px) + 4px);
+  font-weight: var(--font-semibold, 600);
+  overflow-wrap: anywhere;
+}
+/* 0.1.81 – Reserve the same header height with or without the card action buttons.
+   The three 42px buttons plus the header’s vertical padding and border
+   occupy 63px in Obsidian; the empty-state heading must not jump upward. */
+.ovn-root .ovn-cards-header { min-height: 63px; justify-content: space-between; }
+.ovn-root .ovn-cards-scroll { flex: 1 1 0; overflow: auto; min-height: 0; padding: 16px; }
+.ovn-root .ovn-grid {
+  display: grid;
+  /* Preferred width controls the column count, while 1fr distributes any
+     remaining room equally. Narrow panes keep one full-width card; wider
+     panes fluidly resize existing cards and add columns as space allows. */
+  grid-template-columns: repeat(var(--ovn-card-columns, 1), minmax(0, 1fr));
+  gap: 15px;
+  align-content: start;
+}
+.ovn-root .ovn-grid.ovn-preview-grid {
+  grid-template-columns: repeat(var(--ovn-card-columns, 1), minmax(0, 1fr)) !important;
+  justify-content: start;
+}
+.ovn-root .ovn-card {
+  width: 100%;
+  max-width: none;
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+  background: var(--background-primary);
+  box-shadow: none;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 100ms ease, background-color 100ms ease;
+}
+/* Explicit Base launcher: compact row, no thumbnail or preview excerpt. */
+.ovn-root .ovn-card.ovn-base-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 54px;
+  padding: 12px 14px;
+  max-width: none;
+}
+.ovn-root .ovn-base-symbol {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: flex;
+  color: var(--text-muted);
+}
+.ovn-root .ovn-base-symbol svg { width: 22px; height: 22px; stroke-width: 1.8; }
+.ovn-root .ovn-base-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  overflow-wrap: anywhere;
+}
+.ovn-root .ovn-card:hover { border-color: var(--interactive-accent); background: var(--background-primary-alt); }
+/* Current editor note: subtle, persistent cue distinct from hover and
+   the stronger two-pixel multi-selection outline. No scrolling or focus. */
+.ovn-root .ovn-card.is-current-note:not(.is-multiselected) {
+  border-color: var(--interactive-accent);
+}
+.ovn-root .ovn-card.is-current-note:not(.is-multiselected):hover {
+  background: var(--background-primary-alt);
+}
+/* When the current note card also has keyboard focus, avoid a second,
+   visually separate blue ring. Other cards and multi-selection keep their
+   existing focus/selection indicators. */
+.ovn-root .ovn-card.is-current-note:not(.is-multiselected):focus-visible {
+  outline: 1px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.ovn-root .ovn-thumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--ovn-card-image-height, 132px);
+  background: var(--background-secondary);
+  border-bottom: 1px solid var(--background-modifier-border);
+  overflow: hidden;
+}
+.ovn-root .ovn-card-image { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* 0.1.242 – short, compositor-friendly fade on actual image load, including
+   cached covers, without delaying card text, mouse events or file reads. */
+.ovn-root .ovn-card-image { opacity: 0; }
+.ovn-root .ovn-card-image.is-loaded {
+  opacity: 1;
+  animation: ovn-card-image-reveal 300ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+@keyframes ovn-card-image-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ovn-root .ovn-card-image.is-loaded { animation: none; }
+}
+
+.ovn-root .ovn-image-placeholder { color: var(--text-faint); }
+.ovn-root .ovn-image-placeholder svg { width: 33px; height: 33px; stroke-width: 1.3; }
+.ovn-root .ovn-card-body { padding: 11px 12px 13px; }
+.ovn-root .ovn-card-title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold, 600);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  margin-bottom: 6px;
+}
+.ovn-root .ovn-card-excerpt {
+  color: var(--text-muted);
+  /* Only the preview excerpt: one pixel below the configured UI-small size. */
+  font-size: calc(var(--font-ui-small) - 1px);
+  line-height: 1.45;
+  display: block;
+  -webkit-line-clamp: unset;
+  max-height: 4.35em;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ovn-root .ovn-empty-cards {
+  min-height: 210px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.5;
+  padding: 24px;
+}
+.ovn-root .ovn-empty-cards p { margin: 0; max-width: 320px; }
+.ovn-root .ovn-empty-icon svg { width: 34px; height: 34px; stroke-width: 1.4; }
+.ovn-modal .ovn-text-input { display: block; width: 100%; margin: 7px 0 14px; }
+.ovn-modal .ovn-field-label { display: block; font-weight: var(--font-medium, 500); margin-top: 8px; }
+.ovn-create-note-modal { width: min(600px, 96vw); }
+.ovn-create-note-modal .ovn-new-note-default-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+.ovn-create-note-modal .ovn-new-note-default-row .ovn-folder-selection { flex: 1 1 160px; }
+.ovn-modal .ovn-folder-tree {
+  overflow-y: auto;
+  max-height: min(310px, 45vh);
+  margin: 10px 0;
+  padding: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+.ovn-modal .ovn-folder-option {
+  display: flex;
+  width: calc(100% - var(--ovn-folder-depth, 0) * 13px);
+  min-height: 40px;
+  margin: 0 0 3px calc(var(--ovn-folder-depth, 0) * 13px);
+  padding: 7px 9px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s);
+  text-align: left;
+  font-family: inherit;
+  color: var(--text-normal);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+.ovn-modal .ovn-folder-option:hover { background: var(--background-modifier-hover); }
+.ovn-modal .ovn-folder-option.is-selected {
+  background: var(--background-primary-alt);
+  border-color: var(--interactive-accent);
+}
+.ovn-modal .ovn-folder-option:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
+.ovn-modal .ovn-folder-icon { display: inline-flex; color: var(--text-muted); flex: 0 0 20px; }
+.ovn-modal .ovn-folder-icon svg { width: 20px; height: 20px; }
+.ovn-modal .ovn-folder-name { overflow-wrap: anywhere; }
+.ovn-modal .ovn-folder-selection { color: var(--text-muted); font-size: var(--font-ui-small); overflow-wrap: anywhere; }
+.ovn-modal .ovn-form-error { min-height: 1.3em; margin: 9px 0; color: var(--text-error); font-size: var(--font-ui-small); }
+.ovn-modal .ovn-modal-actions { display: flex; justify-content: flex-end; gap: 9px; }
+.ovn-notes-trash-modal .ovn-modal-actions { flex-wrap: wrap; margin-top: 14px; }
+.ovn-notes-trash-modal .ovn-modal-actions button { max-width: 100%; white-space: normal; height: auto; min-height: var(--input-height, 30px); }
+.ovn-category-batch-host { margin: 12px 0 20px; padding: 12px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-primary-alt); }
+.ovn-category-batch-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.ovn-category-batch-host > p { margin: 8px 0; }
+.ovn-category-batch-host [hidden] { display: none !important; }
+.ovn-category-batch-host button { max-width: 100%; white-space: normal; height: auto; min-height: var(--input-height,30px); }
+.ovn-category-batch-panes { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-top: 10px; }
+.ovn-category-batch-pane { min-width: 0; }
+.ovn-category-batch-search { width: 100%; margin: 8px 0; }
+.ovn-category-batch-list { max-height: 240px; overflow: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-s); }
+.ovn-category-batch-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-bottom: 1px solid var(--background-modifier-border); }
+.ovn-category-batch-choice:last-child { border-bottom: 0; }
+.ovn-category-batch-label { display: flex; gap: 8px; align-items: center; flex: 1 1 100px; min-width: 0; cursor: pointer; overflow-wrap: anywhere; }
+.ovn-category-batch-label input { flex-shrink: 0; }
+.ovn-category-batch-host .ovn-category-batch-label input:indeterminate { appearance: none; background-color: var(--interactive-accent); border-color: var(--interactive-accent); background-image: linear-gradient(var(--text-on-accent),var(--text-on-accent)); background-size: 10px 2px; background-repeat: no-repeat; background-position: center; }
+.ovn-category-batch-advanced { margin-top: 10px; }
+.ovn-category-batch-advanced button { margin-top: 8px; }
+.ovn-category-batch-count { color: var(--text-muted); font-size: var(--font-ui-smaller); }
+.ovn-category-batch-host .ovn-category-batch-remove { white-space: normal; height: auto; min-height: var(--input-height,30px); font-size: var(--font-ui-smaller); }
+.ovn-category-batch-group { display: block; padding: 8px; background: var(--background-secondary); }
+.is-mobile .ovn-category-batch-panes { grid-template-columns: 1fr; }
+@media (max-width: 700px) { .ovn-category-batch-panes { grid-template-columns: 1fr; } }
+.ovn-suggestion-title { font-weight: var(--font-medium, 500); }
+.ovn-suggestion-path { display: block; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+@media (max-width: 700px) {
+  .ovn-root .ovn-nav-pane { min-width: 155px; max-width: 60%; }
+  .ovn-root .ovn-nav-pane .ovn-header { flex-wrap: wrap; }
+  .ovn-root .ovn-container { padding: 10px 8px; }
+  .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container { padding: 10px 8px 11px; }
+  /* The grid follows the actual cards pane instead of window-wide breakpoints. */
+  .ovn-root .ovn-cards-scroll { padding: 10px; }
+}
+
+/* ZIP-Updater: file input bleibt technisch nutzbar, aber visuell verborgen. */
+
+
+
+
+
+
+
+/* Visual-Navigator menus are the Obsidian DOM implementation, forced via
+   Menu.setUseNativeMenu(false) and hosted outside clipped panes. Styles apply
+   only inside the dedicated menu host, not to global Obsidian menus. */
+.ovn-menu-host {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: visible;
+  pointer-events: auto;
+  z-index: var(--layer-menu, 1000);
+}
+.ovn-menu-host .menu {
+  pointer-events: auto;
+  min-width: min(300px, calc(100vw - 20px));
+  max-width: min(400px, calc(100vw - 20px));
+  padding: 7px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: var(--shadow-s);
+}
+.ovn-menu-host .menu-item {
+  min-height: 46px;
+  padding: 10px 12px;
+  gap: 12px;
+  border-radius: var(--radius-s);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.35;
+}
+.ovn-menu-host .menu-item-icon,
+.ovn-menu-host .menu-item-icon svg {
+  width: 21px;
+  height: 21px;
+}
+.ovn-menu-host .menu-separator { margin: 6px 5px; }
+
+/* Management of unresolved note links: readable paths and explicit actions. */
+.ovn-missing-modal { width: min(760px, 96vw); }
+.ovn-missing-modal .ovn-missing-explanation { color: var(--text-muted); line-height: 1.45; }
+.ovn-missing-modal .ovn-missing-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: min(400px, 48vh);
+  overflow: auto;
+  margin: 14px 0;
+}
+.ovn-missing-modal .ovn-missing-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ovn-missing-modal .ovn-missing-row-info { display: flex; flex: 1 1 260px; min-width: 0; flex-direction: column; gap: 3px; }
+.ovn-missing-modal .ovn-missing-path { overflow-wrap: anywhere; white-space: normal; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.ovn-missing-modal .ovn-missing-parent { color: var(--text-muted); }
+.ovn-missing-modal .ovn-missing-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ovn-missing-modal .ovn-missing-row-actions button { min-height: 36px; }
+.ovn-missing-modal .ovn-modal-actions { margin-top: 14px; flex-wrap: wrap; }
+.ovn-missing-modal .ovn-clear-missing { margin-right: auto; }
+.ovn-missing-modal .ovn-missing-done { color: var(--text-success, var(--text-muted)); }
+
+/* Toolbar '+' dropdowns. Unlike Obsidian's context menus, these are opened
+   on click and remain mounted until selection / outside click / Escape. */
+.ovn-action-menu {
+  position: fixed;
+  z-index: 2000;
+  box-sizing: border-box;
+  min-width: min(290px, calc(100vw - 16px));
+  max-width: min(400px, calc(100vw - 16px));
+  padding: 7px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-s);
+}
+.ovn-action-menu .ovn-action-menu-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 12px;
+  margin: 0;
+  gap: 12px;
+  text-align: left;
+  box-shadow: none;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--text-normal);
+  font-family: var(--font-interface, inherit);
+  font-size: var(--font-ui-small, 13px);
+  line-height: 1.35;
+  cursor: pointer;
+}
+.ovn-action-menu .ovn-action-menu-item:hover,
+.ovn-action-menu .ovn-action-menu-item:focus-visible {
+  background: var(--background-modifier-hover);
+}
+.ovn-action-menu .ovn-action-menu-item:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+.ovn-action-menu .ovn-action-menu-icon {
+  flex: 0 0 21px;
+  width: 21px;
+  height: 21px;
+  color: var(--text-muted);
+}
+.ovn-action-menu .ovn-action-menu-icon svg { width: 21px; height: 21px; }
+
+/* 0.1.11: The '+' menu labels align to the right; icons remain left. */
+.ovn-action-menu.is-plus-menu .ovn-action-menu-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+/* Context menus keep conventional left alignment, and preserve disabled items. */
+.ovn-action-menu.is-context-menu .ovn-action-menu-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+}
+.ovn-action-menu .ovn-action-menu-separator {
+  height: 1px;
+  margin: 7px 5px;
+  background: var(--background-modifier-border);
+}
+.ovn-action-menu .ovn-action-menu-item:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.ovn-action-menu .ovn-action-menu-item:disabled:hover {
+  background: transparent;
+}
+
+/* Card drag preview and a single responsive insertion line: horizontal above
+   or below the target in a one-column list; vertical at its left/right edge
+   in a multi-column grid.  Overlay stays in the gap, outside card clipping,
+   with no grid reflow (its geometry is set by the drag handler). */
+.ovn-root .ovn-grid.ovn-preview-grid { position: relative; }
+.ovn-root .ovn-drop-line {
+  position: absolute;
+  z-index: 5;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--interactive-accent, #397dd1);
+  box-shadow: 0 0 0 1px var(--background-primary), 0 1px 5px var(--background-modifier-border);
+  pointer-events: none;
+}
+.ovn-root .ovn-drop-line[hidden] { display: none; }
+.ovn-root .ovn-card.is-dragging { opacity: .68; cursor: grabbing; }
+.ovn-drag-image { position: fixed; left: -9999px; top: -9999px; pointer-events: none; }
+
+/* 0.1.12: Sort choices and per-collection manual card ordering. */
+.ovn-root .ovn-card-toolbar { display: flex; align-items: center; gap: 8px; }
+.ovn-root .ovn-sort-button { width: auto; min-width: 42px; padding-inline: 11px; gap: 6px; }
+.ovn-root .ovn-sort-label { font-size: var(--font-ui-small); white-space: nowrap; }
+.ovn-root .ovn-card[draggable="true"] { cursor: grab; }
+@media (max-width: 700px) { .ovn-root .ovn-sort-label { display: none; } }
+
+/* 0.1.15: Multi-selection is visually distinct from ordinary card hover and
+   from the colored insertion marker used for single-card reordering. */
+/* Overlay one uniform, rounded 2px outline around the WHOLE card.
+   An inset box-shadow is covered by the preview image/body children and
+   creates visibly inconsistent borders (especially at the card bottom). */
+.ovn-root .ovn-card { position: relative; }
+.ovn-root .ovn-card.is-multiselected { background: var(--background-primary-alt); }
+.ovn-root .ovn-card.is-multiselected::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  border: 2px solid var(--interactive-accent);
+  border-radius: inherit;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+.ovn-root .ovn-card.is-multiselected:focus-visible { outline-offset: 2px; }
+/* Marker circles are visible for all cards only when selection mode is on. */
+.ovn-root .ovn-card-selection-indicator {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  color: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+.ovn-root .ovn-card-selection-indicator svg { width: 17px; height: 17px; }
+.ovn-root .is-select-mode .ovn-card-selection-indicator,
+.ovn-root .ovn-card.is-multiselected .ovn-card-selection-indicator {
+  opacity: 1;
+  visibility: visible;
+}
+.ovn-root .ovn-card.is-multiselected .ovn-card-selection-indicator {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent, #fff);
+  border-color: var(--interactive-accent);
+}
+/* Selection controls stay outside the scrolling preview viewport. */
+.ovn-root .ovn-selection-host { flex: 0 0 auto; }
+.ovn-root .ovn-selection-host:empty { display: none; }
+.ovn-root .ovn-selection-host .ovn-selection-toolbar { margin: 10px 13px 0; }
+.ovn-root .ovn-select-button {
+  width: auto;
+  min-width: 42px;
+  padding-inline: 10px;
+  gap: 6px;
+}
+.ovn-root .ovn-select-label { font-size: var(--font-ui-small); white-space: nowrap; }
+.ovn-root .ovn-select-button.is-active {
+  color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+}
+.ovn-root .ovn-selection-action:disabled,
+.ovn-root .ovn-batch-action[aria-disabled="true"] { opacity: .45; cursor: default; }
+.ovn-root .ovn-selection-action:disabled:hover,
+.ovn-root .ovn-batch-action[aria-disabled="true"]:hover { background: var(--background-primary); }
+/* Keep the focused "Alle auswählen" control focusable while it becomes inert.
+   Avoid the synchronous whole-document style flush from native disabled=true. */
+.ovn-root .ovn-select-all-action[aria-disabled="true"] { opacity: .45; cursor: default; }
+.ovn-root .ovn-select-all-action[aria-disabled="true"]:hover { background: var(--background-primary); }
+@container (max-width: 630px) {
+  .ovn-root .ovn-select-label, .ovn-root .ovn-sort-label { display: none; }
+}
+.ovn-root .ovn-cards-pane { container-type: inline-size; }
+.ovn-root .ovn-selection-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 14px;
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ovn-root .ovn-selection-toolbar[hidden] { display: none; }
+.ovn-root .ovn-selection-count { font-size: var(--font-ui-small); white-space: nowrap; }
+.ovn-root .ovn-selection-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+.ovn-root .ovn-selection-action {
+  padding: 7px 10px;
+  min-height: 35px;
+  border-radius: var(--radius-s);
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+  cursor: pointer;
+  font-size: var(--font-ui-small);
+}
+.ovn-root .ovn-selection-action:hover { background: var(--background-modifier-hover); }
+
+/* 0.1.17: Visible recycle bin separate from the four-button header. */
+.ovn-root .ovn-trash-footer {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+}
+.ovn-root .ovn-trash-open {
+  display: flex; width: 100%; align-items: center; gap: 11px;
+  min-height: 42px; padding: 8px 12px; text-align: left;
+  border-radius: var(--radius-m);
+  color: var(--text-normal); background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer; box-shadow: none; font-size: var(--font-ui-small);
+}
+.ovn-root .ovn-trash-open:hover { background: var(--background-modifier-hover); }
+.ovn-root .ovn-trash-open:focus-visible { outline: 2px solid var(--interactive-accent); }
+.ovn-root .ovn-trash-footer-icon { display: inline-flex; color: var(--text-muted); }
+.ovn-root .ovn-trash-footer-icon svg { width: 21px; height: 21px; }
+.ovn-root .ovn-trash-footer-count {
+  display: inline-flex; justify-content: center; align-items: center;
+  min-width: 27px; min-height: 27px; padding: 3px 7px; margin-left: auto;
+  border: 1px solid var(--background-modifier-border); border-radius: 99px;
+  color: var(--text-muted); background: var(--background-primary);
+  font-variant-numeric: tabular-nums;
+}
+.ovn-trash-modal { width: min(780px, 96vw); }
+.ovn-trash-modal .ovn-trash-explanation { color: var(--text-muted); line-height: 1.45; }
+.ovn-trash-modal .ovn-trash-list {
+  display: flex; flex-direction: column; gap: 9px;
+  max-height: min(56vh, 520px); overflow: auto; padding: 6px 3px;
+}
+.ovn-trash-modal .ovn-trash-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 13px;
+  padding: 13px; border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m); background: var(--background-secondary);
+}
+.ovn-trash-modal .ovn-trash-info { display: flex; flex: 1 1 240px; min-width: 0; flex-direction: column; gap: 5px; overflow-wrap: anywhere; }
+.ovn-trash-modal .ovn-trash-info small { color: var(--text-muted); }
+.ovn-trash-modal .ovn-trash-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.ovn-trash-modal .ovn-trash-actions button { min-height: 38px; }
+.ovn-trash-modal .ovn-modal-actions { margin-top: 16px; flex-wrap: wrap; }
+.ovn-trash-modal .ovn-trash-clear { margin-right: auto; }
+.ovn-undo-notice { margin-left: 8px; font-weight: 600; }
+
+/* 0.1.18: Folder sources are content-only queries, not navigation nodes. */
+.ovn-folder-sources-modal .ovn-source-list { display:flex; flex-direction:column; gap:8px; margin:12px 0 17px; }
+.ovn-folder-sources-modal .ovn-source-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:9px 10px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); }
+.ovn-folder-sources-modal .ovn-source-details { flex:1 1 190px; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+.ovn-folder-sources-modal .ovn-source-error { color:var(--text-error); }
+.ovn-folder-sources-modal .ovn-source-scope { display:inline-flex; align-items:center; gap:8px; font-size:var(--font-ui-small); cursor:pointer; }
+.ovn-folder-sources-modal .ovn-source-scope-new { margin:12px 0 4px; }
+.ovn-folder-sources-modal .ovn-source-hint { color:var(--text-muted); font-size:var(--font-ui-small); }
+
+/* v0.1.176 – Folder source entries: path, recursion, then actions on separate lines.
+   Restrict this layout to the folder-source editor; other source lists are unchanged. */
+.ovn-folder-sources-modal .ovn-source-row {
+  flex-direction:column; align-items:stretch; flex-wrap:nowrap; gap:9px;
+}
+.ovn-folder-sources-modal .ovn-source-details {
+  flex:none; width:100%; min-width:0; overflow-wrap:anywhere;
+}
+.ovn-folder-sources-modal .ovn-source-scope {
+  align-self:flex-start;
+}
+.ovn-folder-sources-modal .ovn-source-actions {
+  display:flex; align-items:center; justify-content:space-between;
+  gap:10px; width:100%; min-width:0;
+}
+.ovn-folder-sources-modal .ovn-source-actions button {
+  flex:0 1 auto; min-width:0;
+}
+.ovn-folder-sources-modal .ovn-source-actions button:not(:disabled) {
+  cursor:pointer;
+}
+.ovn-folder-sources-modal .ovn-source-actions button:not(:disabled):hover {
+  filter:brightness(.90);
+}
+
+
+/* Shared foundation for the current native-property dialog. */
+.ovn-properties-modal { width: min(860px, 96vw); }
+
+.ovn-properties-modal .ovn-field-label { min-width: 0; }
+.ovn-properties-modal .ovn-text-input {
+  box-sizing: border-box; width: 100%; min-height: 41px; margin-top: 7px;
+  font-size: var(--font-ui-small);
+}
+
+.ovn-properties-modal .ovn-property-preview-list { max-height: min(340px, 42vh); overflow-y: auto; margin: 10px 0; }
+.ovn-properties-modal .ovn-property-preview-row {
+  display: flex; flex-direction: column; gap: 5px; min-width: 0;
+  padding: 11px; margin-block: 7px;
+  background: var(--background-secondary); border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m);
+  overflow-wrap: anywhere;
+}
+.ovn-properties-modal .ovn-property-preview-row small { color: var(--text-muted); }
+.ovn-properties-modal .ovn-property-warning { color: var(--text-error); overflow-wrap: anywhere; }
+.ovn-properties-modal .ovn-modal-actions { flex-wrap: wrap; }
+
+/* 0.1.27: clearly separated value entry, existing-value selection, and selection summary. */
+
+.ovn-properties-modal .ovn-section-label { font-weight: 600; margin-bottom: 0; }
+
+.ovn-properties-modal button.ovn-existing-values-trigger {
+  width: 100%; margin-top: 7px; padding: 0 12px;
+  display: flex; align-items: center; justify-content: space-between;
+  text-align: left;
+}
+
+/* Individual virtual container color palette (not the data-source marker). */
+.ovn-color-modal { width: min(500px, 94vw); }
+.ovn-color-modal .ovn-color-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 9px;
+  margin: 16px 0 20px;
+}
+.ovn-color-modal .ovn-color-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  text-align: left;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+}
+.ovn-color-modal .ovn-color-option:hover { background: var(--background-modifier-hover); }
+.ovn-color-modal .ovn-color-option.is-active { border-color: var(--interactive-accent); }
+.ovn-color-modal .ovn-color-option:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.ovn-color-modal .ovn-color-swatch {
+  display: inline-flex;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--ovn-swatch-color, var(--background-primary));
+  align-items: center;
+  justify-content: center;
+}
+.ovn-color-modal .ovn-color-swatch.is-default { color: var(--text-muted); }
+.ovn-color-modal .ovn-color-swatch svg { width: 14px; height: 14px; }
+.ovn-color-modal .ovn-color-label { flex: 1 1 auto; min-width: 0; }
+.ovn-color-modal .ovn-color-selected { display: inline-flex; color: var(--interactive-accent); }
+.ovn-color-modal .ovn-color-selected svg { width: 17px; height: 17px; }
+
+/* 0.1.30: four accessible 42px buttons fit beside the navigation title. */
+.ovn-root .ovn-nav-pane > .ovn-header {
+  padding-inline: 10px;
+  gap: 6px;
+}
+.ovn-root .ovn-nav-pane > .ovn-header .ovn-toolbar { gap: 4px; }
+
+/* 0.1.35: separate selected file path from the plain-language editing note. */
+
+
+
+
+/* 0.1.36: Native list-property sources; source-specific styling only. */
+.ovn-filter-modal { width: min(700px, 95vw); }
+.ovn-filter-modal .ovn-filter-hint { color:var(--text-muted); font-size:var(--font-ui-small); }
+.ovn-filter-modal .ovn-filter-field-row { display:flex; align-items:center; gap:8px; }
+.ovn-filter-modal .ovn-filter-field-row .ovn-text-input { flex:1 1 auto; min-width:0; }
+.ovn-filter-modal .ovn-filter-field-picker {
+  position: relative;
+  flex: 0 1 165px;
+  min-width: 110px;
+  min-height: 34px;
+  display: flex;
+  align-items: stretch;
+}
+.ovn-filter-modal .ovn-filter-field-picker-caption {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 0 12px;
+  border-radius: var(--input-radius, var(--radius-s));
+  background: var(--interactive-normal, var(--background-secondary));
+  color: var(--text-normal);
+  line-height: 1.4;
+  box-shadow: var(--input-shadow, none);
+}
+.ovn-filter-modal .ovn-filter-field-picker .ovn-filter-field-select {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 34px;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.ovn-filter-modal .ovn-filter-field-picker:focus-within .ovn-filter-field-picker-caption {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.ovn-filter-modal .ovn-text-input { width:100%; }
+.ovn-filter-modal .ovn-filter-options { display:flex; flex-direction:column; max-height:190px; overflow:auto; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); padding:5px; margin:8px 0; }
+.ovn-filter-modal .ovn-filter-option { display:flex; align-items:center; justify-content:flex-start; gap:10px; text-align:left; width:100%; min-height:34px; padding:5px 8px; cursor:pointer; border-radius:var(--radius-s); }
+.ovn-filter-modal .ovn-filter-option:hover { background:var(--background-modifier-hover); }
+.ovn-filter-modal .ovn-filter-option input { flex:none; }
+.ovn-filter-modal .ovn-filter-option span { flex:1; overflow-wrap:anywhere; }
+.ovn-filter-modal .ovn-filter-selected { border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); display:flex; flex-wrap:wrap; gap:6px; min-height:45px; padding:8px; }
+.ovn-filter-modal .ovn-filter-chip { display:inline-flex; align-items:center; gap:6px; background:var(--background-secondary); border-radius:var(--radius-s); padding:4px 7px; overflow-wrap:anywhere; }
+.ovn-filter-modal .ovn-filter-chip button { border:0; padding:0 4px; min-width:20px; background:transparent; box-shadow:none; }
+.ovn-filter-modal .ovn-filter-empty { font-size:var(--font-ui-smaller); color:var(--text-faint); padding:7px; }
+.ovn-filter-modal .ovn-filter-hits { margin-top:12px; color:var(--text-muted); font-size:var(--font-ui-small); }
+.ovn-filter-modal .ovn-modal-actions { margin-top:14px; }
+
+/* VN 0.1.150: move the result overview directly below the saved query and
+   style it as a visible status card. */
+.ovn-filter-modal .ovn-filter-hit-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ovn-filter-modal .ovn-filter-hits {
+  margin: 0;
+  color: var(--text-normal);
+  font-size: var(--font-ui-medium);
+  line-height: 1.45;
+}
+
+/* 0.1.37: explicit AND conditions and global property-only exclusions. */
+.ovn-filter-modal .ovn-filter-rules { display:flex; flex-direction:column; gap:0; }
+.ovn-filter-modal .ovn-filter-rule { border:1px solid var(--background-modifier-border); background:var(--background-secondary); border-radius:var(--radius-m); padding:12px; margin-top:10px; }
+.ovn-filter-modal .ovn-filter-rule-title { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
+.ovn-filter-modal .ovn-filter-join { text-align:center; font-weight:600; color:var(--text-muted); padding:7px 0 0; }
+.ovn-filter-modal .ovn-filter-add-rule { display:block; margin:13px 0 5px; text-align:left; }
+.ovn-filter-modal .ovn-filter-rule .ovn-filter-options { background:var(--background-primary); }
+.ovn-property-exclusions-modal .ovn-source-list { display:flex; flex-direction:column; gap:8px; margin:10px 0 16px; }
+.ovn-property-exclusions-modal .ovn-source-row { display:flex; align-items:center; gap:12px; border:1px solid var(--background-modifier-border); padding:9px 10px; border-radius:var(--radius-m); }
+.ovn-property-exclusions-modal .ovn-source-details { flex:1; display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
+.ovn-property-exclusions-modal .ovn-source-error { color:var(--text-error); }
+.ovn-property-exclusions-modal .ovn-source-hint { color:var(--text-muted); font-size:var(--font-ui-small); }
+.ovn-property-exclusions-modal .ovn-modal-actions { margin-top:14px; }
+
+/* Property query v0.1.38: pool selection is independent from filter rules. */
+.ovn-filter-modal .ovn-filter-pool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+
+/* 0.1.39: compact value picker and a visible, usable preview action. */
+
+.ovn-properties-modal .modal-content {
+  /* Shorter Obsidian windows keep the action row within a scrolling dialog. */
+  max-height: 84vh;
+  overflow-y: auto;
+}
+.ovn-properties-modal .ovn-modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 11px 0 5px;
+  background: var(--background-primary);
+}
+
+/* 0.1.41: read-only view of the selected note's ACTUAL Markdown properties.
+   The editing selection below is separate and unaffected. */
+.ovn-properties-modal .ovn-current-properties-section {
+  margin: 0 0 18px;
+  min-width: 0;
+}
+.ovn-properties-modal .ovn-current-properties-heading {
+  display: flex; align-items: baseline; justify-content: space-between;
+  flex-wrap: wrap; gap: 8px;
+  margin-bottom: 7px;
+}
+.ovn-properties-modal .ovn-current-properties-heading > span {
+  color: var(--text-muted); font-size: var(--font-ui-smaller);
+}
+.ovn-properties-modal .ovn-current-properties-content {
+  max-height: min(218px, 27vh);
+  overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ovn-properties-modal .ovn-current-properties-list {
+  display: flex; flex-direction: column;
+}
+.ovn-properties-modal .ovn-current-property-row {
+  display: grid; grid-template-columns: minmax(80px, 135px) minmax(0, 1fr);
+  gap: 7px 14px; align-items: start;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ovn-properties-modal .ovn-current-property-row:last-child { border-bottom: 0; }
+.ovn-properties-modal .ovn-current-property-name {
+  font-weight: 600; overflow-wrap: anywhere;
+}
+.ovn-properties-modal .ovn-current-property-values {
+  display: flex; flex-wrap: wrap; gap: 5px; min-width: 0;
+}
+.ovn-properties-modal .ovn-current-property-value {
+  display: inline-block; padding: 3px 8px;
+  border-radius: var(--radius-s);
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-primary);
+  overflow-wrap: anywhere; word-break: break-word;
+}
+.ovn-properties-modal .ovn-current-property-empty,
+.ovn-properties-modal .ovn-current-properties-empty {
+  color: var(--text-muted);
+}
+.ovn-properties-modal .ovn-current-properties-empty { padding: 11px; }
+@media (max-width: 550px) {
+  .ovn-properties-modal .ovn-current-property-row { grid-template-columns: 1fr; }
+}
+
+/* 0.1.42: independent draft editor for ONE card-linked Markdown note. */
+.ovn-single-property-modal { width: min(750px, 96vw); }
+.ovn-single-property-modal .modal-content { max-height: 84vh; overflow-y: auto; }
+.ovn-single-property-modal h3 { margin-bottom: 6px; }
+.ovn-single-note-title { font-weight: 600; font-size: var(--font-ui-medium); line-height: 1.4; overflow-wrap: anywhere; }
+.ovn-single-note-path { margin: 3px 0 20px; color: var(--text-muted); font-size: var(--font-ui-smaller); overflow-wrap: anywhere; }
+.ovn-single-property-rows { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.ovn-single-property-row { display: grid; grid-template-columns: minmax(88px, 120px) minmax(0,1fr) 35px; align-items: start; gap: 9px; border-bottom: 1px solid var(--background-modifier-border); padding: 14px 2px; min-width: 0; }
+.ovn-single-property-name { padding: 7px 0; overflow-wrap: anywhere; }
+.ovn-single-property-content { min-width: 0; }
+.ovn-single-value-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-height: 36px; }
+.ovn-single-value-chip { display: inline-flex; align-items: center; max-width: 100%; min-height: 35px; gap: 6px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); padding: 3px 5px 3px 10px; }
+.ovn-single-chip-text { overflow-wrap: anywhere; min-width: 0; }
+.ovn-single-chip-remove { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 28px; min-width: 28px; min-height: 28px; border-radius: var(--radius-s); border: 0; box-shadow: none; padding: 5px; background: transparent; color: var(--text-muted); }
+.ovn-single-chip-remove:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.ovn-single-chip-remove svg { width: 16px; height: 16px; }
+.ovn-single-add-value, .ovn-single-field-trigger { text-align: left; border: 1px solid var(--background-modifier-border); box-shadow: none; background: var(--background-primary); padding: 7px 12px; min-height: 35px; border-radius: var(--radius-m); }
+.ovn-single-add-value:hover, .ovn-single-field-trigger:hover { background: var(--background-modifier-hover); }
+.ovn-single-row-actions { position: relative; }
+.ovn-single-menu-trigger { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: transparent; border: 0; box-shadow: none; padding: 7px; }
+.ovn-single-row-menu { position: absolute; top: 34px; right: 0; z-index: 6; width: max-content; max-width: min(260px, 85vw); padding: 5px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-primary); box-shadow: var(--shadow-s); }
+.ovn-single-row-menu[hidden] { display: none; }
+.ovn-single-row-menu button { text-align: left; width: 100%; min-height: 36px; padding: 6px 9px; box-shadow: none; }
+.ovn-single-readonly-value { display: block; padding: 4px 0; overflow-wrap: anywhere; }
+.ovn-single-type-label { display: inline-block; color: var(--text-muted); font-size: var(--font-ui-smaller); margin-right: 9px; }
+.ovn-single-property-muted { color: var(--text-muted); padding: 8px 0; }
+.ovn-single-add-property-area { padding-top: 18px; }
+.ovn-single-picker, .ovn-single-field-picker { width: 100%; margin: 11px 0 0; padding: 11px; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); background: var(--background-secondary); }
+.ovn-single-field-picker[hidden] { display: none; }
+.ovn-single-picker-heading { font-weight: 600; margin-bottom: 10px; }
+.ovn-single-picker-search, .ovn-single-field-picker .ovn-text-input { width: 100%; }
+.ovn-single-value-options { max-height: min(336px,46vh); overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
+.ovn-single-field-options { max-height: min(260px,36vh); overflow-y: auto; overscroll-behavior: contain; margin-top: 8px; }
+.ovn-single-value-option, .ovn-single-field-option, .ovn-single-new-value { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; text-align: left; border: 0; box-shadow: none; border-radius: var(--radius-s); background: transparent; padding: 7px 9px; cursor: pointer; overflow-wrap: anywhere; }
+.ovn-single-value-option:hover, .ovn-single-field-option:hover, .ovn-single-new-value:hover { background: var(--background-modifier-hover); }
+.ovn-single-value-option.is-selected { background: var(--background-modifier-hover); }
+.ovn-single-option-check { display: inline-block; width: 19px; flex: 0 0 19px; color: var(--interactive-accent); }
+.ovn-single-new-value { border-top: 1px solid var(--background-modifier-border); margin-top: 5px; font-weight: 600; }
+.ovn-single-property-status { min-height: 22px; color: var(--text-muted); margin-top: 10px; overflow-wrap: anywhere; }
+.ovn-single-property-modal .ovn-modal-actions { position: sticky; bottom: 0; z-index: 4; background: var(--background-primary); padding: 12px 0 5px; }
+@media (max-width: 550px) {
+  .ovn-single-property-row { grid-template-columns: minmax(0,1fr) 34px; gap: 4px; }
+  .ovn-single-property-name { grid-column: 1; padding: 0 0 3px; }
+  .ovn-single-property-content { grid-column: 1; grid-row: 2; }
+  .ovn-single-row-actions { grid-column: 2; grid-row: 1; }
+}
+
+/* 0.1.43 – batch dialog reuses single-note rows and picker */
+.ovn-multi-property-modal .ovn-single-note-path { margin-bottom: 12px; }
+.ovn-multi-count { color: var(--text-muted); font-size: var(--font-ui-smaller); white-space: nowrap; padding: 0 4px; }
+.ovn-multi-pending { color: var(--interactive-accent); font-size: var(--font-ui-smaller); }
+.ovn-multi-removals, .ovn-multi-deleted-fields { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.ovn-multi-undo { font-size: var(--font-ui-smaller); min-height:32px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); background:var(--background-secondary); padding:5px 9px; }
+.ovn-multi-fill-button { font-size: var(--font-ui-smaller); min-height:26px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-s); background:var(--background-primary); color:var(--text-normal); padding:3px 6px; white-space:nowrap; }
+.ovn-multi-note-warning { color:var(--text-muted); font-size:var(--font-ui-smaller); margin:7px 0 0; }
+.ovn-multi-property-modal .ovn-property-preview-list { margin-top:9px; max-height:min(270px,32vh); overflow-y:auto; }
+.ovn-multi-property-modal .ovn-single-value-option .ovn-multi-count { margin-left:auto; }
+
+/* Single-note and batch property actions expand within the corresponding row.
+   Keep the complete label inside the horizontally scrolling Obsidian modal. */
+.ovn-single-property-modal .ovn-single-row-menu,
+.ovn-multi-property-modal .ovn-single-row-menu {
+  position: static;
+  grid-column: 1 / -1;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+}
+.ovn-single-property-modal .ovn-single-row-menu button,
+.ovn-multi-property-modal .ovn-single-row-menu button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ovn-multi-property-modal .ovn-multi-ensure-button {
+  display: block;
+  margin-top: 7px;
+  max-width: 100%;
+  min-height: 34px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: var(--font-ui-small);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  padding: 6px 10px;
+}
+.ovn-multi-property-modal .ovn-multi-ensure-button[aria-pressed='true'] {
+  border-color: var(--interactive-accent);
+}
+
+
+/* 0.1.45: explicit physical Markdown-file move; only existing vault folders. */
+.ovn-physical-move-modal { width: min(620px, 96vw); max-height: 88vh; }
+.ovn-physical-move-modal .modal-content { max-height: 84vh; overflow-y: auto; }
+.ovn-physical-move-modal .ovn-folder-tree { max-height: min(330px, 39vh); }
+.ovn-physical-move-modal .ovn-move-path {
+  overflow-wrap: anywhere; padding: 10px 12px; margin: 7px 0 10px;
+  border-radius: var(--radius-s); background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+}
+/* v0.1.62: source is informational; only the destination is selectable. */
+.ovn-physical-move-modal .ovn-move-origin-folders {
+  display: flex; flex-direction: column; gap: 4px;
+  max-height: 104px; overflow-y: auto;
+  margin: 6px 0 13px; padding: 8px 12px;
+  border-radius: var(--radius-s); background: var(--background-secondary);
+  font-size: var(--font-ui-small); overflow-wrap: anywhere;
+}
+.ovn-physical-move-modal .ovn-move-origin-folder { min-width: 0; }
+.ovn-physical-move-modal .ovn-move-destination { font-weight: var(--font-medium, 500); }
+.ovn-physical-move-modal .ovn-move-hint { font-size: var(--font-ui-smaller); color: var(--text-muted); line-height: 1.5; }
+.ovn-physical-move-modal .ovn-modal-actions {
+  position: sticky; bottom: 0; padding: 12px 0 5px;
+  background: var(--background-primary); z-index: 3;
+}
+
+
+/* 0.1.52: optional guided asset review after a real single-note move. */
+.ovn-physical-move-modal .ovn-move-asset-option {
+  display:flex; align-items:flex-start; gap:9px; margin:11px 0 4px;
+  font-size:var(--font-ui-small); cursor:pointer;
+}
+.ovn-physical-move-modal .ovn-move-asset-option input { flex:none; margin-top:3px; }
+.ovn-physical-move-modal .ovn-move-asset-hint {
+  font-size:var(--font-ui-smaller); color:var(--text-muted); line-height:1.45;
+  margin:3px 0 11px;
+}
+
+/* 0.1.46: physical multi-file move preview, per-file status and results. */
+.ovn-batch-physical-modal { width:min(720px,96vw); }
+.ovn-batch-physical-modal .ovn-folder-tree { max-height:min(230px,28vh); }
+.ovn-batch-move-preview { margin-top:12px; }
+.ovn-batch-move-rows { margin-top:8px; max-height:min(280px,31vh); overflow-y:auto;
+  border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); }
+.ovn-batch-move-row { padding:9px 11px; border-bottom:1px solid var(--background-modifier-border); }
+.ovn-batch-move-row:last-child { border-bottom:0; }
+.ovn-batch-move-source { font-weight:var(--font-medium,500); overflow-wrap:anywhere; }
+.ovn-batch-move-arrow { font-size:var(--font-ui-smaller); color:var(--text-muted); overflow-wrap:anywhere; margin:3px 0; }
+.ovn-batch-move-status { font-size:var(--font-ui-smaller); line-height:1.35; }
+.ovn-batch-move-status.is-ready, .ovn-batch-move-status.is-moved { color:var(--text-success,var(--text-normal)); }
+.ovn-batch-move-status.is-skip, .ovn-batch-move-status.is-warning { color:var(--text-warning,var(--text-muted)); }
+.ovn-batch-move-status.is-error { color:var(--text-error); }
+.ovn-batch-physical-modal .ovn-modal-actions { flex-wrap:wrap; }
+
+
+/* v0.1.47 – read-only asset inspection for a physical Markdown note. */
+.ovn-asset-inspection-modal { width:min(690px,96vw); max-height:88vh; }
+.ovn-asset-inspection-modal .modal-content { max-height:84vh; overflow-y:auto; }
+.ovn-asset-inspection-modal .ovn-asset-path { overflow-wrap:anywhere; font-size:var(--font-ui-small); }
+.ovn-asset-inspection-modal .ovn-asset-summary { margin:7px 0 14px; color:var(--text-muted); }
+.ovn-asset-inspection-modal h4 { margin:18px 0 8px; }
+.ovn-asset-inspection-modal .ovn-asset-list { max-height:min(280px,34vh); overflow-y:auto; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); }
+.ovn-asset-inspection-modal .ovn-asset-row { padding:9px 11px; border-bottom:1px solid var(--background-modifier-border); }
+.ovn-asset-inspection-modal .ovn-asset-row:last-child { border-bottom:0; }
+.ovn-asset-inspection-modal .ovn-asset-status { display:block; color:var(--text-muted); margin-top:3px; }
+.ovn-asset-inspection-modal .ovn-asset-muted, .ovn-asset-inspection-modal .ovn-asset-hint { color:var(--text-muted); font-size:var(--font-ui-smaller); line-height:1.5; }
+.ovn-asset-inspection-modal .ovn-modal-actions { position:sticky; bottom:0; padding:12px 0 5px; z-index:3; background:var(--background-primary); }
+
+
+/* v0.1.49 – dezentes, einfaches Hover-Feedback für VN-Modal-Aktionen.
+   Keine zusätzlichen gedrückten/animierten Effekte; Obsidian-Fokusregeln bleiben aktiv. */
+.ovn-modal .ovn-modal-actions button:not(:disabled),
+
+.ovn-modal .ovn-modal-actions button:not(:disabled):hover,
+
+.ovn-asset-inspection-modal .ovn-modal-actions { align-items: center; flex-wrap: wrap; }
+.ovn-asset-inspection-modal .ovn-modal-action-feedback {
+  margin-right: auto;
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  color: var(--text-success, var(--text-accent));
+}
+
+/* v0.1.50 – read-only cross-note usage and proposed _assets destinations. */
+.ovn-asset-inspection-modal .ovn-asset-plan-list { max-height:min(320px,34vh); }
+.ovn-asset-inspection-modal .ovn-asset-target { overflow-wrap:anywhere; margin-top:5px; font-size:var(--font-ui-smaller); color:var(--text-normal); }
+.ovn-asset-inspection-modal .ovn-asset-operation { font-weight:600; color:var(--text-normal); }
+
+
+/* v0.1.51 – copy-only asset preflight; scoped to the new modal. */
+.ovn-asset-organization-modal .ovn-asset-link-preview { margin:12px 0; }
+.ovn-asset-organization-modal .ovn-asset-link-preview > summary { cursor:pointer; color:var(--text-normal); }
+.ovn-asset-organization-modal .ovn-asset-link-preview .ovn-asset-list { margin-top:8px; max-height:220px; }
+.ovn-asset-organization-modal .ovn-asset-link-preview .ovn-asset-row { overflow-wrap:anywhere; white-space:pre-wrap; font-size:var(--font-ui-smaller); }
+
+/* 0.1.53 – post-batch per-note review, no automatic writes. */
+.ovn-batch-assets-modal .ovn-batch-move-rows { max-height:min(440px,52vh); }
+.ovn-batch-assets-modal .ovn-batch-move-row button { margin-top:8px; }
+.ovn-batch-assets-modal .ovn-form-error:empty { display:none; }
+
+/* VN 0.1.64 – Progress messages must never inherit red error styling.
+   Genuine move errors still use ovn-form-error; warning/result rows remain unchanged. */
+.ovn-batch-physical-modal .ovn-move-progress {
+  color:var(--text-muted); font-size:var(--font-ui-small);
+  line-height:1.45; margin:12px 0 6px; overflow-wrap:anywhere;
+}
+
+/* VN 0.1.54 – concise status after one combined move / asset operation. */
+.ovn-batch-physical-modal .ovn-move-result-summary {
+  color:var(--text-normal); font-size:var(--font-ui-small); line-height:1.45;
+  margin:12px 0 6px; overflow-wrap:anywhere;
+}
+.ovn-batch-physical-modal .ovn-modal-actions button { white-space:normal; }
+
+/* v0.1.55 – Hidden step controls must stay invisible in the unified result dialog.
+   Obsidian/themes can explicitly set button display and override the native
+   hidden attribute's user-agent rule. Keep this confined to the batch modal. */
+.ovn-batch-physical-modal .ovn-modal-actions button[hidden] {
+  display: none !important;
+}
+
+/* v0.1.59 – compact, read-only note information modal. */
+.ovn-note-info-modal { width: min(530px, 94vw); }
+.ovn-note-info-modal .ovn-note-info-details { display:grid; gap:15px; margin:18px 0 24px; }
+.ovn-note-info-modal .ovn-note-info-field { min-width:0; }
+.ovn-note-info-modal .ovn-note-info-label { font-size:var(--font-ui-smaller); color:var(--text-muted); margin-bottom:4px; }
+.ovn-note-info-modal .ovn-note-info-value { overflow-wrap:anywhere; color:var(--text-normal); line-height:1.45; }
+.ovn-note-info-modal .ovn-note-info-path-line { display:flex; align-items:center; gap:8px; min-width:0; }
+.ovn-note-info-modal .ovn-note-info-path-line .ovn-note-info-value { flex:1; min-width:0; }
+.ovn-note-info-modal .ovn-note-info-copy { flex:none; font-size:var(--font-ui-smaller); white-space:normal; }
+.ovn-note-info-modal .ovn-note-info-hint { color:var(--text-muted); font-size:var(--font-ui-smaller); line-height:1.5; margin:0; }
+
+/* v0.1.60 – same restrained hover as the other VN modal buttons.
+   Only the Note-Info copy-path action is affected; native focus stays intact. */
+.ovn-note-info-modal .ovn-note-info-copy:not(:disabled) { cursor: pointer; }
+.ovn-note-info-modal .ovn-note-info-copy:not(:disabled):hover { filter: brightness(.90); }
+
+/* Card -> virtual content container: copy target, never a physical file move. */
+.ovn-root .ovn-container.is-card-drop-target,
+.ovn-root .ovn-container.is-card-drop-target.has-color {
+  border-color: var(--interactive-accent);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+  background: var(--background-modifier-hover);
+}
+.ovn-root .ovn-selection-action[hidden] { display: none !important; }
+
+/* 0.1.63 – compact provenance row, no divider or impact on the excerpt clamp. */
+.ovn-root .ovn-card-origins {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-top: 5px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.2;
+}
+.ovn-root .ovn-card-origin-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 0 0 auto;
+  max-width: min(70%, 230px);
+}
+.ovn-root .ovn-card-origin-item:first-child { flex-shrink: 1; }
+.ovn-root .ovn-card-origin-icon { width: 14px; height: 14px; flex: 0 0 14px; display: inline-flex; }
+.ovn-root .ovn-card-origin-icon svg { width: 14px; height: 14px; stroke-width: 1.7; }
+.ovn-root .ovn-card-origin-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v0.1.67 – quiet VN-owned help after 2 seconds of stationary mouse hover.
+   This is appended directly to the document, outside the scrollable sidebar. */
+.ovn-delayed-tooltip {
+  position: fixed;
+  z-index: 10000;
+  box-sizing: border-box;
+  max-width: min(310px, calc(100vw - 16px));
+  padding: 6px 9px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  box-shadow: var(--shadow-s);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  white-space: normal;
+  pointer-events: none;
+}
+
+/* VN 0.1.70 – independent, read-only real-folder attachment inspection. */
+.ovn-folder-scan-picker .ovn-folder-scan-tree {
+  max-height: min(390px, 48vh);
+  overflow: auto;
+  margin: 12px 0;
+}
+.ovn-folder-scan-picker .ovn-folder-scan-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  color: var(--text-normal);
+}
+.ovn-folder-scan-results .ovn-folder-scan-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.ovn-folder-scan-results .ovn-folder-scan-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+  background: var(--background-secondary);
+}
+.ovn-folder-scan-results .ovn-folder-scan-stat strong { font-size: 1.25em; }
+.ovn-folder-scan-results .ovn-folder-scan-stat span { color: var(--text-muted); }
+.ovn-folder-scan-results .ovn-folder-scan-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ovn-folder-scan-results .ovn-folder-scan-search { flex: 1 1 230px; min-width: 0; }
+.ovn-folder-scan-results .ovn-folder-scan-filter { flex: 0 1 190px; max-width: 100%; }
+.ovn-folder-scan-results .ovn-folder-scan-list {
+  max-height: min(380px, 46vh);
+  overflow: auto;
+}
+.ovn-folder-scan-results .ovn-folder-scan-row { overflow-wrap: anywhere; }
+.ovn-folder-scan-results .ovn-folder-scan-filename { overflow-wrap: anywhere; }
+.ovn-folder-scan-results .ovn-folder-scan-details { margin: 8px 0; }
+.ovn-folder-scan-results .ovn-folder-scan-details summary { cursor: pointer; color: var(--text-normal); }
+.ovn-folder-scan-results .ovn-folder-scan-note-list {
+  display: grid;
+  gap: 5px;
+  padding: 8px 0 3px 12px;
+  max-height: 200px;
+  overflow: auto;
+}
+.ovn-folder-scan-picker { width: min(630px, 96vw); max-height: 88vh; }
+.ovn-folder-scan-results { width: min(790px, 96vw); max-height: 90vh; }
+.ovn-folder-scan-results .modal-content,
+.ovn-folder-scan-picker .modal-content { max-height: 85vh; overflow-y: auto; }
+.ovn-folder-scan-results .ovn-asset-path,
+.ovn-folder-scan-picker .ovn-asset-path { overflow-wrap: anywhere; font-size: var(--font-ui-small); }
+.ovn-folder-scan-results .ovn-asset-status { display: block; color: var(--text-muted); margin-top: 4px; }
+.ovn-folder-scan-results .ovn-asset-muted,
+.ovn-folder-scan-results .ovn-asset-hint,
+.ovn-folder-scan-picker .ovn-asset-hint { color: var(--text-muted); font-size: var(--font-ui-smaller); line-height: 1.5; }
+.ovn-folder-scan-results .ovn-folder-scan-list {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.ovn-folder-scan-results .ovn-folder-scan-row {
+  padding: 9px 11px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+.ovn-folder-scan-results .ovn-modal-actions,
+.ovn-folder-scan-picker .ovn-modal-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 12px 0 5px;
+  background: var(--background-primary);
+}
+.ovn-folder-scan-results .ovn-modal-action-feedback {
+  color: var(--text-success, var(--text-accent));
+  font-size: var(--font-ui-smaller);
+}
+
+/* VN 0.1.70-r2 – read-only folder result: concise first, details on request. */
+.ovn-folder-scan-results .ovn-folder-scan-conclusion {
+  margin: 13px 0 9px;
+}
+.ovn-folder-scan-results .ovn-folder-scan-outcome-title {
+  margin: 0 0 5px;
+  font-size: var(--font-ui-large);
+  font-weight: 600;
+}
+.ovn-folder-scan-results .ovn-folder-scan-outcome-text { margin: 0; line-height: 1.5; }
+.ovn-folder-scan-results .ovn-folder-scan-outcome-sub { margin: 7px 0 0; color: var(--text-muted); }
+.ovn-folder-scan-results .ovn-folder-scan-summary {
+  grid-template-columns: repeat(auto-fit,minmax(160px,1fr));
+  margin: 12px 0;
+}
+.ovn-folder-scan-results .ovn-folder-scan-readonly {
+  margin: 10px 0 14px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.ovn-folder-scan-results .ovn-folder-scan-section {
+  border-top: 1px solid var(--background-modifier-border);
+  margin: 0;
+  padding: 0;
+}
+.ovn-folder-scan-results .ovn-folder-scan-section > summary {
+  padding: 12px 1px;
+  font-weight: 550;
+  cursor: pointer;
+  color: var(--text-normal);
+}
+.ovn-folder-scan-results .ovn-folder-scan-section-body { padding: 0 0 12px; }
+.ovn-folder-scan-results .ovn-folder-scan-technical > summary { color: var(--text-muted); font-weight: 400; }
+.ovn-folder-scan-results .ovn-folder-scan-list-count {
+  padding: 5px 10px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+.ovn-folder-scan-results .ovn-folder-scan-row:first-of-type { border-top: 0; }
+.ovn-folder-scan-results .ovn-folder-scan-technical .ovn-asset-summary { margin-top: 0; }
+@media (max-width: 470px) {
+  .ovn-folder-scan-results .ovn-folder-scan-summary { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+
+/* v0.1.71-r1: read-only explanation before the cleanup preview action. */
+.ovn-folder-scan-results .ovn-folder-scan-next {
+  border-top: 1px solid var(--background-modifier-border);
+  margin: 13px 0 6px;
+  padding: 11px 0 5px;
+}
+.ovn-folder-scan-results .ovn-folder-scan-next-title {
+  margin: 0 0 7px;
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+}
+.ovn-folder-scan-results .ovn-folder-scan-next p {
+  margin: 7px 0;
+  line-height: 1.45;
+}
+.ovn-folder-scan-results .ovn-folder-scan-next .ovn-folder-scan-next-hint {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  margin-top: 9px;
+}
+
+/* v0.1.71: opt-in cleanup, readable paths and optional selection. */
+.ovn-folder-cleanup-modal .ovn-folder-cleanup-select-list { max-height: min(340px,42vh); overflow-y: auto; border: 1px solid var(--background-modifier-border); border-radius: var(--radius-m); padding: 8px 12px; }
+.ovn-folder-cleanup-modal .ovn-folder-cleanup-select-row { display: flex; align-items: flex-start; gap: 12px; padding: 7px 0; cursor: pointer; }
+.ovn-folder-cleanup-modal .ovn-folder-cleanup-select-row input { margin-top: 4px; flex: none; }
+.ovn-folder-cleanup-modal .ovn-folder-cleanup-warning { font-weight: 600; line-height: 1.55; }
+
+/* 0.1.73 – Drag & Drop for virtual CONTAINERS only. The existing full-row
+   click target, nested group frame and theme-aware colors are preserved. */
+.ovn-root .ovn-container.is-container-dragging { opacity: 0.48; }
+.ovn-root .ovn-container-row.ovn-drop-before::before,
+.ovn-root .ovn-container-row.ovn-drop-after::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  height: 3px;
+  z-index: 10;
+  background: var(--interactive-accent);
+  border-radius: 3px;
+  pointer-events: none;
+}
+.ovn-root .ovn-container-row.ovn-drop-before::before { top: -5px; }
+.ovn-root .ovn-container-row.ovn-drop-after::after { bottom: -5px; }
+.ovn-root .ovn-container-row.ovn-drop-inside > .ovn-container {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -3px;
+}
+.ovn-root .ovn-container-root-zone {
+  padding: 13px 9px;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+  text-align: center;
+  font-size: var(--font-ui-small);
+  margin-top: 8px;
+}
+.ovn-root .ovn-container-root-zone.is-target {
+  border-color: var(--interactive-accent);
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* 0.1.74: Compact, legible cover image chooser. No additional card controls. */
+.ovn-cover-modal .ovn-cover-intro { margin: 0.6em 0 0.8em; }
+.ovn-cover-modal .ovn-cover-current { color: var(--text-muted); overflow-wrap: anywhere; }
+.ovn-cover-modal .ovn-modal-actions { flex-wrap: wrap; }
+.ovn-cover-suggestion { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.ovn-cover-suggestion-image { width: 62px; height: 43px; object-fit: cover; border-radius: 5px; flex-shrink: 0; }
+.ovn-cover-suggestion-labels { min-width: 0; overflow-wrap: anywhere; }
+.ovn-cover-suggestion-labels small { display: block; color: var(--text-muted); font-size: var(--font-ui-smaller); }
+
+
+/* Compact, click-only help next to the section headings (VN and VTN). */
+.vn-vtn-section-info-title-group { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+/* Semantic span avoids theme-provided native button hover styling. */
+.vn-vtn-section-info-trigger,
+.vn-vtn-section-info-trigger:hover,
+.vn-vtn-section-info-trigger:active,
+.vn-vtn-section-info-trigger[aria-expanded="true"],
+.vn-vtn-section-info-trigger[aria-expanded="true"]:hover {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 50%;
+  background: transparent !important;
+  background-image: none !important;
+  color: color-mix(in srgb, var(--text-muted) 90%, white 10%) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  opacity: 1 !important;
+  filter: none !important;
+  transform: none !important;
+  transition: none !important;
+  text-decoration: none !important;
+  -webkit-tap-highlight-color: transparent;
+}
+.vn-vtn-section-info-glyph { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.vn-vtn-section-info-glyph svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+  overflow: visible;
+  fill: none;
+  stroke: none;
+  color: inherit !important;
+  pointer-events: none;
+  transition: none !important;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.55;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-dot {
+  fill: currentColor;
+  stroke: none;
+}
+.vn-vtn-section-info-glyph .vn-vtn-section-info-stem {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.3;
+  stroke-linecap: round;
+}
+/* Only keyboard focus gets a visible outline; pointer hover is unchanged. */
+.vn-vtn-section-info-trigger:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.vn-vtn-section-info-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; }
+/* Popovers live on document.body, outside the panes' clipping containers. */
+.vn-vtn-section-info-popup {
+  position: fixed;
+  z-index: 2100;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  padding: 13px 15px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  box-shadow: var(--shadow-s);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+.vn-vtn-section-info-popup:focus { outline: none; }
+.vn-vtn-section-info-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.vn-vtn-section-info-heading strong { font-size: var(--font-ui-medium); }
+.vn-vtn-section-info-popup p { margin: 0 0 8px; }
+.vn-vtn-section-info-popup p:last-child { margin-bottom: 0; }
+.vn-vtn-section-info-close { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; cursor: pointer; border-radius: var(--radius-s); color: var(--text-muted); }
+.vn-vtn-section-info-close:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
+.vn-vtn-section-info-close:focus-visible { outline: 2px solid var(--interactive-accent); }
+.vn-vtn-section-info-close svg { width: 16px; height: 16px; }
+
+/* The native Obsidian view-header (back/forward and "Visual Navigator")
+   duplicates this plugin's own navigation headings. Hide it only for VN;
+   other views and Obsidian's tab bar remain untouched. */
+.workspace-leaf-content[data-type="visual-navigator-view"] > .view-header {
+  display: none !important;
+}
+
+/* Create an actual destination folder from either note-move picker. */
+.ovn-physical-move-modal .ovn-move-folder-create { margin: 3px 0 10px; }
+.ovn-physical-move-modal .ovn-move-folder-create-toggle { font: inherit; }
+.ovn-physical-move-modal .ovn-move-folder-create-fields {
+  margin-top: 9px; padding: 11px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+}
+.ovn-physical-move-modal .ovn-move-folder-create-fields[hidden] { display: none; }
+.ovn-physical-move-modal .ovn-move-folder-create-fields .ovn-text-input { margin: 8px 0; }
+.ovn-physical-move-modal .ovn-move-folder-create-actions { display:flex;justify-content:flex-end;gap:8px; }
+
+/* 0.1.125: batch-property exclusions remain directly editable, not a dead end. */
+.ovn-multi-property-modal .ovn-property-preview-row .ovn-multi-edit-skipped {
+  align-self: flex-start;
+  margin-top: 6px;
+  font-size: var(--font-ui-small);
+}
+/* Native/theme button display rules can override the HTML hidden attribute. */
+.ovn-multi-property-modal .ovn-modal-actions button[hidden] { display: none !important; }
+.ovn-root .ovn-card-toolbar {flex-wrap:wrap;justify-content:flex-end;}
+.ovn-filter-modal .ovn-filter-operator {display:block;width:100%;margin-bottom:12px;}
+.ovn-filter-modal .ovn-filter-include-missing {margin-top:10px;}
+
+/* VN 0.1.153: keep every preview-header action icon-only at all widths.
+   The visible label elements were removed in JS; iconButton retains its
+   accessible name and delayed explanatory tooltip. */
+.ovn-root .ovn-cards-header .ovn-card-toolbar {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.ovn-root .ovn-cards-header .ovn-icon-button {
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  padding: 9px;
+  gap: 0;
+}
+
+/* VN 0.1.147 – property query choices and responsive card header.
+   Scoped container queries react to the card pane width, not window width. */
+.ovn-query-fields-modal .ovn-query-fields-list {
+  max-height: min(42vh, 380px);
+  overflow-y: auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  padding: 6px;
+  margin: 8px 0 14px;
+}
+.ovn-query-fields-modal .ovn-query-fields-list .ovn-filter-option { margin: 0; }
+.ovn-root .ovn-cards-pane { container-type: inline-size; }
+/* VN 0.1.194: keep the info icon immediately next to its heading:
+   one line; do not stretch the heading group into the gap to the toolbar.
+   Ellipsize only the heading; keep the help icon beside the title. */
+.ovn-root .ovn-cards-header {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.ovn-root .ovn-cards-header > .vn-vtn-section-info-title-group {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.ovn-root .ovn-cards-header > .vn-vtn-section-info-title-group .ovn-section-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ovn-root .ovn-cards-header > .ovn-card-toolbar {
+  flex: 0 0 auto;
+  width: auto;
+  max-width: 100%;
+  margin-left: auto;
+  flex-wrap: nowrap;
+}
+@container (max-width: 440px) {
+  .ovn-root .ovn-cards-header .ovn-sort-label,
+  .ovn-root .ovn-cards-header .ovn-select-label { display: none; }
+}
+@container (max-width: 310px) {
+  .ovn-root .ovn-cards-header .ovn-card-toolbar { gap: 4px; }
+.ovn-root .ovn-cards-header .ovn-icon-button,
+.ovn-root .ovn-cards-header .ovn-sort-button {
+    width: 34px; min-width: 34px; height: 34px; padding: 6px;
+  }
+  .ovn-root .ovn-cards-header .ovn-icon-button { flex-basis: 34px; }
+  .ovn-root .ovn-cards-header .ovn-icon-button svg { width: 20px; height: 20px; }
+}
+
+
+/* VN 0.1.148: identifiable comparison operators and accessible property choices.
+   The settings field picker is NOT a child of .ovn-filter-modal, so earlier
+   .ovn-filter-option rules did not align its checkbox/label pairs. */
+.ovn-filter-modal .ovn-filter-comparison {
+  margin-bottom: 14px;
+}
+.ovn-filter-modal .ovn-filter-comparison .ovn-field-label {
+  margin: 0 0 7px;
+  font-weight: var(--font-semibold, 600);
+}
+.ovn-filter-modal .ovn-filter-comparison .ovn-filter-operator {
+  display: block;
+  width: 100%;
+  min-height: 38px;
+  margin: 0;
+}
+
+/* Slightly larger native checkboxes everywhere in VN dialogs and its view.
+   Scoped to our UI; do not modify Obsidian's editor or other plugins. */
+.ovn-modal input[type="checkbox"],
+.ovn-root input[type="checkbox"] {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  min-height: 22px;
+  margin: 0;
+  flex: 0 0 22px;
+}
+
+/* Property chooser: readable rows, spacing between checkbox/label pairs. */
+.ovn-query-fields-modal .ovn-filter-pool-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 42px;
+  margin: 8px 0 12px;
+  line-height: 1.45;
+  cursor: pointer;
+}
+.ovn-query-fields-modal .ovn-query-fields-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+}
+.ovn-query-fields-modal .ovn-query-fields-list .ovn-filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 10px 12px;
+  min-height: 44px;
+  margin: 0;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  line-height: 1.45;
+  border-radius: var(--radius-s);
+}
+.ovn-query-fields-modal .ovn-query-fields-list .ovn-filter-option:hover {
+  background: var(--background-modifier-hover);
+}
+.ovn-query-fields-modal .ovn-query-fields-list .ovn-filter-option span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The same accessible checkbox spacing in query conditions and their options. */
+.ovn-filter-modal .ovn-filter-options { gap: 3px; padding: 8px; }
+.ovn-filter-modal .ovn-filter-options .ovn-filter-option {
+  min-height: 42px;
+  padding: 8px 10px;
+  gap: 14px;
+}
+
+
+/* VN 0.1.149: readable saved-query summary; values below their own heading. */
+.ovn-filter-modal .ovn-filter-active {
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 14px; border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m); margin: 14px 0 18px;
+}
+.ovn-filter-modal .ovn-filter-active-heading { font: inherit; font-weight: 650; margin: 0; }
+.ovn-filter-modal .ovn-filter-active-conditions { display:flex; flex-direction:column; gap: 8px; }
+.ovn-filter-modal .ovn-filter-active-condition {
+  display:flex; flex-direction:column; gap:6px; padding:11px 12px;
+  border-radius:var(--radius-s); background:var(--background-secondary);
+}
+.ovn-filter-modal .ovn-filter-active-condition-heading { margin-bottom:2px; }
+.ovn-filter-modal .ovn-filter-active-detail {
+  display:grid; grid-template-columns:minmax(95px, 120px) minmax(0, 1fr);
+  gap:10px; align-items:start; line-height:1.5;
+}
+.ovn-filter-modal .ovn-filter-active-key { color:var(--text-muted); }
+.ovn-filter-modal .ovn-filter-active-value { overflow-wrap:anywhere; }
+.ovn-filter-modal .ovn-filter-active-join { align-self:center; font-weight:600; color:var(--text-muted); }
+.ovn-filter-modal .ovn-filter-active-remove { align-self:flex-start; }
+.ovn-filter-modal .ovn-filter-save-status { color:var(--text-success, var(--text-muted)); font-size:var(--font-ui-small); margin:6px 0 0; }
+.ovn-filter-modal .ovn-filter-save-status:empty { display:none; }
+@media (max-width: 450px) {
+  .ovn-filter-modal .ovn-filter-active-detail { grid-template-columns:1fr; gap:0; }
+}
+
+/* VN 0.1.151: custom 22px checkbox with an SVG checkmark, independent of
+   Chromium pseudo-elements. Only VN controls receive this appearance. */
+.ovn-modal input[type="checkbox"],
+.ovn-root input[type="checkbox"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: inline-grid;
+  place-items: center;
+  position: relative;
+  padding: 0;
+  border: 2px solid var(--background-modifier-border-hover, var(--background-modifier-border));
+  border-radius: 6px;
+  background: var(--background-primary);
+  background-image: none;
+  box-shadow: none;
+  vertical-align: middle;
+  cursor: pointer;
+}
+.ovn-modal input[type="checkbox"]:checked,
+.ovn-root input[type="checkbox"]:checked {
+  background-color: var(--interactive-accent);
+  background-image: none;
+  border-color: var(--interactive-accent);
+}
+/* A checked checkbox uses an SVG background rather than ::after on <input>.
+   Pseudoelements of replaced form controls are inconsistently rendered by
+   Chromium and Obsidian themes, causing tiny or off-centre checkmarks. */
+.ovn-modal input[type="checkbox"]:checked,
+.ovn-root input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4.5 12.5l5 5 10-11' stroke='%23ffffff' stroke-width='3.8' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: center center !important;
+  background-size: 18px 18px !important;
+}
+.ovn-modal input[type="checkbox"]::before,
+.ovn-modal input[type="checkbox"]::after,
+.ovn-root input[type="checkbox"]::before,
+.ovn-root input[type="checkbox"]::after {
+  content: none !important;
+}
+.ovn-modal input[type="checkbox"]:focus-visible,
+.ovn-root input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+.ovn-modal input[type="checkbox"]:disabled,
+.ovn-root input[type="checkbox"]:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 0.1.172: Compact, real Markdown Weblinks. No image or excerpt layout. */
+.ovn-root .ovn-card.ovn-weblink-card .ovn-weblink-labels {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.ovn-root .ovn-card.ovn-weblink-card .ovn-weblink-domain {
+  font-size: var(--font-ui-small);
+  font-weight: 400;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Compact Weblink creator follows the native new-note folder chooser. */
+.ovn-create-weblink-modal .ovn-weblink-hint { display:block; margin:-6px 0 12px; color:var(--text-muted); font-weight:400; font-size:var(--font-ui-smaller); }
+
+/* 0.1.186 – Theme typography also in VN-owned modal forms.
+   Native Obsidian settings, editor and controls outside VN are unaffected. */
+.ovn-modal {
+  font-family: var(--font-interface, inherit);
+}
+.ovn-modal .ovn-field-label {
+  font-size: var(--font-ui-medium);
+}
+.ovn-modal :is(input[type="text"], input[type="search"], input[type="number"],
+  input[type="url"], select, textarea) {
+  font-family: inherit;
+  font-size: var(--font-ui-medium);
+}
+
+/* 0.1.198 – Stack only the VN group-folding option. Avoid narrowing its
+   explanation beside a long selection, especially with 18–20px UI fonts. */
+.ovn-group-expand-setting {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.ovn-group-expand-setting > .setting-item-info,
+.ovn-group-expand-setting > .setting-item-control {
+  width: 100%;
+  min-width: 0;
+  flex: 0 0 auto;
+}
+/* Keep the control full-width, but align its actual selector to the right. */
+.ovn-group-expand-setting > .setting-item-control {
+  justify-content: flex-end;
+}
+.ovn-group-expand-setting > .setting-item-control select {
+  max-width: 100%;
+  width: min(100%, 440px);
+}
+.ovn-group-expand-setting > .ovn-group-expand-description {
+  width: 100%;
+  max-width: 72ch;
+  min-width: 0;
+  margin: 0;
+}
+
+/* VN 0.1.233: heading text indented consistently with VTN Dateien / Angeheftet
+   / Ordnerstruktur. Preserve the two-row layout and right-aligned buttons. */
+/* VN 0.1.207: a permanent two-row heading in both VN panes, independent
+   of viewport or split widths. The header title remains beside its info icon;
+   actions form their own, right-aligned row. Use native Obsidian UI sizing. */
+.ovn-root .ovn-nav-pane > .ovn-header,
+.ovn-root .ovn-cards-pane > .ovn-cards-header {
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 104px;
+  padding: 9px 10px 9px 22px;
+}
+/* VN 0.1.235: Align "Notizvorschauen" with "Dateien" / "Sammlungen".
+   Match the native header's 22px left inset, including collection title and
+   source description. Keep the confirmed action-button inset unchanged. */
+.ovn-root .ovn-cards-pane > .ovn-cards-header {
+  padding-inline-start: 22px;
+}
+.ovn-root .ovn-current-container-header {
+  padding-inline-start: 22px;
+}
+.ovn-root .ovn-nav-pane > .ovn-header > .vn-vtn-section-info-title-group,
+.ovn-root .ovn-cards-pane > .ovn-cards-header > .vn-vtn-section-info-title-group {
+  flex: 0 0 auto;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+}
+.ovn-root .ovn-nav-pane > .ovn-header .ovn-section-title,
+.ovn-root .ovn-cards-pane > .ovn-cards-header .ovn-section-title {
+  font-size: var(--font-ui-large, 20px);
+  line-height: 1.25;
+}
+.ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar,
+.ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+/* VN 0.1.232: Shift the preview-header action row a further 10px to the left
+   (26px total vs. the neutral alignment) so it sits more harmoniously inside
+   the right edge of the preview pane. Keep the shared two-row header,
+   navigation toolbar and card grid unchanged. */
+.ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {
+  box-sizing: border-box;
+  padding-inline-end: 26px;
+}
+.ovn-root .ovn-cards-header .ovn-icon-button,
+.ovn-root .ovn-cards-header .ovn-sort-button {
+  box-sizing: border-box;
+  flex: 0 0 42px;
+  width: 42px;
+  min-width: 42px;
+  height: 42px;
+  padding: 9px;
+}
+.ovn-root .ovn-cards-header .ovn-icon-button svg { width: 23px; height: 23px; }
+
+/* Only exceptionally narrow preview panes need reduced action dimensions.
+   Do not switch the whole header back to a single row. */
+@container (max-width: 220px) {
+  .ovn-root .ovn-cards-header .ovn-icon-button,
+  .ovn-root .ovn-cards-header .ovn-sort-button {
+    flex-basis: 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 6px;
+  }
+  .ovn-root .ovn-cards-header .ovn-icon-button svg { width: 20px; height: 20px; }
+}
+
+.ovn-create-note-modal .ovn-new-note-template-status {
+  margin-top: 8px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+/* Unified new-note dialog, kept locally in VN and VTN (no runtime dependency). */
+.ovn-create-note-modal { width: min(720px, 96vw); max-width: 96vw; }
+.ovn-create-note-modal .modal-content { display: flex; flex-direction: column; gap: 0; min-width: 0; }
+.ovn-create-note-modal .modal-content > h3 { margin: 0 0 18px; }
+.ovn-create-note-modal .modal-content .vnt-note-label { display: block; font-weight: 600; font-size: var(--font-ui-small); margin: 0 0 8px; }
+.ovn-create-note-modal .modal-content .vnt-note-folder-label { margin-top: 16px; }
+.ovn-create-note-modal .modal-content .vnt-note-name-field { margin-bottom: 0; }
+.ovn-create-note-modal .modal-content .vnt-note-search { box-sizing: border-box; width: 100%; margin: 0 0 8px; min-height: 34px; }
+.ovn-create-note-modal .modal-content .vnt-note-tree {
+  box-sizing: border-box; width: 100%; flex: 0 1 auto;
+  height: min(39vh, 360px); min-height: 120px; max-height: min(39vh, 360px);
+  overflow-y: auto; overflow-x: hidden; margin: 0; padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m); background: var(--background-secondary);
+}
+.ovn-create-note-modal .modal-content .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; min-height: 40px; font-family: inherit; font-size: var(--font-ui-small); }
+.ovn-create-note-modal .modal-content .vnt-note-summary { display: flex; flex-direction: column; gap: 9px; padding: 14px 0 2px; min-width: 0; }
+.ovn-create-note-modal .modal-content .vnt-note-selected,
+.ovn-create-note-modal .modal-content .vnt-note-default-info,
+.ovn-create-note-modal .modal-content .vnt-note-template-status {
+  font-family: inherit; font-size: var(--font-ui-small); font-weight: 400;
+  line-height: 1.4; color: var(--text-muted); overflow-wrap: anywhere;
+  margin: 0; padding: 0;
+}
+.ovn-create-note-modal .modal-content .vnt-note-default-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; }
+.ovn-create-note-modal .modal-content .vnt-note-default-info { flex: 1 1 180px; }
+.ovn-create-note-modal .modal-content .vnt-note-default-row button { margin: 0; flex: 0 0 auto; }
+.ovn-create-note-modal .modal-content .vnt-note-result-count,
+.ovn-create-note-modal .modal-content .vnt-note-empty { margin: 6px 10px; font-size: var(--font-ui-smaller); color: var(--text-muted); }
+.ovn-create-note-modal .modal-content .ovn-modal-actions,
+.ovn-create-note-modal .modal-content .vtn-new-folder-actions { margin-top: 16px; }
+@media (max-height: 720px) {
+  .ovn-create-note-modal .modal-content .vnt-note-tree { height: min(30vh, 240px); min-height: 90px; max-height: min(30vh, 240px); }
+}
+
+/* Identical compact folder-row geometry in both note creation dialogs. */
+.ovn-create-note-modal .modal-content .vnt-note-tree button[role="treeitem"] {
+  width: calc(100% - var(--vnt-note-depth, 0) * 14px);
+  margin: 0 0 3px calc(var(--vnt-note-depth, 0) * 14px);
+  padding: 7px 9px; gap: 9px;
+  min-height: 40px; text-align: left;
+  font-family: inherit; font-weight: 400;
+  border-radius: var(--radius-s);
+}
+
+.ovn-create-note-modal .modal-content .vnt-note-name-field { margin-bottom: 0; }
+
+.ovn-create-note-modal .modal-content .vnt-note-title-input { box-sizing: border-box; width: 100%; min-height: 36px; font-family: inherit; font-size: var(--font-ui-small); }
+
+.ovn-create-note-modal .ovn-form-error:empty { display: none; }
+
+
+/* Native LMS Modal Editor integrated into Visual Navigator, source LME 0.1.6. */
+/* LMS Modal Editor: only the test modal and its embedded native leaf. */
+.modal.lms-modal-editor-window {
+  width: min(1500px, 90vw);
+  min-width: min(420px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  height: 88vh;
+  min-height: min(320px, calc(100vh - 16px));
+  max-height: calc(100vh - 16px);
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* Use Obsidian's single native close control, aligned to our toolbar. */
+.modal.lms-modal-editor-window > :is(.modal-close-button,.modal-header-button) {
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--button-radius);
+  z-index: 2;
+}
+.lms-modal-editor-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+  overflow: hidden;
+}
+.lms-modal-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 0 0 56px;
+  min-height: 56px;
+  padding: 8px 60px 8px 20px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.lms-modal-editor-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-semibold);
+}
+.lms-modal-editor-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 40px;
+}
+/* 0.1.258-test – Kopfzeile des Modalfensters feinjustiert.
+   Größerer Abstand zwischen Blätter-Buttons und „Im Tab öffnen“,
+   ein dezenterer Open-Tab-Button sowie eine ruhiger ausgerichtete Kopfzeile. */
+.lms-modal-editor-window .ovn-note-properties,
+.lms-modal-editor-window .lms-modal-editor-open-tab {
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-normal, 400);
+  min-height: 32px;
+  padding: 5px 12px;
+  margin-left: 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--button-radius);
+  background: var(--background-primary-alt, var(--background-secondary));
+  color: var(--text-muted);
+  box-shadow: none;
+}
+.lms-modal-editor-window .ovn-note-properties:hover:not(:disabled),
+.lms-modal-editor-window .lms-modal-editor-open-tab:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+/* VN note paging in the native markdown modal: visually clearer controls.
+   The editor's own arrow keys remain untouched while typing. */
+.lms-modal-editor-window .vn-modal-note-navigation {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 6px;
+  padding-right: 0;
+  border-right: 0;
+}
+.lms-modal-editor-window .vn-modal-note-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--button-radius);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+}
+.lms-modal-editor-window .vn-modal-note-arrow svg { width: 22px; height: 22px; stroke-width: 2.1; }
+.lms-modal-editor-window .vn-modal-note-arrow:hover:not(:disabled) {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+  color: var(--text-normal);
+}
+.lms-modal-editor-window .vn-modal-note-arrow:disabled {
+  opacity: .38;
+  cursor: default;
+  color: var(--text-faint);
+}
+.lms-modal-editor-window .vn-modal-note-arrow:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lms-modal-editor-window .vn-modal-note-arrow,
+  .lms-modal-editor-window .lms-modal-editor-open-tab { transition: none; }
+}
+
+.lms-modal-editor-message {
+  padding: 12px 20px;
+  color: var(--text-muted);
+}
+.lms-modal-editor-host {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.lms-modal-editor-host > .lms-modal-editor-embedded-leaf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.lms-modal-editor-host .view-content,
+.lms-modal-editor-host .markdown-source-view,
+.lms-modal-editor-host .markdown-preview-view {
+  min-height: 0;
+}
+@media (max-width: 740px) {
+  .lms-modal-editor-toolbar { padding: 8px 48px 8px 10px; gap: 8px; }
+  .lms-modal-editor-actions { gap: 4px; }
+  .lms-modal-editor-window .lms-modal-editor-open-tab { margin-left: 4px; }
+  .lms-modal-editor-window .vn-modal-note-navigation { padding-right: 0; }
+}
+
+/* Explicit pointer-resize grips: edges are thin, the bottom-right corner
+   is discoverable. No CSS resize of CodeMirror or note content. */
+.modal.lms-modal-editor-window { position: relative; }
+.lms-modal-editor-resize-handle {
+  position: absolute;
+  z-index: 4;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lms-modal-editor-resize-e { top: 54px; right: 0; bottom: 22px; width: 9px; cursor: ew-resize; }
+.lms-modal-editor-resize-s { left: 16px; right: 22px; bottom: 0; height: 9px; cursor: ns-resize; }
+.lms-modal-editor-resize-se {
+  right: 0; bottom: 0; width: 24px; height: 24px; cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 0 55%, var(--text-faint) 56% 61%, transparent 62% 71%, var(--text-faint) 72% 77%, transparent 78%);
+  opacity: .55;
+}
+.lms-modal-editor-resize-se:hover { opacity: 1; }
+
+/* LMS fixed mouse surface: viewport coordinates remain valid when moved out
+   of the clipped .modal into its full-viewport .modal-container. This only
+   changes the stacking order of the specific Modal Editor's LMS overlay. */
+.modal-container.lms-modal-editor-portal > .lms-overlay {
+  position: fixed;
+  z-index: 100;
+}
+
+/* LMS hover rectangles are appended to body in LMS 0.19.120 with z-index 49.
+   Portal only this modal's newly created marker to the modal container;
+   keep it immediately above the interactive LMS mouse surface and allow all
+   pointer input to pass through to the native editor. */
+.modal-container.lms-modal-editor-portal > .lms-hover-marker {
+  position: fixed;
+  z-index: 101;
+  pointer-events: none;
+}
+
+
+
+/* VN 0.1.269: synchronized backdrop and modal entrance (260 ms each),
+   BEFORE asynchronous native editor loading. Keyframes and easing curves
+   remain identical to 0.1.268; only both durations are slightly shortened.
+   The embedded editor host fades in on readiness;
+   hiding via opacity (NOT display/visibility) preserves CM/LMS sizing. */
+@keyframes ovn-native-modal-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ovn-native-modal-backdrop-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.modal-container.ovn-native-modal-entry > .modal-bg {
+  animation: ovn-native-modal-backdrop-reveal 260ms cubic-bezier(0.6, 0, 0.4, 1) both;
+  transition: none !important;
+  will-change: opacity;
+}
+.modal-container.ovn-native-modal-entry > .modal {
+  opacity: 0;
+}
+.modal-container.ovn-native-modal-entry:not(.ovn-native-modal-content-ready) > .lms-overlay,
+.modal-container.ovn-native-modal-entry:not(.ovn-native-modal-content-ready) > .lms-hover-marker {
+  visibility: hidden;
+}
+.modal-container.ovn-native-modal-entry.ovn-native-modal-ready > .modal {
+  animation: ovn-native-modal-reveal 260ms cubic-bezier(0.37, 0, 0.63, 1) both;
+}
+/* The loading editor stays in normal layout, so the native leaf can measure
+   its viewport before it becomes visible. It cannot take pointer input yet. */
+.modal-container.ovn-native-modal-entry .lms-modal-editor-host {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms cubic-bezier(0.37, 0, 0.63, 1);
+}
+.modal-container.ovn-native-modal-entry.ovn-native-modal-content-ready .lms-modal-editor-host {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  .modal-container.ovn-native-modal-entry > .modal-bg {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+  .modal-container.ovn-native-modal-entry.ovn-native-modal-ready > .modal {
+    opacity: 1;
+    animation: none;
+  }
+  .modal-container.ovn-native-modal-entry .lms-modal-editor-host {
+    transition: none;
+  }
+}
+
+/* VTN->VN media modal: native Obsidian PDF/Image file views, not web embeds. */
+.modal.ovn-attachment-modal-window .ovn-attachment-modal-host .view-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.modal.ovn-attachment-modal-window .ovn-attachment-modal-host .view-content > :first-child {
+  min-height: 0;
+}
+
+/* VN 0.1.238 — Give the Sammlungen header and tree matching 14px side insets.
+   Do not reserve an additional right gutter on macOS overlay scrollbars:
+   the old scrollbar-gutter:stable made the right side visibly wider than
+   the left. Keep the native scrollbar and the existing resizable columns. */
+.ovn-root .ovn-nav-pane > .ovn-header {
+  padding-inline-end: 14px;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+.ovn-root .ovn-nav-pane > .ovn-tree {
+  padding-inline: 14px;
+  scrollbar-gutter: auto;
+}
+
+
+/* VN 0.1.250 – local card search, positioned below the established
+ * two-row header without shifting the confirmed toolbar alignment. */
+.ovn-root .ovn-preview-search-host {
+  flex: 0 0 auto;
+  padding: 8px 22px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ovn-root .ovn-preview-search-host[hidden] { display: none !important; }
+.ovn-root .ovn-preview-search-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ovn-root .ovn-preview-search-input {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 34px;
+  padding-inline: 10px;
+  font-size: var(--font-ui-small);
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-s);
+}
+.ovn-root .ovn-preview-search-input:focus-visible {
+  border-color: var(--interactive-accent);
+}
+.ovn-root .ovn-preview-search-count {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: var(--font-ui-smaller, var(--font-ui-small));
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ovn-root .ovn-preview-search-close {
+  box-sizing: border-box;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+}
+.ovn-root .ovn-preview-search-toggle.is-active {
+  color: var(--interactive-accent);
+}
+/* The Obsidian card display rule must not override the hidden state. */
+.ovn-root .ovn-preview-grid > .ovn-card[hidden] { display: none !important; }
+.ovn-root .ovn-preview-search-empty {
+  padding: 18px 10px;
+  text-align: center;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+.ovn-root .ovn-preview-search-empty[hidden] { display: none !important; }
+/* Five header actions remain on one row even in the compact VN layout. */
+@container (max-width: 350px) {
+  .ovn-root .ovn-cards-header .ovn-icon-button {
+    flex-basis: 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    padding: 6px;
+  }
+  .ovn-root .ovn-cards-header .ovn-icon-button svg { width: 20px; height: 20px; }
+}
+@container (max-width: 280px) {
+  .ovn-root .ovn-cards-header .ovn-icon-button {
+    flex-basis: 32px;
+    width: 32px;
+    min-width: 32px;
+  }
+  .ovn-root .ovn-cards-header .ovn-card-toolbar { gap: 4px; }
+}
+
+/* VN 0.1.255 – single entry to CM hierarchy from the existing property dialog.
+ * The other property editors keep their existing layout and ownership. */
+.ovn-properties-modal .ovn-category-manager-access {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 12px 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+.ovn-properties-modal .ovn-category-manager-button {
+  min-height: 35px;
+  padding: 7px 12px;
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: none;
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+.ovn-properties-modal .ovn-category-manager-button:hover {
+  background: var(--background-modifier-hover);
+}
+.ovn-properties-modal .ovn-category-manager-access .ovn-single-property-muted {
+  padding: 0;
+  font-size: var(--font-ui-smaller);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ovn-properties-modal .ovn-category-manager-button { transition: none; }
+}
+
+/* VN 0.1.260: hide only the disposable tab group of a portaled native modal
+   leaf. Obsidian still considers the leaf active, so LMS and native editing
+   remain fully initialized while the VN gallery stays visible underneath. */
+.ovn-modal-temporary-workspace-pane { display: none !important; }
+
+/* VN 0.1.275: Category Manager read-only catalogue in the property query. */
+.ovn-filter-modal .ovn-filter-catalog-note { display:block; color:var(--text-muted); margin:2px 0 5px; line-height:1.5; }
+.ovn-filter-modal .ovn-filter-cm-group { padding:6px 0 8px; border-bottom:1px solid var(--background-modifier-border); }
+.ovn-filter-modal .ovn-filter-cm-group:last-child { border-bottom:0; }
+.ovn-filter-modal .ovn-filter-cm-heading { display:block; padding:4px 8px; color:var(--text-muted); font-size:var(--font-ui-small); }
+.ovn-filter-modal .ovn-filter-options:has(.ovn-filter-cm-group) { max-height:280px; }
+
+.ovn-filter-modal .ovn-filter-cm-shortcut { display:block; margin:0 0 12px; color:var(--text-accent); }
+
+/* 0.1.276: eigenständige, kompakte CAT/SUB-Auswahl im vorhandenen Filtermodal. */
+.ovn-filter-modal .ovn-filter-cm-chooser {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  padding: 12px;
+  min-width: 0;
+}
+.ovn-filter-modal .ovn-filter-cm-chooser-title {
+  font-size: var(--font-ui-medium);
+  font-weight: 650;
+  margin: 0 0 7px;
+}
+.ovn-filter-modal .ovn-filter-cm-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 10px;
+}
+.ovn-filter-modal .ovn-filter-cm-pane {min-width:0;display:flex;flex-direction:column;gap:7px}
+.ovn-filter-modal .ovn-filter-cm-pane-title {font-size:var(--font-ui-medium);font-weight:600}
+.ovn-filter-modal .ovn-filter-cm-values {
+  min-height: 130px;max-height: 280px;overflow-y:auto;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+  padding: 5px;
+}
+.ovn-filter-modal .ovn-filter-cm-value-group + .ovn-filter-cm-value-group {
+  border-top: 1px solid var(--background-modifier-border);margin-top:6px;padding-top:6px;
+}
+.ovn-filter-modal .ovn-filter-cm-value-group-title {
+  color:var(--text-muted);font-size:var(--font-ui-small);font-weight:600;padding:5px 8px;
+}
+.ovn-filter-modal .ovn-filter-cm-count,.ovn-filter-modal .ovn-filter-cm-extras {
+  color: var(--text-muted);font-size:var(--font-ui-smaller);
+}
+@media(max-width:700px) {
+  .ovn-filter-modal .ovn-filter-cm-columns {grid-template-columns:minmax(0,1fr)}
+  .ovn-filter-modal .ovn-filter-cm-values {max-height:190px}
+}
+
+/* VN 0.1.279 – klare Abschnittshierarchie und rechtsbündige Filteraktion. */
+.ovn-filter-modal .ovn-filter-pool legend,
+.ovn-filter-modal .ovn-filter-active-heading,
+.ovn-filter-modal .ovn-filter-cm-chooser-title {
+  font-size: var(--font-ui-large);
+  font-weight: 650;
+  line-height: 1.3;
+}
+.ovn-filter-modal .ovn-filter-active-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+.ovn-filter-modal .ovn-filter-active-remove {
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: center;
+}
+.ovn-filter-modal .ovn-filter-active-conditions { min-width: 0; }
+
+/* Property editors: explicitly override host/theme flex-button centering. */
+.ovn-modal.ovn-single-property-modal .ovn-single-value-option,
+.ovn-modal.ovn-single-property-modal .ovn-single-field-option,
+.ovn-modal.ovn-single-property-modal .ovn-single-new-value,
+.ovn-modal.ovn-single-property-modal .ovn-multi-ensure-button {
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  line-height: 1.4;
+}
+.ovn-category-manager-actions { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+.ovn-category-manager-access > strong { display:block; }
+.ovn-modal.ovn-single-property-modal .ovn-category-manager-actions button {
+  height:auto; min-height:34px; white-space:normal; text-align:left; justify-content:flex-start;
+}
+
+.ovn-filter-modal .ovn-filter-source-summary { min-width:0; }
+
+/* 0.1.287: Mobile uses stacked, independently scrolling panes. Desktop
+   widths and split groups are intentionally confined to the desktop host. */
+body.is-mobile .ovn-root .ovn-shell { flex-direction: column; }
+body.is-mobile .ovn-root .ovn-nav-pane {
+  flex: 0 1 40%; width: 100%; min-width: 0; max-width: none;
+  min-height: 190px; max-height: 42%; border-bottom: 1px solid var(--background-modifier-border);
+}
+body.is-mobile .ovn-root .ovn-resizer { display: none; }
+body.is-mobile .ovn-root .ovn-cards-pane { flex: 1 1 0; width: 100%; }
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header,
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {
+  padding: 6px 10px; min-height: 0; gap: 4px;
+}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar,
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {
+  display: flex; flex-wrap: wrap; width: 100%; min-width: 0; gap: 4px;
+  padding: 0; margin: 0; justify-content: flex-start;
+}
+body.is-mobile .ovn-root .ovn-header .ovn-icon-button,
+body.is-mobile .ovn-root .ovn-header .ovn-sort-button {
+  flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0;
+}
+body.is-mobile .ovn-root .ovn-current-container-header { padding: 6px 10px; }
+body.is-mobile .ovn-root .ovn-cards-scroll { padding: 8px 10px; }
+body.is-mobile .ovn-root .ovn-selection-toolbar { flex-wrap: wrap; }
+body.is-mobile .modal.lms-modal-editor-window {
+  width: calc(100% - 16px) !important; max-width: calc(100% - 16px) !important;
+  height: calc(100% - 16px) !important; max-height: calc(100% - 16px) !important;
+  margin: 8px;
+}
+body.is-mobile .lms-modal-editor-toolbar {
+  flex: 0 0 auto; flex-wrap: wrap; min-height: 56px; gap: 6px; padding: 8px 48px 8px 10px;
+}
+body.is-mobile .lms-modal-editor-actions { flex-wrap: wrap; gap: 6px; }
+body.is-mobile .lms-modal-editor-actions button { min-height: 44px; }
+body.is-mobile .lms-modal-editor-resize-handle { display: none; }
+
+/* 0.1.288: The native mobile header belongs to the portaled leaf's flow.
+   Keep mode/actions available without a viewport-positioned overlay on text. */
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-embedded-leaf .workspace-leaf-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-embedded-leaf .view-header {
+  position: relative !important;
+  inset: auto !important;
+  transform: none !important;
+  width: 100% !important;
+  max-width: 100%;
+  min-height: 44px;
+  height: auto;
+  flex: 0 0 auto;
+  margin: 0;
+}
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-embedded-leaf .view-content {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* 0.1.289: Compact mobile controls, with less frequent actions in own menus. */
+body.is-mobile .workspace-leaf-content[data-type="visual-navigator-view"] {--header-height:0px;--view-header-height:0px;padding-top:0;}
+body.is-mobile .ovn-root .ovn-nav-pane {flex:0 1 30%;min-height:132px;max-height:34%;}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header,
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {flex-direction:row;flex-wrap:nowrap;align-items:center;min-height:44px;padding:4px 8px;gap:4px;}
+body.is-mobile .ovn-root .ovn-header > .vn-vtn-section-info-title-group {flex:1 1 auto;align-self:center;width:auto;min-width:0;}
+body.is-mobile .ovn-root .ovn-header .ovn-section-title {font-size:16px;}
+body.is-mobile .ovn-root .ovn-header .vn-vtn-section-info-trigger {display:none;}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar,
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {flex:0 0 auto;width:auto;margin-left:auto;flex-wrap:nowrap;padding:0;gap:2px;}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar > button:nth-child(-n+2),
+body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-select-button,
+body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-sort-button,
+body.is-mobile .ovn-root .ovn-card-toolbar > button[aria-label="Neue Notiz erstellen"],
+body.is-mobile .ovn-root .ovn-trash-footer,
+body.is-mobile .ovn-root .ovn-current-container-header,
+body.is-mobile .ovn-root .ovn-tree {padding:4px 6px;}
+body.is-mobile .ovn-root .ovn-container {min-height:44px;padding:6px 8px;}
+/* Expanded group headers use the same mobile row geometry as collections.
+   The transparent button border reserves the same space; the branch still
+   draws the visible outer frame. Let enlarged text grow both rows equally. */
+body.is-mobile .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container {min-height:44px;padding:6px 8px;border:1px solid transparent;}
+body.is-mobile .ovn-root .ovn-cards-scroll {padding:6px 8px;}
+body.is-mobile .ovn-root .ovn-grid {gap:8px;}
+@media(max-height:500px){body.is-mobile .ovn-root .ovn-nav-pane {min-height:88px;flex-basis:32%;max-height:36%;}}
+
+/* 0.1.290: Compact is not edge-to-edge. Reserve system-bar/cutout space.
+   Some Android WebViews expose no safe-area value: keep a small 28px
+   vertical fallback instead of placing controls under the system bars. */
+body.is-mobile .modal.lms-modal-editor-window {
+  --ovn-note-inset-top:max(28px,calc(var(--safe-area-inset-top,0px) + 4px),calc(env(safe-area-inset-top,0px) + 4px));
+  --ovn-note-inset-bottom:max(28px,calc(var(--safe-area-inset-bottom,0px) + 4px),calc(env(safe-area-inset-bottom,0px) + 4px));
+  --ovn-note-inset-left:max(4px,var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px));
+  --ovn-note-inset-right:max(4px,var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px));
+  --file-margins:12px 16px;
+  --file-line-width:100%;
+  box-sizing:border-box;
+  width:calc(100% - var(--ovn-note-inset-left) - var(--ovn-note-inset-right))!important;
+  max-width:calc(100% - var(--ovn-note-inset-left) - var(--ovn-note-inset-right))!important;
+  height:calc(100% - var(--ovn-note-inset-top) - var(--ovn-note-inset-bottom))!important;
+  max-height:calc(100% - var(--ovn-note-inset-top) - var(--ovn-note-inset-bottom))!important;
+  min-width:0;
+  min-height:0;
+  margin:var(--ovn-note-inset-top) var(--ovn-note-inset-right) var(--ovn-note-inset-bottom) var(--ovn-note-inset-left);
+}
+body.is-mobile .modal.lms-modal-editor-window > .modal-header,
+body.is-mobile .modal.lms-modal-editor-window > .modal-title {display:none;}
+body.is-mobile .modal.lms-modal-editor-window > :is(.modal-close-button,.modal-header-button) {top:4px;right:4px;width:44px;height:44px;}
+body.is-mobile .lms-modal-editor-content {margin:0;padding:0;}
+body.is-mobile .lms-modal-editor-toolbar {flex-wrap:nowrap;gap:4px;min-height:52px;padding:4px 48px 4px 8px;}
+body.is-mobile .lms-modal-editor-title {font-size:14px;flex:1 1 auto;}
+body.is-mobile .lms-modal-editor-actions {flex:0 0 auto;flex-wrap:nowrap;gap:0;}
+body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {gap:0;padding:0;margin:0;border:0;}
+body.is-mobile .lms-modal-editor-window .vn-modal-note-arrow,
+body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab {width:44px;min-width:44px;height:44px;min-height:44px;padding:8px;margin:0;}
+body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab svg {width:20px;height:20px;}
+body.is-mobile .lms-modal-editor-host .view-content {padding:0!important;}
+body.is-mobile .lms-modal-editor-host .inline-title {display:none;}
+body.is-mobile .lms-modal-editor-host .markdown-preview-view,
+body.is-mobile .lms-modal-editor-host .cm-scroller {padding:12px 16px!important;}
+body.is-mobile .lms-modal-editor-host .markdown-preview-sizer {min-width:0;max-width:100%;margin:0;}
+
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-embedded-leaf .view-header {
+  box-sizing:border-box;
+  min-width:0;
+  flex-wrap:wrap;
+  gap:4px;
+  padding:4px 8px;
+}
+body.is-mobile .modal.lms-modal-editor-window .view-header .view-header-title-container {min-width:0;}
+body.is-mobile .modal.lms-modal-editor-window .view-header .view-actions {
+  flex:1 1 auto;
+  min-width:0;
+  max-width:100%;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+body.is-mobile .modal.lms-modal-editor-window .view-header .view-actions > * {flex-shrink:0;}
+
+/* Keep compact CAT/SUB summaries in two columns on phones. Values can wrap
+   within their column; the key never takes a separate full-width row. */
+body.is-mobile .ovn-filter-modal .ovn-filter-active-detail {
+  grid-template-columns:max-content minmax(0,1fr);
+  gap:8px;
+}
+
+/* 0.1.291: Separate mobile title/close and paging; native editor owns no
+   second viewport header reserve inside an already safe-area-sized modal. */
+body.is-mobile .modal {border-radius:0!important;}
+body.is-mobile .lms-modal-editor-toolbar {display:grid;grid-template-columns:minmax(0,1fr);padding:4px 8px;gap:0;}
+body.is-mobile .lms-modal-editor-title {min-height:44px;display:flex;align-items:center;padding-right:48px;}
+body.is-mobile .lms-modal-editor-actions {grid-row:2;justify-content:flex-start;}
+body.is-mobile .lms-modal-editor-actions:empty {display:none;}
+body.is-mobile .lms-modal-editor-window :is(.modal-close-button,.modal-header-button,.vn-modal-note-arrow,.view-header,.view-actions,.view-header button) {border-radius:0!important;box-shadow:none!important;}
+body.is-mobile .lms-modal-editor-host .workspace-leaf-content,
+body.is-mobile .lms-modal-editor-host .view-content,
+body.is-mobile .lms-modal-editor-host .markdown-source-view {
+  --header-height:0px;--view-header-height:0px;
+  --safe-area-inset-top:0px;--safe-area-inset-bottom:0px;
+  padding-top:0!important;
+}
+body.is-mobile .lms-modal-editor-host .view-content {overflow:hidden;}
+body.is-mobile .lms-modal-editor-host .view-header {position:static!important;translate:none!important;}
+body.is-mobile .lms-modal-editor-host .view-header-nav-buttons {display:none!important;}
+body.is-mobile .ovn-root .ovn-card {border-radius:0;}
+
+body.is-mobile .vn-mobile-closable-view {display:flex;flex-direction:column;min-height:0;}
+body.is-mobile .vn-mobile-view-titlebar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 44px;min-height:44px;padding:0 4px 0 8px;border-bottom:1px solid var(--background-modifier-border);background:var(--background-primary);}
+body.is-mobile .vn-mobile-view-titlebar > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--font-ui-small);}
+body.is-mobile .vn-mobile-view-close {flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border-radius:0;font-size:24px;line-height:1;box-shadow:none;}
+body.is-mobile .vn-mobile-closable-view > .view-content {flex:1 1 0;min-height:0;}
+
+/* 0.1.292: Keep the native properties chevron in the text column instead
+   of outdenting it into the modal edge. Preserve its native open/close icon. */
+body.is-mobile .lms-modal-editor-host .metadata-properties-heading {
+  display:flex;align-items:center;gap:8px;padding-inline-start:0;
+}
+body.is-mobile .lms-modal-editor-host .metadata-properties-heading > .collapse-indicator {
+  position:static!important;flex:0 0 auto;margin-inline:0!important;padding:0;
+}
+
+/* 0.1.293: Narrow two-column cards use landscape covers and placeholders.
+   Single-column mobile cards and desktop retain the configured image height. */
+body.is-mobile .ovn-root .ovn-cards-scroll.is-mobile-two-columns .ovn-thumb {
+  height:auto;min-height:0;aspect-ratio:4 / 3;flex-shrink:0;
+}
+
+/* Mobile workspace views: reserve only the part of the status/cutout area
+   above this leaf. A host already below it must not gain another empty band. */
+body.is-mobile .vn-mobile-view-titlebar {
+  --vn-mobile-title-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
+  --vn-mobile-title-padding:max(0px,calc(var(--vn-mobile-title-safe-top) - var(--vn-mobile-view-top,0px)));
+  flex-basis:auto;
+  min-height:calc(44px + var(--vn-mobile-title-padding));
+  padding-block-start:var(--vn-mobile-title-padding);
+  box-sizing:border-box;
+}
+body.is-mobile .workspace-leaf-content[data-type="visual-navigator-view"].vn-mobile-closable-view {gap:0;justify-content:flex-start;}
+body.is-mobile .workspace-leaf-content[data-type="visual-navigator-view"].vn-mobile-closable-view > .view-content.ovn-root {
+  --header-height:0px;--view-header-height:0px;
+  position:relative!important;inset:auto!important;
+  transform:none!important;translate:none!important;
+  flex:1 1 0!important;min-height:0;height:auto!important;
+  margin:0!important;padding:0!important;
+}
+
+/* 0.1.294: Keep the native navigation actions; hide their floating bar only
+   while VN is active and the user has not chosen to show it. */
+body.is-mobile.ovn-mobile-navigation-managed .mobile-navbar {
+  background:var(--background-primary,#fff)!important;
+  backdrop-filter:none!important;-webkit-backdrop-filter:none!important;
+  mask-image:none!important;-webkit-mask-image:none!important;
+}
+body.is-mobile.ovn-mobile-navigation-hidden .mobile-navbar {display:none!important;}
+body.is-mobile.ovn-mobile-navigation-managed .workspace-leaf-content[data-type="visual-navigator-view"].vn-mobile-closable-view {
+  padding-block-end:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))!important;
+  box-sizing:border-box;overflow:hidden;background:var(--background-primary,#fff);
+}
+body.is-mobile.ovn-mobile-navigation-managed .ovn-root .ovn-cards-scroll {
+  padding-bottom:calc(6px + var(--ovn-mobile-navigation-height,0px));
+}
+
+/* 0.1.295 — Obsidian 1.15.0 native mobile host: fading belongs to mod-root
+   and markdown view-content, not to the navbar itself. Apply to normal tabs. */
+body.is-mobile .mod-root,
+body.is-mobile .mod-root .workspace-leaf-content[data-type="markdown"] .view-content {
+  mask-image:none!important;-webkit-mask-image:none!important;
+}
+body.is-mobile .workspace > .mod-root {
+  padding-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px))!important;
+  padding-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))!important;
+  box-sizing:border-box;background:var(--background-primary,#fff);
+}
+body.is-mobile.ovn-mobile-navigation-managed .mod-root .workspace-leaf-content[data-type="visual-navigator-view"].vn-mobile-closable-view {padding-block-end:0!important;}
+body.is-mobile .workspace-drawer .workspace-leaf-content::after {background:none!important;}
+body.is-mobile .vn-mobile-closable-view {--view-top-spacing:0px;--view-header-top-offset:0px;--view-header-position:static;}
+body.is-mobile .vn-mobile-closable-view > .view-header {position:relative!important;inset:auto!important;transform:none!important;translate:none!important;margin-top:0!important;}
+body.is-mobile .vn-mobile-closable-view > .view-content {margin-top:0!important;}
+body.is-mobile .ovn-mobile-note-managed {
+  display:flex;flex-direction:column;min-height:0;overflow:hidden;
+  --view-top-spacing:0px!important;--view-top-spacing-markdown:12px!important;
+}
+body.is-mobile .ovn-mobile-note-managed > .view-header {display:none!important;}
+body.is-mobile .ovn-mobile-note-managed > .view-content {flex:1 1 0;min-height:0;position:relative;margin:0!important;padding:0!important;overflow:hidden;}
+body.is-mobile .ovn-mobile-note-managed .cm-scroller,
+body.is-mobile .ovn-mobile-note-managed .markdown-preview-view {padding-bottom:calc(12px + var(--ovn-mobile-navigation-height,0px));}
+body.is-mobile .ovn-mobile-note-toolbar {
+  display:flex;align-items:center;gap:4px;flex:0 0 auto;min-height:44px;
+  padding:0 8px;box-sizing:border-box;background:var(--background-primary,#fff);
+  border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .ovn-mobile-note-button {display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:8px;border-radius:0;box-shadow:none;}
+body.is-mobile .ovn-mobile-note-button[aria-pressed="true"] {color:var(--text-accent);background:var(--background-modifier-hover);}
+body.is-mobile .ovn-mobile-note-button svg {width:22px;height:22px;}
+body.is-mobile .ovn-mobile-note-close {display:none;margin-left:auto;}
+body.is-mobile.show-inline-title .ovn-mobile-note-managed:not(.ovn-mobile-note-in-modal) > .vn-mobile-view-titlebar:not(.ovn-mobile-primary-navigation) {display:none;}
+body.is-mobile.show-inline-title .ovn-mobile-note-managed:not(.ovn-mobile-note-in-modal) > .ovn-mobile-note-toolbar {
+  --ovn-note-safe-padding:max(0px,calc(max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px)) - var(--vn-mobile-view-top,0px)));
+  padding-top:var(--ovn-note-safe-padding);min-height:calc(44px + var(--ovn-note-safe-padding));
+}
+body.is-mobile.show-inline-title .ovn-mobile-note-managed:not(.ovn-mobile-note-in-modal) .ovn-mobile-note-close {display:inline-flex;}
+
+/* The workspace owns the system inset exactly once, including phone mode. */
+body.is-mobile .mod-root .vn-mobile-view-titlebar,
+body.is-mobile.show-inline-title .mod-root .ovn-mobile-note-managed > .ovn-mobile-note-toolbar {padding-top:0;min-height:44px;}
+
+/* 0.1.296: Drawers own their close action even when their selected view is
+   empty. Closing a drawer must never detach the view inside it. */
+body.is-mobile .ovn-mobile-drawer-toolbar {display:flex;align-items:center;gap:8px;order:-1;flex:0 0 44px;min-height:44px;padding:0 4px 0 8px;background:var(--background-primary,#fff);border-bottom:1px solid var(--background-modifier-border);z-index:2;}
+body.is-mobile .ovn-mobile-home {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:4px 8px;border-radius:0;box-shadow:none;white-space:nowrap;}
+body.is-mobile .ovn-mobile-home svg {width:22px;height:22px;}
+body.is-mobile .ovn-mobile-drawer-toolbar > .ovn-mobile-home {margin-right:auto;}
+body.is-mobile .vn-mobile-view-titlebar > .ovn-mobile-home {flex:0 0 auto;}
+@media (max-width:359px) {
+  body.is-mobile .ovn-mobile-note-toolbar {gap:0;padding-inline:4px;}
+}
+
+body.is-mobile .ovn-mobile-drawer-recovery {order:-1;flex:0 0 auto;padding:12px 8px;font-size:var(--font-ui-small);color:var(--text-muted);background:var(--background-primary,#fff);}
+body.is-mobile .ovn-mobile-drawer-recovery[hidden] {display:none;}
+body.is-mobile .ovn-mobile-drawer-toolbar {gap:4px;}
+body.is-mobile .ovn-mobile-drawer-toolbar > .ovn-mobile-home {padding-inline:4px;}
+
+body.is-mobile .ovn-mobile-drawer-toolbar button[hidden] {display:none;}
+
+/* Native empty/plugin views can absolutely position their content over the
+   close row. Keep the content in its remaining flex area instead. */
+body.is-mobile .vn-mobile-closable-view > .view-content {position:relative!important;inset:auto!important;height:auto!important;min-height:0;flex:1 1 0;}
+body.is-mobile .vn-mobile-view-titlebar {position:relative;z-index:1;}
+
+body.is-mobile .ovn-mobile-note-button.ovn-mobile-home {flex-direction:row;gap:0;padding:8px;}
+body.is-mobile .ovn-mobile-note-button.ovn-mobile-home svg {width:24px;height:24px;}
+
+/* 0.1.297: a native empty view has only the suite's context-aware close row. */
+body.is-mobile .vn-mobile-closable-view[data-type="empty"] > .view-header {display:none!important;}
+/* Keep the two paging targets together. They share the mode row when its
+   actual available width permits it, otherwise the pair wraps to the right. */
+body.is-mobile .ovn-mobile-note-in-modal .ovn-mobile-note-toolbar {flex-wrap:wrap;row-gap:4px;}
+body.is-mobile .ovn-mobile-note-toolbar > .vn-modal-note-navigation.ovn-mobile-inline-pager {margin-left:auto;flex:0 0 auto;gap:0;padding:0;border:0;}
+
+/* 0.1.298: mobile cards contain only a cover and up to two title lines. */
+body.is-mobile .ovn-root :is(.ovn-card-excerpt,.ovn-card-origins) {display:none!important;}
+body.is-mobile .ovn-root .ovn-card-body {padding:8px 10px;}
+body.is-mobile .ovn-root :is(.ovn-card-title,.ovn-base-name) {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;margin-bottom:0;}
+body.is-mobile .ovn-root .ovn-nav-pane {border-bottom:0;}
+/* Controls lead, followed by the readable filename and native properties. */
+body.is-mobile .lms-modal-editor-toolbar.ovn-mobile-title-moved {display:none;}
+body.is-mobile .ovn-mobile-note-in-modal > .ovn-mobile-note-toolbar {padding-inline-end:52px;}
+body.is-mobile .ovn-mobile-note-title {display:block;flex:0 0 auto;min-height:0;max-width:100%;font-size:24px!important;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere;padding:8px 16px!important;margin:0;}
+body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls > :is(.modal-close-button,.modal-header-button) {top:0;}
+
+/* The two destinations are one compact navigation group; close stays right. */
+body.is-mobile .ovn-mobile-drawer-toolbar {gap:8px;}
+body.is-mobile .ovn-mobile-drawer-toolbar > .ovn-mobile-home {margin-right:0;}
+body.is-mobile .ovn-mobile-drawer-toolbar > .vn-mobile-view-close,
+body.is-mobile .ovn-mobile-primary-navigation > .vn-mobile-view-close {margin-left:auto;}
+body.is-mobile .ovn-mobile-primary-navigation {justify-content:flex-start;gap:8px;}
+body.is-mobile .ovn-mobile-primary-navigation > .vn-mobile-view-name {display:none;}
+
+/* 0.1.299: a dedicated close row above the complete note toolbar. */
+body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {box-sizing:border-box;padding-top:44px!important;}
+body.is-mobile .ovn-mobile-note-in-modal > .ovn-mobile-note-toolbar {padding-inline-end:8px;}
+body.is-mobile .ovn-mobile-note-title {font-size:var(--ovn-mobile-note-title-size,max(26px,calc(var(--font-text-size,16px) * 1.4)))!important;}
+body.is-mobile .ovn-mobile-note-managed .metadata-properties-title {font-size:var(--ovn-mobile-properties-title-size,clamp(14px,calc(var(--font-text-size,16px) * .9),18px));line-height:1.3;}
+body.is-mobile .ovn-root .ovn-header .ovn-section-title {font-size:var(--vn-vtn-mobile-heading-size,24px);line-height:1.2;}
+
+/* 0.1.300: give the title breathing room; lighten only the backdrop's RGB. */
+body.is-mobile .ovn-mobile-note-title {padding-top:var(--ovn-mobile-note-title-gap,28px)!important;}
+body.is-mobile .modal-container.ovn-native-modal-entry > .modal-bg.ovn-mobile-note-backdrop {background-color:var(--ovn-mobile-note-backdrop-color)!important;}
+
+/* The native tab manager may mark its portaled leaf inactive after resize.
+   Visibility inside this modal belongs to the modal, without changing focus. */
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-host > .lms-modal-editor-embedded-leaf {display:flex!important;}
+
+/* 0.1.302: the fixed filename opens the native rename dialog on demand. */
+.lms-modal-editor-title[aria-haspopup="dialog"] {cursor:text;}
+.lms-modal-editor-title[aria-haspopup="dialog"]:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
+body.is-mobile .ovn-mobile-note-title {padding-bottom:var(--ovn-mobile-note-title-bottom-gap,4px)!important;}
+
+/* 0.1.305: mobile collections and note cards are separate full-height steps. */
+body.is-mobile .ovn-root.ovn-mobile-staged :is(.ovn-nav-pane,.ovn-cards-pane) {flex:1 1 0;min-height:0;max-height:none;}
+body.is-mobile .ovn-root.ovn-mobile-staged :is(.ovn-nav-pane,.ovn-cards-pane)[hidden],
+body.is-mobile .ovn-root.ovn-mobile-staged .ovn-resizer {display:none!important;}
+body.is-mobile .ovn-mobile-back,
+body.is-mobile .ovn-mobile-modal-back {display:inline-flex;align-items:center;justify-content:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:8px;border-radius:0;box-shadow:none;}
+body.is-mobile :is(.ovn-mobile-back,.ovn-mobile-modal-back) svg {width:22px;height:22px;}
+body.is-mobile .modal.lms-modal-editor-window > .ovn-mobile-modal-back {position:absolute;top:0;left:4px;z-index:3;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) {gap:4px;padding-inline:4px;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {gap:4px;padding-inline:4px;font-size:14px;}
+body.is-mobile .ovn-mobile-note-toolbar {flex-wrap:wrap;}
+@media(max-width:339px){body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) .ovn-mobile-nav-label {display:none;}}
+/* Restore the established mobile text profile independently of app text size.
+   Property controls use UI text sizing, rather than the note's large text. */
+body.is-mobile .ovn-mobile-note-managed {
+  --font-text-size:var(--ovn-mobile-note-text-size,22px);
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body.is-mobile .ovn-mobile-note-managed :is(.markdown-preview-view,.cm-editor,.cm-content) {font-size:var(--ovn-mobile-note-text-size,22px)!important;}
+body.is-mobile .ovn-mobile-note-managed .metadata-container {--metadata-input-font-size:var(--ovn-mobile-property-text-size,16px);font-size:var(--ovn-mobile-property-text-size,16px)!important;}
+body.is-mobile .ovn-mobile-note-managed :is(.metadata-property,.metadata-property-key-input,.metadata-property-value,.multi-select-container,.multi-select-pill-content,.metadata-add-button) {font-size:var(--ovn-mobile-property-text-size,16px)!important;}
+
+/* Mobile navigation: two entry tabs; only deeper pages have an icon Back. */
+body.is-mobile .ovn-mobile-primary-navigation > .ovn-mobile-collection-context {display:block;flex:1;min-width:0;font-size:var(--font-ui-small);color:var(--text-muted);}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) .ovn-mobile-home[aria-pressed="true"] {background:var(--background-modifier-hover);box-shadow:inset 0 -2px var(--interactive-accent);}
+body.is-mobile .ovn-mobile-primary-navigation:has(> .ovn-mobile-back):not(:has(> .ovn-mobile-collection-context)) {justify-content:flex-start;}
+
+/* 0.1.307: mobile controls follow the suite's bordered button style. */
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) {justify-content:flex-start;gap:12px;padding:8px;min-height:60px;border-bottom:0;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar)[hidden] {display:none!important;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {font-size:16px;gap:6px;padding:6px 10px;min-height:44px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);background:var(--background-secondary);box-shadow:none;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) .ovn-mobile-home[aria-pressed="true"] {box-shadow:none;background:var(--background-modifier-hover);}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header .ovn-section-title {font-size:22px;}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar {gap:6px;}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar > button:first-child {display:inline-flex!important;}
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {padding:8px;gap:12px;min-height:60px;}
+body.is-mobile .ovn-root .ovn-cards-header > .vn-vtn-section-info-title-group {display:none;}
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {gap:8px;}
+body.is-mobile .ovn-root .ovn-current-container-header {display:flex;justify-content:center;align-items:center;text-align:center;padding:6px 12px;min-height:40px;}
+body.is-mobile .ovn-root .ovn-current-container-header[hidden] {display:none;}
+body.is-mobile .ovn-root .ovn-current-container-title {font-size:calc(var(--font-ui-medium,16px) + 4px);font-weight:500;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+body.is-mobile :is(.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button) {border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);background:var(--background-secondary);box-shadow:none;}
+body.is-mobile .ovn-mobile-note-toolbar {justify-content:flex-end;gap:8px;padding:8px;min-height:60px;flex-wrap:nowrap;}
+body.is-mobile .ovn-mobile-note-toolbar > :is(.ovn-mobile-back,.ovn-mobile-modal-back) {position:static!important;margin-right:auto;flex:0 0 44px;}
+body.is-mobile .ovn-mobile-note-managed > .ovn-mobile-primary-navigation {display:none!important;}
+body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {padding-top:0!important;}
+body.is-mobile .modal.lms-modal-editor-window {box-shadow:none!important;}
+body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {display:none!important;}
+body.is-mobile .ovn-mobile-note-managed .metadata-container {--metadata-input-height:32px;margin-block:6px 20px!important;}
+body.is-mobile .ovn-mobile-note-managed .metadata-properties-heading {min-height:28px;margin-block:4px 8px;padding:0;}
+body.is-mobile .ovn-mobile-note-managed .metadata-properties-title {font-size:16px;}
+body.is-mobile .ovn-mobile-note-managed .metadata-properties {gap:0!important;padding:0!important;}
+body.is-mobile .ovn-mobile-note-managed .metadata-property {min-height:32px;padding-block:0!important;margin-block:0;}
+body.is-mobile .ovn-mobile-note-managed :is(.metadata-property-key,.metadata-property-value,.multi-select-container) {min-height:28px;line-height:1.4;padding-block:0;}
+body.is-mobile .ovn-mobile-note-managed .multi-select-pill {margin-block:2px;padding-block:0;line-height:1.4;}
+body.is-mobile .ovn-mobile-note-managed .metadata-add-button {display:none!important;}
+
+body.is-mobile .vn-mobile-view-titlebar.ovn-mobile-primary-navigation {padding-block-start:calc(8px + var(--vn-mobile-title-padding,0px));}
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header,
+body.is-mobile .ovn-mobile-note-managed:not(.ovn-mobile-note-in-modal) > .ovn-mobile-note-toolbar {padding-block-start:calc(8px + max(0px,calc(max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px)) - var(--vn-mobile-view-top,0px))));}
+
+/* 0.1.308: one shared mobile action style, including the reference search. */
+body.is-mobile :is(.ovn-root .ovn-icon-button,.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button) {
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;padding:0;margin:0;
+  border:1px solid color-mix(in srgb,var(--background-modifier-border) 75%,var(--text-muted) 25%);
+  border-radius:var(--radius-s);background:var(--background-primary-alt);box-shadow:none;
+  color:var(--text-muted);cursor:pointer;
+}
+body.is-mobile :is(.ovn-root .ovn-icon-button,.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button):hover {background:var(--background-modifier-hover);color:var(--text-normal);}
+body.is-mobile :is(.ovn-root .ovn-icon-button,.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button):focus-visible {outline:2px solid var(--interactive-accent);outline-offset:1px;}
+body.is-mobile :is(.ovn-root .ovn-icon-button,.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button) svg {display:block;width:23px;height:23px;}
+body.is-mobile .ovn-mobile-note-toolbar .ovn-mobile-note-button[aria-pressed="true"] {color:var(--text-accent);background:var(--background-modifier-hover);}
+body.is-mobile .ovn-root .ovn-preview-search-toggle.is-active {color:var(--interactive-accent);}
+body.is-mobile .ovn-mobile-note-toolbar > :is(.ovn-mobile-back,.ovn-mobile-modal-back) {margin-right:auto;}
+body.is-mobile .ovn-root .ovn-container > .ovn-container-name {font-size:calc(1em + 2px);}
+
+/* Mobile page gutters follow the 12px note toolbar inset. Navigation and
+   action rows retain 61px; the collection title has its own compact height. */
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) {
+  box-sizing:border-box;min-height:61px;padding-inline:12px;
+  border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header,
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {
+  box-sizing:border-box;min-height:61px;padding-block:8px;padding-inline:12px;
+}
+body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header {padding-inline-start:21px;}
+body.is-mobile .ovn-root .ovn-tree {padding-inline:12px;}
+body.is-mobile .ovn-root .ovn-cards-scroll {padding-inline:12px;}
+body.is-mobile .ovn-root :is(.ovn-nav-pane,.ovn-nav-pane > .ovn-header,.ovn-tree) {background:var(--background-secondary);}
+body.is-mobile .ovn-root .ovn-container-branch.is-expanded {background:var(--background-primary);}
+body.is-mobile .ovn-root .ovn-container:not(.is-selected):not(.is-active-ancestor):not(.has-color) {background:var(--background-primary);}
+/* Obsidian resolves its table token on the body; setting note text size
+   further down cannot shrink that inherited, already-resolved value. */
+body.is-mobile .ovn-mobile-note-managed {
+  --table-text-size:var(--ovn-mobile-table-text-size,18px);
+  --table-header-size:var(--ovn-mobile-table-text-size,18px);
+}
+
+/* 0.1.310: entry destinations align with section labels/tree icons and
+   use the same visible border and surface as the suite's action buttons. */
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar):has(> .ovn-mobile-home) {padding-inline-start:21px;}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {
+  border-color:color-mix(in srgb,var(--background-modifier-border) 75%,var(--text-muted) 25%);
+  background:var(--background-primary-alt);
+}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home:is(:hover,[aria-pressed="true"]) {background:var(--background-modifier-hover);}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:1px;}
+
+/* Suite preview display modes: switch visibility without rebuilding cards. */
+.ovn-root .ovn-card-display-controls {display:flex;flex-wrap:wrap;gap:5px;padding:6px 12px;flex:0 0 auto;border-bottom:1px solid var(--background-modifier-border);}
+.ovn-root .ovn-card-display-controls .ovn-card-display-button {
+  display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
+  font-size:clamp(13px,calc(var(--font-ui-medium) - 2px),16px);line-height:1.2;font-weight:400;
+  height:auto;min-height:30px;padding:4px 9px;white-space:nowrap;
+  border:1px solid var(--background-modifier-border);border-radius:6px!important;
+  background:var(--background-secondary);color:var(--text-muted);box-shadow:none;
+  transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease;
+}
+.ovn-root .ovn-card-display-controls .ovn-card-display-button:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
+.ovn-root .ovn-card-display-controls .ovn-card-display-button[aria-pressed="true"] {background:var(--background-secondary);color:var(--text-muted);border-color:color-mix(in srgb,var(--background-modifier-border) 60%,var(--text-muted) 40%);font-weight:400;}
+.ovn-root .ovn-card-display-controls .ovn-card-display-button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:2px;}
+body.is-mobile .ovn-root .ovn-card-display-controls {flex-wrap:nowrap;gap:4px;padding:6px 8px;}
+body.is-mobile .ovn-root .ovn-card-display-controls .ovn-card-display-button {flex:1 1 0;min-width:0;min-height:36px;padding:4px 6px;}
+@media(prefers-reduced-motion:reduce){.ovn-root .ovn-card-display-controls .ovn-card-display-button{transition:none;}}
+.ovn-root :is(.ovn-card-title,.ovn-base-name) {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.35;max-height:2.7em;}
+.ovn-root .ovn-card:not(.ovn-base-card) {display:flex;flex-direction:column;}
+.ovn-root .ovn-card:not(.ovn-base-card) .ovn-thumb {flex-shrink:0;}
+.ovn-root .ovn-card-body {display:flex;flex-direction:column;flex:1;}
+.ovn-root .ovn-card-details {margin-top:auto;padding-top:5px;min-width:0;}
+.ovn-root .ovn-card-categories {display:flex;flex-direction:column;gap:2px;margin-top:5px;color:var(--text-muted);font-size:var(--font-ui-smaller);line-height:1.35;overflow-wrap:anywhere;}
+.ovn-root .ovn-card-category {min-width:0;}
+.ovn-root .ovn-cards-pane[data-card-display-mode="compact"] :is(.ovn-card-excerpt,.ovn-weblink-domain,.ovn-card-details),
+.ovn-root .ovn-cards-pane[data-card-display-mode="text"] .ovn-card-details {display:none!important;}
+body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="text"] .ovn-card-excerpt,
+body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-excerpt {display:block!important;}
+body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-origins {display:flex!important;}
+body.is-mobile .ovn-root .ovn-cards-pane:not([data-card-display-mode="compact"]) .ovn-card-title {margin-bottom:6px;}
+
+.ovn-name-new-value{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ovn-name-new-value input{min-width:100px;flex:1;width:100%}.ovn-name-new-value button{min-height:30px;height:auto;white-space:normal}
+
+/* PKM 0.1.42: explicit preview actions and a browsable link picker. */
+.ovn-root .ovn-card-toolbar .ovn-new-note-button {
+  width:auto;min-width:0;gap:6px;padding:6px 10px;white-space:nowrap;
+}
+.ovn-root .ovn-card-toolbar .ovn-toolbar-label {font:inherit;}
+.ovn-note-picker {width:min(800px,calc(100vw - 32px));max-width:calc(100vw - 32px);}
+.ovn-note-picker .modal-content {display:flex;flex-direction:column;gap:12px;max-height:80vh;overflow:auto;}
+.ovn-picker-tabs,.ovn-picker-breadcrumb {display:flex;gap:8px;flex-wrap:wrap;}
+.ovn-picker-search {width:100%;}
+.ovn-picker-list {overflow:auto;min-height:160px;max-height:45vh;border:1px solid var(--background-modifier-border);border-radius:var(--radius-m,8px);}
+.ovn-picker-row {display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);}
+.ovn-picker-file {flex:1;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:3px;}
+.ovn-picker-file small {color:var(--text-muted);}
+.ovn-picker-folder {width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;height:auto;justify-content:flex-start;box-shadow:none;background:transparent;}
+.ovn-picker-folder small {margin-left:auto;}
+.ovn-picker-folder svg {width:18px;height:18px;}
+.ovn-picker-count {margin-right:auto;}
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {flex-wrap:wrap;}
+body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {width:100%;flex-wrap:wrap;justify-content:flex-end;}
+body.is-mobile .ovn-note-picker .modal-content {max-height:75vh;}
+body.is-mobile .ovn-note-picker .ovn-modal-actions {flex-wrap:wrap;}
+
+/* PKM 0.1.43: labelled actions are not square icon controls. */
+.ovn-root .ovn-cards-header .ovn-card-toolbar > .ovn-new-note-button {
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:auto;min-width:max-content;white-space:nowrap;padding:6px 10px;font:inherit;
+}
+.ovn-picker-tabs button[aria-pressed="true"] {
+  background:color-mix(in srgb,var(--interactive-accent) 12%,var(--background-primary));
+  color:var(--text-accent);border:1px solid var(--interactive-accent);font-weight:600;
+}
+.ovn-picker-location {padding:5px 0;color:var(--text-muted);}
+.view-header .ovn-native-properties-action {
+  width:auto;display:inline-flex;align-items:center;gap:5px;padding:4px 8px;
+  font-size:var(--font-ui-small);white-space:nowrap;
+}
+.ovn-root .ovn-card-sort-status {align-self:center;margin-left:12px;color:var(--text-muted);font-size:var(--font-ui-small);}
+body.is-mobile .ovn-root .ovn-card-display-controls {flex-wrap:wrap;}
+.ovn-picker-tabs button {border-width:1px;border-style:solid;}
+body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-sort-button {display:inline-flex;}
+
+/* Actions wrap within their own pane when a desktop split becomes narrow. */
+.ovn-root .ovn-nav-pane > .ovn-header,
+.ovn-root .ovn-cards-pane > .ovn-cards-header {
+  min-width: 0;
+  max-width: 100%;
+}
+.ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar,
+.ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {
+  min-width: 0;
+  max-width: 100%;
+  flex-shrink: 1;
+  flex-wrap: wrap;
+}
+
+/* Obsidian hides a native properties editor with no frontmatter entries.
+   Show its own empty editor only for the verified Weblink document. */
+@media screen {
+  .markdown-preview-view.show-properties .metadata-container.ovn-weblink-properties[data-property-count="0"]:not(.mod-error),
+  .markdown-source-view.is-live-preview.show-properties .metadata-container.ovn-weblink-properties[data-property-count="0"]:not(.mod-error) {
+    display: block;
+  }
+}
+
+/* Shared properties dialog belongs to the central selection/filter class. */
+.modal.ovn-multi-property-modal {
+  width: var(--pkm-dialog-selection-width, min(1200px, 96vw));
+  max-width: calc(100vw - 16px);
+  container-type: inline-size;
+}
+@container (max-width: 700px) {
+  .ovn-multi-property-modal .ovn-category-batch-panes { grid-template-columns: 1fr; }
+}
+.ovn-category-pane-head,.ovn-filter-cm-pane-title {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.ovn-category-pane-head > button,.ovn-filter-cm-pane-title > button {margin-inline-start:auto;flex:none;font-weight:normal;}
+.ovn-copy-targets-modal {width:min(1200px,96vw);}
+.ovn-copy-targets-list {display:flex;flex-direction:column;gap:8px;max-height:65vh;overflow:auto;}
+.ovn-copy-target {display:flex;flex-direction:column;align-items:flex-start;text-align:start;white-space:normal;overflow-wrap:anywhere;height:auto;padding:12px;gap:4px;}
+.ovn-copy-target small {color:var(--text-muted);font-weight:normal;}
+.ovn-properties-heading {display:flex;align-items:center;gap:8px;}
+.ovn-properties-heading > h3 {margin:0;}
+.ovn-category-batch-area {margin:12px 0 20px;}
+.ovn-category-batch-area > .ovn-category-batch-host {margin:0;}
+.ovn-category-reset-row:empty {display:none;}
+.ovn-category-reset-row {display:flex;justify-content:flex-end;margin-top:8px;}
+.ovn-category-create-empty {display:flex;align-items:center;gap:8px;cursor:pointer;}
+.ovn-category-create-empty input {flex:none;}
+.ovn-category-extra-options > h4 {margin:14px 0 8px;font-size:var(--font-ui-medium);}
+.ovn-properties-footer {display:flex;flex-direction:column;align-items:flex-end;gap:8px;margin-top:16px;}
+.ovn-properties-footer .ovn-single-property-status {margin:0;text-align:right;max-width:100%;}
+.ovn-properties-footer .ovn-modal-actions {margin:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;}
+.ovn-property-operation-status:empty {display:none;}
+
+/* A modal-local floating outline; the native note keeps its full column width. */
+.lms-modal-editor-host {position:relative;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle {
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+  width:36px;height:36px;padding:6px;border:1px solid var(--background-modifier-border);
+  border-radius:var(--button-radius,5px);box-shadow:none;
+  background:var(--background-primary-alt,var(--background-secondary));color:var(--text-muted);
+}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle svg {width:20px;height:20px;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle[aria-pressed="true"] {color:var(--text-accent);border-color:var(--interactive-accent);background:var(--background-modifier-hover);}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle:focus-visible,
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc {
+  position:absolute;z-index:104;top:56px;right:20px;width:280px;max-width:calc(100% - 32px);max-height:calc(100% - 76px);
+  display:flex;flex-direction:column;min-height:0;padding:12px;
+  background:var(--background-primary,#fff);border:1px solid var(--background-modifier-border,#ddd);
+  border-radius:8px;box-shadow:0 4px 18px rgb(0 0 0 / 12%);font-size:var(--font-ui-small,14px);line-height:1.35;
+}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc[hidden] {display:none;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc button {
+  display:block;width:100%;height:auto;min-height:32px;margin:0;padding:6px 8px;
+  color:var(--text-normal);background:transparent;border:0;box-shadow:none;text-align:left;
+  white-space:normal;overflow-wrap:anywhere;font-size:inherit;line-height:1.35;
+}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc button:hover {background:var(--background-modifier-hover);}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-top {flex:0 0 auto;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-top strong {font-weight:700;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc hr {flex:0 0 auto;width:100%;margin:8px 0;border:0;border-top:1px solid var(--background-modifier-border,#ddd);opacity:.65;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-list {min-height:0;overflow:auto;overscroll-behavior:contain;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc .ovn-note-toc-heading {padding-left:calc(8px + (var(--toc-level) - 1) * 12px);}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-empty {margin:6px 8px;color:var(--text-muted);}
+body.is-mobile :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle {min-width:44px;min-height:44px;}
+body.is-mobile :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc {right:8px;top:56px;max-height:calc(100% - 72px);}
+
+/* Hover preview and pinned outline share one panel and one subtle transition. */
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc {
+  opacity:0;transform:translateY(-4px);pointer-events:none;
+  transition:opacity 180ms ease,transform 180ms ease;
+}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc.is-open {opacity:1;transform:translateY(0);pointer-events:auto;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-position {
+  position:absolute;left:2px;top:0;width:4px;min-height:16px;border-radius:3px;
+  background:var(--interactive-accent,#2862bc);pointer-events:none;
+  transition:transform 150ms ease;
+}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-position[hidden] {display:none;}
+:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc button[aria-current="location"] {color:var(--text-accent,var(--text-normal));}
+@media(prefers-reduced-motion:reduce){
+  :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) :is(.ovn-note-toc,.ovn-note-toc-position) {transition:none;transform:none;}
+}
+
+/* Compact heading minimap at the note edge: hover opens, toolbar only pins. */
+.modal-container.lms-modal-editor-portal > .ovn-note-toc-rail {
+  position:fixed;z-index:103;box-sizing:border-box;width:34px;min-height:24px;transform:translateY(-50%);
+  display:flex;flex-direction:column;padding:8px 4px;overflow:visible;
+  cursor:pointer;border:0;border-radius:4px;background:transparent;
+}
+.modal-container.lms-modal-editor-portal > .ovn-note-toc-rail[hidden] {display:none;}
+.ovn-note-toc-rail .ovn-note-toc-strokes {
+  position:relative;display:flex;flex-direction:column;align-items:flex-end;gap:18px;
+  min-height:0;overflow:hidden;overscroll-behavior:contain;
+}
+.ovn-note-toc-rail .ovn-note-toc-stroke {
+  display:block;flex:0 0 3px;height:3px;width:calc(26px - (var(--toc-level,1) - 1) * 6px);
+  border-radius:2px;background:var(--text-faint,#b9b9b9);opacity:.55;
+  transition:background-color 150ms ease,opacity 150ms ease;
+}
+.ovn-note-toc-rail .ovn-note-toc-title-stroke {width:26px;}
+.ovn-note-toc-rail .ovn-note-toc-stroke.is-active {background:var(--text-normal,#333);opacity:1;}
+.ovn-note-toc-rail:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:2px;}
+.ovn-note-toc-rail-label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+body.is-mobile .modal-container.lms-modal-editor-portal > .ovn-note-toc-rail {display:none;}
+@media(hover:none){.modal-container.lms-modal-editor-portal > .ovn-note-toc-rail {display:none;}}
+@media(prefers-reduced-motion:reduce){.ovn-note-toc-rail .ovn-note-toc-stroke {transition:none;}}
+
+/* Mobile creation belongs on the Back row; only icon actions are square. */
+body.is-mobile .ovn-root .ovn-cards-header > .ovn-mobile-card-primary-row {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  flex:0 0 100%;width:100%;min-width:0;
+}
+body.is-mobile .ovn-root .ovn-mobile-card-primary-row > .ovn-new-note-button {
+  display:inline-flex;align-items:center;justify-content:center;
+  flex:0 0 auto;width:auto;min-width:max-content;height:44px;min-height:44px;
+  margin-left:auto;padding:6px 12px;white-space:nowrap;font:inherit;
+}
+
+/* A continuous enlarged hover target, clipped above native controls/below the note. */
+.ovn-note-toc-rail::before {
+  content:"";position:absolute;left:-30px;right:0;
+  top:max(-80px,calc(50% - var(--ovn-toc-hover-room-top,80px)));
+  bottom:max(-80px,calc(50% - var(--ovn-toc-hover-room-bottom,80px)));
+}
+/* The panel stays above the overlap so heading clicks remain available. */
+body:not(.is-mobile) .lms-modal-editor-host .view-header {
+  --header-height:64px;--view-header-height:64px;
+  height:64px;min-height:64px;flex:0 0 64px;align-items:center;
+}
+body:not(.is-mobile) .lms-modal-editor-host .view-header > :is(.view-header-nav-buttons,.view-header-title-container,.view-actions) {
+  align-self:stretch;align-items:center;
+}
+body:not(.is-mobile) .lms-modal-editor-host .view-header-title-container {height:100%;}
+/* Preserve the mobile control row's 36px slot while reducing only its buttons. */
+body.is-mobile .ovn-root .ovn-card-display-controls {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:36px;
+  align-items:center;
+}
+body.is-mobile .ovn-root .ovn-card-display-controls .ovn-card-display-button {
+  justify-self:center;align-self:center;width:calc(100% - 6px);height:30px;min-height:30px;
+  padding:3px 6px;font-size:clamp(12px,calc(var(--font-ui-medium) - 3px),15px);
+}
+
+/* Match the quiet desktop title separator, aligned with the title text. */
+body.is-mobile .ovn-mobile-note-title {position:relative;}
+body.is-mobile .ovn-mobile-note-title::after {
+  content:"";position:absolute;left:16px;right:16px;bottom:0;
+  border-bottom:1px solid color-mix(in srgb,var(--background-modifier-border) 80%,var(--text-muted) 20%);pointer-events:none;
+}
+/* A full-width page surface, with system/cutout space kept inside the frame. */
+body.is-mobile .modal.lms-modal-editor-window {
+  --ovn-note-inset-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
+  --ovn-note-inset-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+  --ovn-note-inset-left:0px;--ovn-note-inset-right:0px;
+  width:100%!important;max-width:100%!important;
+  padding-inline-start:max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px))!important;
+  padding-inline-end:max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px))!important;
+  background:var(--background-primary,#fff)!important;
+  border:0!important;border-radius:0!important;box-shadow:none!important;
+}
+body.is-mobile .modal-container:has(> .modal.lms-modal-editor-window) {
+  background:var(--background-primary,#fff)!important;
+}
+body.is-mobile .modal-container:has(> .modal.lms-modal-editor-window) > .modal-bg {
+  visibility:hidden!important;
+}
+
+/* Native scrollers already supply 12px top and 16px side gutters. Preserve
+   the initial title/properties positions while allowing the title to scroll. */
+body.is-mobile .ovn-mobile-note-title.ovn-mobile-note-title-in-content {
+  padding-inline:0!important;
+  padding-top:max(0px,calc(var(--ovn-mobile-note-title-gap,28px) - 12px))!important;
+  margin-bottom:12px;
+}
+body.is-mobile .ovn-mobile-note-title-in-content::after {left:0;right:0;}
+
+/* Category-filter acknowledgement sits above the existing action row. */
+body:not(.is-mobile) .ovn-filter-modal .ovn-filter-save-status {text-align:right;}
+/* Keep mobile Files/Collections buttons the same size, accent only the border. */
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home[aria-pressed="true"] {
+ border-color:color-mix(in srgb,var(--background-modifier-border) 55%,var(--text-muted) 45%);
+}
+
+/* One derived system accent for selected collections and open groups. */
+.ovn-root {--ovn-navigation-active-accent:color-mix(in srgb,var(--text-accent,var(--interactive-accent)) 84%,#000 16%);}
+@supports (color: oklch(from red calc(l * .88) c h)) {
+ .ovn-root {--ovn-navigation-active-accent:oklch(from var(--text-accent,var(--interactive-accent)) calc(l * .88) c h);}
+ body.theme-light .ovn-root {--ovn-navigation-active-accent:oklch(from var(--text-accent,var(--interactive-accent)) min(calc(l * .88), .38) c h);}
+}
+.ovn-root .ovn-container.is-selected:not(.is-node) {
+ font-weight:500;
+ --ovn-selected-collection-accent:var(--ovn-navigation-active-accent);
+ border-color:var(--ovn-selected-collection-accent)!important;
+ background:var(--background-primary)!important;
+}
+
+/* The active group stays recognizable with a medium text weight. Hover on
+   an open group's borderless header accents its existing outer frame only. */
+.ovn-root .ovn-container.is-node:is(.is-active-ancestor,.is-selected) {font-weight:500;}
+.ovn-root .ovn-container-branch.is-expanded:has(> .ovn-container-row > .ovn-container:hover) {
+ border-color:color-mix(in srgb,var(--ovn-navigation-active-accent) 90%,#000 10%);
+}
+
+/* On phones a closed group does not visibly expose the selected collection.
+   Keep the route classes for reopening, but show the ordinary closed-row style. */
+body.is-mobile .ovn-root .ovn-container-branch:not(.is-expanded) > .ovn-container-row > .ovn-container.is-node:is(.is-active-ancestor,.is-selected) {
+ font-weight:var(--font-normal,400);
+ background:var(--background-primary);
+}
+body.is-mobile .ovn-root .ovn-container-branch:not(.is-expanded) > .ovn-container-row > .ovn-container.has-color.is-node:is(.is-active-ancestor,.is-selected) {
+ background:color-mix(in srgb,var(--ovn-container-accent) 9%,var(--background-primary-alt));
+}
+
+/* Tint only the title band; the expanded area retains its neutral surface. */
+.ovn-root .ovn-container-branch.is-expanded {
+ --ovn-open-group-background:color-mix(in srgb,var(--ovn-navigation-active-accent) 14%,var(--background-primary));
+ border-color:var(--ovn-navigation-active-accent);
+}
+body.theme-light .ovn-root .ovn-container-branch.is-expanded {--ovn-open-group-background:#e6eaee;}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
+ background:var(--ovn-open-group-background)!important;
+ font-weight:500;
+}
+.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node > :is(.ovn-container-name,.ovn-container-icon,.ovn-container-chevron) {
+ color:var(--ovn-navigation-active-accent)!important;
+}
+
+/* Preview controls: direct selection, a readable title band, compact phone actions. */
+.ovn-root .ovn-current-container-header {box-sizing:border-box;min-height:56px;display:flex;align-items:center;padding-block:12px;}
+.ovn-root .ovn-current-container-header[hidden] {display:none;}
+body.is-mobile .ovn-root .ovn-current-container-header {min-height:56px;padding-block:10px;}
+body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-select-button {display:inline-flex;}
+body.is-mobile .ovn-root .ovn-selection-host {flex:0 0 auto;}
+body.is-mobile .ovn-root .ovn-selection-host .ovn-selection-toolbar {
+ flex-wrap:nowrap;gap:8px;margin:0;padding:6px 12px;border:0;border-top:1px solid var(--background-modifier-border);border-radius:0;
+}
+body.is-mobile .ovn-root .ovn-selection-count {flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+body.is-mobile .ovn-root .ovn-selection-actions[hidden] {display:none!important;}
+body.is-mobile .ovn-root .ovn-selection-open-actions {flex:0 0 auto;min-height:36px;}
+body.is-mobile .ovn-root .ovn-selection-exit {flex:0 0 36px;width:36px;min-width:36px;height:36px;}
+body.is-mobile .ovn-selection-menu {max-height:45dvh;overflow-y:auto;overscroll-behavior:contain;}
+
+/* Fixed-scope filter: title and actions stay outside the scrolling form. */
+.ovn-filter-modal { display:flex; flex-direction:column; padding:0; overflow:hidden; max-height:calc(100dvh - 24px); }
+.ovn-filter-modal > .modal-header:empty { display:none; }
+.ovn-filter-modal .ovn-filter-header { flex:0 1 auto; min-height:44px; padding:18px 64px 16px 20px; cursor:grab; user-select:none; touch-action:none; overflow:hidden; }
+.ovn-filter-modal .ovn-filter-header.is-dragging { cursor:grabbing; }
+.ovn-filter-modal .ovn-filter-title { margin:0; font-size:var(--font-ui-large); line-height:1.35; }
+.ovn-filter-modal .modal-content.ovn-filter-body { flex:1 1 auto; min-height:0; overflow:auto; margin:0; padding:0 20px 16px; }
+.ovn-filter-modal .ovn-filter-pool h4 { margin:0; }
+.ovn-filter-modal .ovn-filter-source-summary { overflow-wrap:anywhere; }
+.ovn-filter-modal .ovn-filter-footer { flex:0 0 auto; padding:12px 20px 16px; border-top:1px solid var(--background-modifier-border); background:var(--background-primary); }
+.ovn-filter-modal .ovn-filter-footer .ovn-modal-actions { margin:0; padding:0; justify-content:flex-end; }
+.ovn-filter-modal .ovn-filter-footer .ovn-filter-save-status { margin:0 0 8px; text-align:right; }
+.ovn-filter-modal .ovn-filter-footer .ovn-form-error { margin:0 0 8px; max-height:12vh; overflow:auto; }
+.ovn-filter-modal .ovn-filter-footer :is(.ovn-filter-save-status,.ovn-form-error):empty { display:none; }
+.ovn-filter-modal :is(.modal-close-button,.ovn-filter-close) { width:44px; height:44px; min-width:44px; min-height:44px; top:6px; right:6px; font-size:30px; line-height:1; display:flex; align-items:center; justify-content:center; z-index:2; }
+.ovn-filter-modal :is(.modal-close-button,.ovn-filter-close) svg { width:24px; height:24px; }
+
+/* Note window header: category action, outline, tab, navigation, native close. */
+body:not(.is-mobile) .lms-modal-editor-window .lms-modal-editor-title{display:none;}
+body:not(.is-mobile) .lms-modal-editor-toolbar{justify-content:flex-end;min-height:68px;flex-basis:68px;padding-right:88px;}
+body:not(.is-mobile) .lms-modal-editor-window > :is(.modal-close-button,.modal-header-button){top:12px;right:12px;width:44px;height:44px;}
+.lms-modal-editor-window > :is(.modal-close-button,.modal-header-button) svg{width:30px;height:30px;}
+.lms-modal-editor-window .lms-modal-editor-host .view-action:has(svg.lucide-book-open){display:none!important;}
+
+@media(max-width:600px){body:not(.is-mobile) .lms-modal-editor-toolbar{height:auto;flex-basis:auto;padding-right:76px;}body:not(.is-mobile) .lms-modal-editor-actions{flex-wrap:wrap;justify-content:flex-end;}}
+
+/* Mobile destinations share their row; selection is readable without hover. */
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar):has(> .ovn-mobile-home) {
+  justify-content:center;padding-inline:12px;
+}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {
+  flex:0 1 160px;min-width:0;font-weight:400;opacity:.75;
+}
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home[aria-pressed="true"] {
+  font-weight:500;opacity:1;border-color:color-mix(in srgb,var(--background-modifier-border) 20%,var(--text-muted) 80%);
+}
+body.is-mobile .ovn-root .ovn-current-container-header {justify-content:flex-start;text-align:left;}
+body.is-mobile :is(.ovn-current-container-title,.ovn-card-title,.ovn-mobile-note-title-in-content,.lms-modal-editor-title) {text-align:left;justify-content:flex-start;}
+body.is-mobile .ovn-root .ovn-container {-webkit-touch-callout:none;}
+body.is-mobile .vn-vtn-section-info-popup {max-height:calc(100dvh - 72px);overflow-y:auto;}
+body.is-mobile .vn-vtn-section-info-close {flex:0 0 44px;width:44px;height:44px;}
+body.is-mobile .vn-vtn-section-info-close svg {width:24px;height:24px;}
+
+/* Read-only file-card titles: use linguistic break points, preserve two-line clipping. */
+.ovn-root :is(.ovn-card-title,.ovn-base-name) {hyphens:auto;word-break:normal;}
+.ovn-root [data-pkm-hyphenated-title] {hyphens:manual;overflow-wrap:normal;word-break:normal;}
+
+/* Category creation uses the catalogue's inline search/add arrangement. */
+.ovn-filter-category-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;}
+.ovn-filter-category-tools input{min-width:0;width:100%;}
+.ovn-filter-new-category{margin:8px 0;}

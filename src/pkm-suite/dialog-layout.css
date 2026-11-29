@@ -1,0 +1,43 @@
+/* Shared chrome for Suite form/management dialogs. Editor/media pages keep
+   their own navigation. The native title, close control and handlers survive. */
+.modal.pkm-dialog-layout {position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0!important;max-height:calc(100dvh - 24px);box-sizing:border-box;}
+.modal.pkm-dialog-layout .pkm-dialog-header {flex:0 0 auto;min-height:68px;margin:0;padding:20px 76px 18px 24px;box-sizing:border-box;border-bottom:1px solid var(--background-modifier-border);}
+.modal.pkm-dialog-layout .pkm-dialog-title {margin:0!important;font-size:max(22px,calc(var(--pkm-heading,var(--font-ui-large,20px))*1.08))!important;line-height:1.3!important;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
+.modal.pkm-dialog-layout .pkm-dialog-source-title {display:none!important;}
+.modal.pkm-dialog-layout .pkm-dialog-close {position:absolute;top:10px!important;right:12px!important;width:44px!important;height:44px!important;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;font-size:28px;line-height:1;z-index:5;}
+.modal.pkm-dialog-layout .pkm-dialog-close svg {width:30px;height:30px;}
+.modal.pkm-dialog-layout .pkm-dialog-content {display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;max-height:none;margin:0;padding:0;overflow:hidden;}
+.modal.pkm-dialog-layout .pkm-dialog-body {flex:1 1 auto;min-width:0;min-height:0;overflow:auto;padding:20px 24px;box-sizing:border-box;overscroll-behavior:contain;}
+.modal.pkm-dialog-layout.cmgr-category-workspace .pkm-dialog-body {display:flex;flex-direction:column;overflow:hidden;}
+.modal.pkm-dialog-layout.cmgr-category-workspace .pkm-dialog-body > .cmgr-category-body {padding:0;flex:1 1 auto;min-height:0;overflow:auto;}
+.modal.pkm-dialog-layout .pkm-dialog-footer {display:flex;flex:0 0 auto;flex-direction:column;gap:10px;min-width:0;margin:0;padding:16px 24px 20px;border-top:1px solid var(--background-modifier-border);background:var(--background-primary);box-sizing:border-box;}
+.modal.pkm-dialog-layout .pkm-dialog-footer[hidden] {display:none!important;}
+.modal.pkm-dialog-layout .pkm-dialog-messages {flex:0 1 auto;min-height:0;max-height:18dvh;overflow:auto;text-align:right;overflow-wrap:anywhere;font-size:calc((var(--pkm-ui,var(--font-ui-medium,16px)) + var(--font-ui-medium,16px))/2);line-height:1.4;}
+.modal.pkm-dialog-layout .pkm-dialog-messages:empty {display:none;}
+.modal.pkm-dialog-layout .pkm-dialog-messages > * {margin:0!important;padding:0!important;text-align:right!important;font-size:inherit!important;line-height:inherit;}
+.modal.pkm-dialog-layout .pkm-dialog-messages > * + * {margin-top:8px!important;}
+.modal.pkm-dialog-layout .pkm-dialog-messages > :empty {display:none;}
+.modal.pkm-dialog-layout .pkm-dialog-actions {flex:0 0 auto;min-width:0;}
+.modal.pkm-dialog-layout .pkm-dialog-actions > *,
+.modal.pkm-dialog-layout .pkm-dialog-actions .cmgr-bulk-footer-actions {position:static!important;display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px;margin:0!important;padding:0!important;min-width:0;border:0;}
+.modal.pkm-dialog-layout .pkm-dialog-actions button:not(.clickable-icon) {height:auto;min-height:38px!important;max-width:100%;padding:8px 14px!important;font-size:calc((var(--pkm-ui,var(--font-ui-medium,16px)) + var(--font-ui-medium,16px))/2)!important;font-weight:400;line-height:1.2;white-space:normal;}
+.modal.pkm-dialog-layout .pkm-dialog-actions .setting-item {width:100%;}
+.modal.pkm-dialog-layout .pkm-dialog-actions .setting-item-info:empty {display:none;}
+@media(max-width:600px){
+ .modal.pkm-dialog-layout .pkm-dialog-header {padding-left:18px;}
+ .modal.pkm-dialog-layout .pkm-dialog-body {padding:18px;}
+ .modal.pkm-dialog-layout .pkm-dialog-footer {padding:14px 18px 18px;}
+ .modal.pkm-dialog-layout .pkm-dialog-actions button:not(.clickable-icon) {min-height:44px!important;}
+}
+
+/* All Suite-owned native close glyphs, including editor/media windows. */
+.modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button):has(svg.lucide-x) svg{width:30px!important;height:30px!important;}
+
+/* Explanatory catalog help uses the same small text as the top description. */
+.modal.pkm-dialog-layout .pkm-dialog-messages > .cmgr-catalog-help{font-size:var(--font-ui-smaller)!important;}
+
+/* The category draft footer contains current change status above actions. */
+.modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-messages{display:flex;flex-direction:column;gap:8px;}
+.modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-messages > *{display:block;margin-top:0!important;}
+/* Disabled Apply is visibly inactive on touch devices as well as Desktop. */
+.modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-actions button:disabled{opacity:.45!important;filter:grayscale(1);box-shadow:none!important;cursor:default;}

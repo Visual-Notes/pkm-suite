@@ -1,0 +1,296 @@
+/* Suite-owned profiles. No note/UI coupling; existing snippets may remain on. */
+body.pkm-suite-font-profile {
+  --pkm-ui:var(--pkm-desktop-ui,20px);--pkm-tree:var(--pkm-desktop-tree,20px);--pkm-heading:var(--pkm-desktop-heading,22px);
+  --pkm-note:var(--pkm-desktop-note,22px);--pkm-title:var(--pkm-desktop-title,35px);--pkm-properties:var(--pkm-desktop-properties,18px);--pkm-table:var(--pkm-desktop-table,22px);--pkm-width:var(--pkm-desktop-width,1100px);
+}
+body.is-mobile.pkm-suite-font-profile {
+  --pkm-ui:var(--pkm-mobile-ui,16px);--pkm-tree:var(--pkm-mobile-tree,17px);--pkm-heading:var(--pkm-mobile-heading,22px);
+  --pkm-note:var(--pkm-mobile-note,22px);--pkm-title:var(--pkm-mobile-title,31px);--pkm-properties:var(--pkm-mobile-properties,16px);--pkm-table:var(--pkm-mobile-table,18px);--pkm-width:var(--pkm-mobile-width,1100px);
+}
+/* Each desktop window switches independently; narrow desktops stay desktops. */
+body.pkm-suite-font-profile.pkm-suite-small-window:not(.is-mobile) {
+ --pkm-ui:var(--pkm-desktopSmall-ui,18px);--pkm-tree:var(--pkm-desktopSmall-tree,18px);--pkm-heading:var(--pkm-desktopSmall-heading,20px);
+ --pkm-note:var(--pkm-desktopSmall-note,20px);--pkm-title:var(--pkm-desktopSmall-title,32px);--pkm-properties:var(--pkm-desktopSmall-properties,16px);--pkm-table:var(--pkm-desktopSmall-table,20px);--pkm-width:var(--pkm-desktopSmall-width,900px);
+}
+body.pkm-suite-font-profile,
+body.pkm-suite-font-profile .modal.mod-settings {
+  --font-ui-smaller:calc(var(--pkm-ui) - 4px)!important;--font-ui-small:calc(var(--pkm-ui) - 2px)!important;
+  --font-ui-medium:var(--pkm-ui)!important;--font-ui-large:calc(var(--pkm-ui) + 2px)!important;
+}
+body.pkm-suite-font-profile:not(.is-mobile) {
+  --font-text-size:var(--pkm-note)!important;--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);
+}
+/* Foreign mobile plugin views inherit Obsidian's native text size. */
+body.is-mobile.pkm-suite-font-profile :is(.markdown-preview-view,.markdown-source-view,.ovn-mobile-note-managed) {
+ --font-text-size:var(--pkm-note)!important;--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);
+}
+body.pkm-suite-font-profile :is(.ovn-root,.vtn-root,.cmgr-modal,.pkm-suite-module-settings) {font-size:var(--pkm-ui);}
+body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-source-view.mod-cm6 :is(.cm-editor,.cm-content),
+body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-preview-view,
+body.pkm-suite-font-profile:not(.is-mobile) :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-source-view.mod-cm6 :is(.cm-editor,.cm-content),
+body.pkm-suite-font-profile:not(.is-mobile) :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-preview-view,
+body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed :is(.markdown-preview-view,.cm-editor,.cm-content) {font-size:var(--pkm-note)!important;}
+body.pkm-suite-font-profile .ovn-mobile-note-managed {--font-text-size:var(--pkm-note)!important;--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
+body.pkm-suite-font-profile .markdown-rendered,body.pkm-suite-font-profile .markdown-source-view {--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
+body.pkm-suite-font-profile .inline-title,body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-title {font-size:var(--pkm-title)!important;}
+body.pkm-suite-font-profile .metadata-container,
+body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed .metadata-container {--metadata-input-font-size:var(--pkm-properties);font-size:var(--pkm-properties)!important;}
+body.pkm-suite-font-profile .metadata-container :is(.metadata-property,.metadata-property-key-input,.metadata-property-value,.multi-select-container,.multi-select-pill-content,.metadata-add-button),
+body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed :is(.metadata-property,.metadata-property-key-input,.metadata-property-value,.multi-select-container,.multi-select-pill-content,.metadata-add-button) {font-size:var(--pkm-properties)!important;}
+body.pkm-suite-font-profile .ovn-root .ovn-container > .ovn-container-name,
+body.is-mobile.pkm-suite-font-profile .ovn-root .ovn-container > .ovn-container-name,
+body.pkm-suite-font-profile .vtn-root .vtn-folder-row > .vtn-name,
+body.is-mobile.pkm-suite-font-profile .vtn-root .vtn-folder-row > .vtn-name,
+body.pkm-suite-font-profile .vtn-root .vtn-pin-row[data-pin-path^="folder:"] > .vtn-pin-label,
+body.is-mobile.pkm-suite-font-profile .vtn-root .vtn-pin-row > .vtn-pin-label {font-size:var(--pkm-tree);}
+/* On phones, note names belong to the same readable tree scale as folders. */
+body.is-mobile.pkm-suite-font-profile .vtn-root .vtn-file-row > .vtn-name {font-size:var(--pkm-tree);}
+body.pkm-suite-font-profile .ovn-root .ovn-header .ovn-section-title,
+body.is-mobile.pkm-suite-font-profile .ovn-root .ovn-nav-pane > .ovn-header .ovn-section-title,
+body.pkm-suite-font-profile .vtn-root .vtn-title-row .vtn-heading,
+body.is-mobile.pkm-suite-font-profile .vtn-root .vtn-title-row .vtn-heading {font-size:var(--pkm-heading);}
+body.is-mobile.pkm-suite-font-profile .vtn-root :is(.vtn-pinned-title,.vtn-folder-section-title) {font-size:calc(var(--pkm-heading) - 2px);}
+body.pkm-suite-font-profile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {font-size:var(--pkm-ui);}
+body.pkm-suite-font-profile .cmgr-modal :is(.cmgr-option,.cmgr-catalog-cat-choice,.cmgr-catalog-value) {font-size:var(--pkm-ui);}
+body.pkm-suite-font-profile .cmgr-modal .modal-title {font-size:var(--pkm-heading);line-height:1.25;}
+body.pkm-suite-font-profile .cmgr-note-editor-modal .cmgr-selector-head strong,
+body.pkm-suite-font-profile .cmgr-catalog-modal .cmgr-selector-head > strong {font-size:var(--pkm-ui);line-height:1.3;}
+body.pkm-suite-font-profile .menu .menu-item {font-size:var(--pkm-ui);}
+.pkm-suite-appearance-profiles {display:flex;gap:8px;margin:12px 0;flex-wrap:wrap;}
+.pkm-suite-settings-nav button,
+.pkm-suite-appearance-profiles button {border:2px solid transparent;}
+.pkm-suite-settings-nav button[aria-pressed="true"],
+.pkm-suite-appearance-profiles button[aria-pressed="true"] {background:var(--background-modifier-hover);color:var(--text-accent);border-color:var(--interactive-accent);}
+
+body.pkm-suite-font-profile .cmgr-modal :is(.cmgr-selection-summary-pane,.cmgr-selection-value),
+body.pkm-suite-font-profile .cmgr-modal .cmgr-footer button {font-size:var(--pkm-ui);}
+
+/* The native readable-line-width option decides whether this limit applies. */
+body.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px)!important;}
+body.is-mobile.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px)!important;}
+body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
+body.is-mobile.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
+
+/* Common Suite updater: native button behavior with scoped presentation. */
+.pkm-suite-update-file-row {display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-block:18px;}
+.pkm-suite-update-file-input[hidden] {display:none!important;}
+.pkm-suite-update-filename {min-width:0;overflow-wrap:anywhere;color:var(--text-muted);font-size:var(--font-ui-small);}
+.pkm-suite-update-actions {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px;}
+.pkm-suite-update-modal button {border-radius:var(--button-radius,6px);}
+.pkm-suite-update-modal button:not(:disabled) {cursor:pointer;transition:background-color 120ms ease,transform 120ms ease,box-shadow 120ms ease;}
+.pkm-suite-update-modal button:not(:disabled):hover {background:var(--background-modifier-hover);transform:translateY(-1px);box-shadow:0 2px 5px rgba(0,0,0,.08);}
+.pkm-suite-update-modal button.mod-cta:not(:disabled):hover {background:var(--interactive-accent-hover);}
+.pkm-suite-update-modal button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:2px;}
+@media(prefers-reduced-motion:reduce){.pkm-suite-update-modal button:not(:disabled){transition:none;}.pkm-suite-update-modal button:not(:disabled):hover{transform:none;}}
+
+.pkm-suite-name-recovery{width:min(760px,94vw);max-height:90vh}.pkm-suite-name-recovery .modal-content{overflow:auto}.pkm-suite-name-recovery select{width:100%;max-width:100%;white-space:normal}.pkm-suite-name-recovery .setting-item-control{flex-wrap:wrap;gap:8px}.pkm-suite-name-recovery button{white-space:normal;height:auto;min-height:32px}
+
+.pkm-shared-changes-modal{width:min(850px,94vw);max-height:90vh}.pkm-shared-changes-modal .modal-content{overflow:auto}.pkm-shared-conflict{padding:12px 0;border-bottom:1px solid var(--background-modifier-border)}.pkm-shared-conflict select{width:100%;white-space:normal;height:auto;min-height:36px}.pkm-shared-conflict pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:30vh;overflow:auto}.pkm-shared-changes-modal .setting-item-control{flex-wrap:wrap}.pkm-shared-changes-modal button{height:auto;min-height:32px;white-space:normal}
+
+/* Only native note content receives H1–H6 sizes; UI headings and embedded HTML
+   are not selected directly. Pixel results avoid nested em multiplication. */
+body.pkm-suite-font-profile.pkm-suite-note-headings :is(.markdown-source-view,.markdown-preview-view) {
+ --h1-size:var(--pkm-h1-size)!important;--h2-size:var(--pkm-h2-size)!important;--h3-size:var(--pkm-h3-size)!important;
+ --h4-size:var(--pkm-h4-size)!important;--h5-size:var(--pkm-h5-size)!important;--h6-size:var(--pkm-h6-size)!important;
+}
+.pkm-suite-appearance-status{color:var(--text-muted);font-size:var(--font-ui-small)}
+
+/* Obsidian copies main-window inline variables into pop-outs. Keep all three
+   profiles there and select heading values with each window's own classes. */
+body.pkm-suite-font-profile {
+ --pkm-h1-size:var(--pkm-desktop-h1-size);--pkm-h2-size:var(--pkm-desktop-h2-size);--pkm-h3-size:var(--pkm-desktop-h3-size);--pkm-h4-size:var(--pkm-desktop-h4-size);--pkm-h5-size:var(--pkm-desktop-h5-size);--pkm-h6-size:var(--pkm-desktop-h6-size);
+}
+body.is-mobile.pkm-suite-font-profile {
+ --pkm-h1-size:var(--pkm-mobile-h1-size);--pkm-h2-size:var(--pkm-mobile-h2-size);--pkm-h3-size:var(--pkm-mobile-h3-size);--pkm-h4-size:var(--pkm-mobile-h4-size);--pkm-h5-size:var(--pkm-mobile-h5-size);--pkm-h6-size:var(--pkm-mobile-h6-size);
+}
+body.pkm-suite-font-profile.pkm-suite-small-window:not(.is-mobile) {
+ --pkm-h1-size:var(--pkm-desktopSmall-h1-size);--pkm-h2-size:var(--pkm-desktopSmall-h2-size);--pkm-h3-size:var(--pkm-desktopSmall-h3-size);--pkm-h4-size:var(--pkm-desktopSmall-h4-size);--pkm-h5-size:var(--pkm-desktopSmall-h5-size);--pkm-h6-size:var(--pkm-desktopSmall-h6-size);
+}
+
+.pkm-suite-maintenance{margin-block:16px}.pkm-suite-maintenance>summary{cursor:pointer;color:var(--text-muted)}
+
+/* A protected startup remains a registered, readable view, never an absent plugin. */
+.pkm-suite-sync-paused{box-sizing:border-box;max-width:650px;margin:24px auto;padding:20px;font-size:var(--pkm-ui,var(--font-ui-medium));line-height:1.5;}
+.pkm-suite-sync-paused h2{font-size:var(--pkm-heading,22px);line-height:1.3;}
+.pkm-suite-sync-paused button{height:auto;min-height:36px;white-space:normal;border-radius:6px;}
+body.is-mobile .pkm-suite-sync-paused{margin:8px auto;padding:16px;}
+
+.pkm-shared-changes-modal .modal-title,.pkm-suite-name-recovery .modal-title{white-space:normal;overflow:visible;text-overflow:clip;}
+
+/* Only the native modal-bg paints a controlled backdrop. Do not stack a
+   snippet's portal background/pseudo-element above or beneath that layer. */
+body .modal-container.modal-container:is(.pkm-single-backdrop,.pkm-backdrop-suspended){background:transparent!important;box-shadow:none!important;filter:none!important;backdrop-filter:none!important;}
+body .modal-container.modal-container:is(.pkm-single-backdrop,.pkm-backdrop-suspended)::before,
+body .modal-container.modal-container:is(.pkm-single-backdrop,.pkm-backdrop-suspended)::after,
+body .modal-container.modal-container:is(.pkm-single-backdrop,.pkm-backdrop-suspended)>.modal-bg::before,
+body .modal-container.modal-container:is(.pkm-single-backdrop,.pkm-backdrop-suspended)>.modal-bg::after{content:none!important;display:none!important;}
+
+body .modal-container.modal-container.pkm-single-backdrop>.modal-bg{background-image:none!important;filter:none!important;box-shadow:none!important;}
+
+/* Status actions stay reachable even at large UI sizes and narrow widths. */
+.pkm-suite-read-status .pkm-suite-read-status-actions {align-items:flex-start;}
+.pkm-suite-read-status .pkm-suite-read-status-actions .setting-item-info:empty {display:none;}
+.pkm-suite-read-status .pkm-suite-read-status-actions .setting-item-control {min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
+.pkm-suite-read-status .pkm-suite-read-status-actions button {max-width:100%;height:auto;min-height:32px;white-space:normal;overflow-wrap:anywhere;}
+
+/* A shared opaque New Note page for Files and Collections on phones. */
+body.is-mobile .modal-container > .modal.pkm-mobile-note-form {
+ --pkm-note-form-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
+ --pkm-note-form-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
+ position:absolute!important;inset:auto!important;top:var(--pkm-note-form-safe-top)!important;left:0!important;
+ width:100%!important;max-width:100%!important;min-width:0!important;
+ height:calc(100% - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
+ max-height:calc(100% - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
+ min-height:0;margin:0!important;padding:0!important;display:flex;flex-direction:column;overflow:hidden;
+ border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--background-primary,#fff)!important;
+}
+body.is-mobile .pkm-mobile-note-form > :is(.modal-header,.modal-close-button,.modal-header-button) {display:none!important;}
+body.is-mobile .pkm-mobile-note-form > .pkm-mobile-note-form-header {
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;min-height:61px;
+ padding:8px 16px;border-bottom:1px solid var(--background-modifier-border);
+ padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+ padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .pkm-mobile-note-form-header h3 {flex:1;min-width:0;margin:0;text-align:right;font-size:var(--h2-size,1.5em);font-weight:600;line-height:1.3;}
+body.is-mobile .pkm-mobile-note-form-back {
+ flex:0 0 44px;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;
+ margin:0;padding:8px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);box-shadow:none;color:var(--text-normal);background:var(--background-primary);
+}
+body.is-mobile .pkm-mobile-note-form-back svg {width:22px;height:22px;}
+body.is-mobile .pkm-mobile-note-form > .modal-content.pkm-mobile-note-form-body {
+ flex:1 1 0;min-height:0;max-height:none!important;overflow:auto;margin:0;padding:12px 16px;overscroll-behavior:contain;
+ padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+ padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .pkm-mobile-note-form-body > :not(.vnt-note-tree) {flex-shrink:0;}
+body.is-mobile .pkm-mobile-note-form-body :is(.vnt-note-title-input,.vnt-note-search,.vtn-move-search) {
+ box-sizing:border-box;width:100%;min-height:44px;font-size:16px;padding:8px 10px;
+ border:1px solid var(--text-muted,#666)!important;border-radius:8px!important;box-shadow:none!important;
+}
+body.is-mobile .pkm-mobile-note-form .modal-content .vnt-note-tree {flex:1 0 96px;height:clamp(96px,32dvh,300px);min-height:96px;max-height:300px;}
+body.is-mobile .pkm-mobile-note-form-footer {
+ flex:0 0 auto;padding:8px 16px 16px;border-top:1px solid var(--background-modifier-border);background:var(--background-primary,#fff);
+ padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+ padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .pkm-mobile-note-form-footer form {width:100%;margin:0;}
+body.is-mobile .pkm-mobile-note-form-footer :is(.ovn-modal-actions,.vtn-new-folder-actions) {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin:0;}
+body.is-mobile .pkm-mobile-note-form-footer button {min-height:44px;font:inherit;}
+body.is-mobile .pkm-mobile-note-form-footer [role="alert"] {margin:0 0 8px;max-height:80px;overflow:auto;overflow-wrap:anywhere;}
+body.is-mobile .pkm-mobile-note-form-footer [role="alert"]:empty,
+body.is-mobile .pkm-mobile-note-form-footer [role="alert"][hidden] {display:none!important;}
+body.is-mobile .modal-container:has(> .pkm-mobile-note-form) {background:var(--background-primary,#fff)!important;opacity:1!important;filter:none!important;backdrop-filter:none!important;box-shadow:none!important;}
+body.is-mobile .modal-container:has(> .pkm-mobile-note-form) > .modal-bg {visibility:hidden!important;}
+body.is-mobile .modal-container:has(> .pkm-mobile-note-form)::before,
+body.is-mobile .modal-container:has(> .pkm-mobile-note-form)::after {display:none!important;}
+
+/* Same phone form spacing and footer for notes and appointments. Only the
+   body scrolls; visualViewport sizing keeps actions above the keyboard. */
+body.is-mobile .modal-container > .modal.pkm-mobile-note-form {
+ top:calc(var(--pkm-form-viewport-top,0px) + var(--pkm-note-form-safe-top))!important;
+ height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
+ max-height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
+}
+body.is-mobile .modal.ec-event-edit-modal {
+ display:flex;flex-direction:column;
+ top:calc(var(--pkm-form-viewport-top,0px) + var(--ec-event-safe-top))!important;
+ height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
+ max-height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
+}
+body.is-mobile .modal :is(.pkm-mobile-note-form-header,.tk-event-mobile-header) {padding-block:16px;}
+body.is-mobile .modal.pkm-mobile-note-form > .modal-content.pkm-mobile-note-form-body,
+body.is-mobile .modal.ec-event-edit-modal > .modal-content {padding-top:16px;}
+body.is-mobile .tk-event-mobile-footer {
+ flex:0 0 auto;padding:8px 16px 16px;border-top:1px solid var(--background-modifier-border);background:var(--background-primary,#fff);
+ padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
+ padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
+}
+body.is-mobile .tk-event-mobile-footer .tk-form-actions {margin:0;gap:8px;flex-wrap:wrap;}
+body.is-mobile .tk-event-mobile-footer .tk-form-status {max-height:80px;overflow:auto;overflow-wrap:anywhere;margin:0 0 8px;}
+body.is-mobile .tk-event-mobile-footer .tk-form-status:empty {display:none;}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button {
+ min-height:44px;font:inherit;padding:6px 12px;border-radius:var(--button-radius,8px);box-shadow:none;
+}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button:not(.mod-cta) {
+ background:var(--interactive-normal,var(--background-secondary));color:var(--text-normal);border:1px solid var(--background-modifier-border);
+}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button.mod-cta {
+ background-color:#d6e8fb!important;border:1px solid #9bbfe4!important;color:#164977!important;box-shadow:none!important;
+}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button.mod-cta:hover:not(:disabled) {background-color:#c4dcf6!important;border-color:#8bb7df!important;}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button.mod-cta:active:not(:disabled) {background-color:#b4d1f1!important;}
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) button:disabled {opacity:.55;cursor:default;}
+/* Programmatic focus belongs to the page shell, without a new modal frame.
+   Interactive children retain their own visible keyboard focus indicators. */
+body.is-mobile :is(.modal.pkm-mobile-note-form,.modal.ec-event-edit-modal):focus {outline:none;}
+
+/* Shared defaults: keep long paths and the two explicit legacy choices usable. */
+.pkm-suite-shared-defaults .setting-item { flex-wrap: wrap; gap: 12px; }
+.pkm-suite-shared-defaults .setting-item-info { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+.pkm-suite-shared-defaults .setting-item-control { flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pkm-suite-shared-defaults select { max-width: 100%; min-width: 0; }
+.pkm-suite-shared-defaults input[type="number"] { width: 100px; }
+body.is-mobile .pkm-suite-shared-defaults .setting-item-control { flex: 1 1 100%; justify-content: flex-start; }
+
+/* Desktop placeholders stay distinct from entered text throughout the app. */
+body.pkm-suite-font-profile:not(.is-mobile) :is(input,textarea)::placeholder {
+  color:var(--text-faint)!important;
+  opacity:.7!important;
+}
+
+/* The code field scrolls independently; common dialog actions stay visible. */
+.pkm-suite-css-editor .pkm-css-presets{display:flex;flex-wrap:wrap;gap:8px;}
+.pkm-suite-css-editor .pkm-suite-css-input{height:45vh;min-height:180px;margin-top:12px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);overflow:hidden;}
+.pkm-suite-css-editor .cm-editor{height:100%;background:var(--background-primary);color:var(--text-normal);font-size:var(--font-ui-small,14px);}
+.pkm-suite-css-editor .cm-scroller{font-family:var(--font-monospace,monospace);line-height:1.5;overflow:auto;overscroll-behavior:contain;}
+.pkm-suite-css-editor .cm-content{min-height:100%;padding:8px 0;}
+.pkm-suite-css-editor .cm-gutters{background:var(--background-secondary);color:var(--text-muted);border-color:var(--background-modifier-border);}
+.pkm-suite-css-editor .cm-cursor{border-left-color:var(--text-normal);}
+.pkm-suite-css-editor .cm-editor.cm-focused .cm-selectionBackground,.pkm-suite-css-editor .cm-selectionBackground{background:var(--text-selection)!important;}
+.pkm-suite-css-editor .pkm-dialog-body{min-height:0;}
+body.is-mobile .pkm-suite-css-editor .pkm-suite-css-input{height:40dvh;min-height:120px;}
+
+/* Give descriptions their own line when controls need room to wrap. */
+.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
+  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
+) {
+  display: flex;
+  flex-flow: row wrap;
+  gap: 8px 12px;
+}
+.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
+  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
+) > .setting-item-info {
+  display: contents;
+}
+.pkm-suite-settings-content .setting-item:has(> .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button))
+> .setting-item-info:has(> .setting-item-description:not(:empty)) > .setting-item-name {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
+  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
+) > .setting-item-control {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+.pkm-suite-settings-content .setting-item:has(> .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button))
+> .setting-item-info > .setting-item-description:not(:empty) {
+  flex: 1 1 100%;
+  order: 1;
+  min-width: 0;
+}
+.pkm-suite-settings-content .setting-item-info > :is(.setting-item-name, .setting-item-description) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+.pkm-suite-settings-content .setting-item-control > :is(input, textarea, select, button) {
+  min-width: 0;
+  max-width: 100%;
+}

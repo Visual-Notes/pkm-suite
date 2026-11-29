@@ -1,0 +1,452 @@
+'use strict';
+// Shared asset ownership service extracted from the Suite's VN/VTN/LMS sources.
+// Ports retain native file identity and the acquiring module's Notice implementation.
+// Per-app coordinator key, reference counting and all safety checks are unchanged.
+module.exports = function assetOwnership({TFile,TFolder,Notice}) {
+const EXCLUSIVE_ASSET_COORDINATOR_KEY = '__exclusiveNoteAssets_20261103_v1';
+function exclusiveSafePath(path) {
+  return typeof path === 'string' && !!path && !path.startsWith('/') &&
+    !path.includes('\\') && !/[\0\r\n]/.test(path) &&
+    path.split('/').every(part => !!part && part !== '.' && part !== '..' &&
+      part !== '.trash' && part !== '.obsidian');
+}
+function exclusiveNormalize(path) {
+  if (typeof path !== 'string' || !path || path.includes('\\') || /[\0\r\n]/.test(path)) return null;
+  const parts = [];
+  for (const part of path.replace(/^\/+/, '').split('/')) {
+    if (part === '.' || part === '') continue;
+    if (part === '..') { if (!parts.length) return null; parts.pop(); }
+    else parts.push(part);
+  }
+  const candidate = parts.join('/');
+  return exclusiveSafePath(candidate) ? candidate : null;
+}
+function exclusiveLinkValue(raw) {
+  if (typeof raw !== 'string') return null;
+  let path = raw.trim();
+  if (!path || /^(?:[a-z][\w+.-]*:|\/\/|#)/i.test(path)) return null;
+  try { path = decodeURIComponent(path); } catch (_) { return null; }
+  return path;
+}
+function exclusiveResolve(app, note, raw, syntax='wiki') {
+  const value=exclusiveLinkValue(raw);
+  if(!value)return null;
+  const parent=note.path.includes('/') ? note.path.slice(0,note.path.lastIndexOf('/')) : '';
+  const vaultPath=exclusiveNormalize(value);
+  const relativePath=value.startsWith('/') ? null :
+    exclusiveNormalize((parent ? parent + '/' : '') + value);
+  const localAssetPath=value.includes('/') ? null :
+    exclusiveNormalize((parent ? parent + '/' : '') + '_assets/' + value);
+  // Markdown, HTML and CSS URLs are relative to the source note. Wiki links
+  // generally use the Obsidian resolver or vault paths. Do not mistake a
+  // root _assets/file.jpg for the sibling X/_assets/file.jpg of X/Note.md.
+  const relativeFirst=syntax!=='wiki' || value.startsWith('./') ||
+    value.startsWith('../') || value.startsWith('_assets/');
+  const order=relativeFirst ? [relativePath,vaultPath,localAssetPath] :
+    [vaultPath,localAssetPath,relativePath];
+  let file=null;
+  // For wiki links, Obsidian's resolver is authoritative for shortest-path
+  // links, *unless* the value is an explicitly relative path.
+  if(syntax==='wiki' && !value.startsWith('./') && !value.startsWith('../') &&
+      typeof app.metadataCache?.getFirstLinkpathDest==='function') {
+    try {file=app.metadataCache.getFirstLinkpathDest(value,note.path);}catch(_){/* not indexed */}
+  }
+  if(!(file instanceof TFile))for(const path of order) {
+    const candidate=path && app.vault.getAbstractFileByPath(path);
+    if(candidate instanceof TFile){file=candidate;break;}
+  }
+  if(!(file instanceof TFile) && typeof app.metadataCache?.getFirstLinkpathDest==='function') {
+    try {file=app.metadataCache.getFirstLinkpathDest(value,note.path);}catch(_){/* unresolved */}
+  }
+  if(!(file instanceof TFile) || file.extension?.toLowerCase()==='md' ||
+      !exclusiveSafePath(file.path) || /\.(?:base|canvas)$/i.test(file.name))return null;
+  return file;
+}
+function exclusivePathInNote(notePath, assetPath) {
+  const a = notePath.split('/').slice(0,-1), b = assetPath.split('/');
+  while (a.length && b.length && a[0] === b[0]) { a.shift(); b.shift(); }
+  return [...a.map(()=>'..'), ...b].join('/');
+}
+function exclusiveEncoded(path) {
+  return path.split('/').map(part => part === '..' ? '..' : encodeURIComponent(part).replace(/[!'()*]/g,
+    c => '%' + c.charCodeAt(0).toString(16).toUpperCase())).join('/');
+}
+// Return source spans of the LINK TARGET, rather than replacing rendered blocks,
+// aliases, titles, #subpaths, YAML property names or surrounding Markdown.
+function exclusiveReferences(app, note, text) {
+  const references = [], used = new Set();
+  const fences = [];
+  const lines = /[^\n]*(?:\n|$)/g;
+  let line, inside = null;
+  while ((line = lines.exec(text)) && line[0]) {
+    const body = line[0].replace(/\r?\n$/, '');
+    const fence = /^\s*(?:>\s*)?(`{3,}|~{3,})/.exec(body);
+    if (inside) {
+      fences.push([line.index, line.index + body.length]);
+      if (fence && fence[1][0] === inside[0] && fence[1].length >= inside.length) inside = null;
+    } else if (fence) { inside = fence[1]; fences.push([line.index, line.index + body.length]); }
+  }
+  const opaque = [...fences];
+  const comments = /<!--[\s\S]*?-->/g;
+  let region;
+  while ((region=comments.exec(text))) opaque.push([region.index,region.index+region[0].length]);
+  const inline = /(?<!`)`(?!`)[^`\r\n]*`(?!`)/g;
+  while ((region=inline.exec(text))) opaque.push([region.index,region.index+region[0].length]);
+  const inCode = start => opaque.some(([a,b]) => start >= a && start < b);
+  const add = (value, start, end, syntax) => {
+    if (start < 0 || end > text.length || end <= start || inCode(start) || used.has(start)) return;
+    const file = exclusiveResolve(app,note,value,syntax);
+    if (!file) return;
+    used.add(start);
+    references.push({file, start, end, old:text.slice(start,end), syntax});
+  };
+  let match;
+  const wiki = /!?\[\[([^\]\r\n]+)\]\]/g;
+  while ((match=wiki.exec(text))) {
+    const raw=match[1], target=raw.split(/[|#]/,1)[0];
+    if (target) add(target,match.index+match[0].indexOf(raw),
+      match.index+match[0].indexOf(raw)+target.length,'wiki');
+  }
+  const markdown = /!?\[[^\]\r\n]*\]\(\s*(<[^>\r\n]+>|[^\s)]+)(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'))?\s*\)/g;
+  while ((match=markdown.exec(text))) {
+    const raw=match[1], angled=raw.startsWith('<');
+    const body=angled?raw.slice(1,-1):raw, target=body.split('#',1)[0];
+    const start=match.index+match[0].indexOf(raw)+(angled?1:0);
+    if (target) add(target,start,start+target.length,'uri');
+  }
+  const html = /\b(?:src|href|poster|data)\s*=\s*(["'])([^"'\r\n]+)\1/gi;
+  while ((match=html.exec(text))) {
+    const target=match[2].split('#',1)[0];
+    const start=match.index+match[0].lastIndexOf(match[2]);
+    if (target) add(target,start,start+target.length,'uri');
+  }
+  // Reference-style Markdown links are not part of the inline-link regex.
+  const definitions = /^[ \t]{0,3}\[[^\]\r\n]+\]:[ \t]*(<[^>\r\n]+>|[^\s\r\n]+)/gm;
+  while ((match=definitions.exec(text))) {
+    const raw=match[1], angled=raw.startsWith('<');
+    const target=(angled?raw.slice(1,-1):raw).split('#',1)[0];
+    const start=match.index+match[0].lastIndexOf(raw)+(angled?1:0);
+    if(target)add(target,start,start+target.length,'uri');
+  }
+  const cssUrls = /\burl\([ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^()\s\r\n]+))[ \t]*\)/gi;
+  while ((match=cssUrls.exec(text))) {
+    const raw=match[1]||match[2]||match[3];
+    const target=raw.split('#',1)[0];
+    const start=match.index+match[0].indexOf(raw);
+    if(target)add(target,start,start+target.length,'uri');
+  }
+  // HTML responsive images can mention several files in one srcset attribute.
+  const srcsets=/\bsrcset\s*=\s*(["'])([^"'\r\n]+)\1/gi;
+  while ((match=srcsets.exec(text))) {
+    const base=match.index+match[0].lastIndexOf(match[2]);
+    const segments=match[2].split(',');
+    let cursor=0;
+    for(const segment of segments){
+      const token=/^\s*(\S+)/.exec(segment);
+      if(token){
+        const raw=token[1], target=raw.split('#',1)[0];
+        const start=base+cursor+segment.indexOf(raw);
+        if(target)add(target,start,start+target.length,'uri');
+      }
+      cursor+=segment.length+1;
+    }
+  }
+  const yaml = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
+  if (yaml) {
+    const offset=yaml[0].indexOf(yaml[1]);
+    const property=/^([ \t]*(?:cover|image|thumbnail|banner|poster|audio|attachment|file)[ \t]*:[ \t]*["']?)([^"'\s#\r\n]+)(?:["']?)[ \t]*$/gmi;
+    while ((match=property.exec(yaml[1]))) {
+      const start=offset+match.index+match[1].length;
+      add(match[2],start,start+match[2].length,'yaml');
+    }
+  }
+  return references;
+}
+function exclusiveIndexAdd(index, path, files) {
+  for (const asset of files) {
+    if (!index.has(asset)) index.set(asset,new Set());
+    index.get(asset).add(path);
+  }
+}
+function exclusiveIndexRemove(index, path, files) {
+  for (const asset of files || []) {
+    const users=index.get(asset);
+    if (!users) continue;
+    users.delete(path);
+    if (!users.size) index.delete(asset);
+  }
+}
+function exclusiveOpenEditor(app, path, stored) {
+  const leaves=app.workspace?.getLeavesOfType?.('markdown') || [];
+  const views=leaves.map(leaf=>leaf?.view).filter(view=>view?.file?.path===path);
+  if (!views.length) return {view:null};
+  if (views.length !== 1) return {error:'Notiz ist in mehreren Editoren geöffnet'};
+  const view=views[0];
+  if (typeof view.editor?.getValue !== 'function' ||
+      typeof view.editor?.replaceRange !== 'function' ||
+      typeof view.editor?.offsetToPos !== 'function' ||
+      typeof view.save !== 'function' ||
+      view.editor.getValue()!==stored) return {error:'Notiz hat noch ungespeicherte Editoränderungen'};
+  return {view};
+}
+async function exclusiveTarget(app, note, source, allocated) {
+  const parent=note.path.includes('/') ? note.path.slice(0,note.path.lastIndexOf('/')) : '';
+  const folder=parent ? parent + '/_assets' : '_assets';
+  const basename=source.name.replace(/\.[^.]+$/,'');
+  const ext=source.name.slice(basename.length);
+  const noteSlug=note.basename.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,36) || 'Notiz';
+  for (let count=1;count<=10000;count++) {
+    const suffix=String(count).padStart(3,'0');
+    const name=`${basename}--${noteSlug}-${suffix}${ext}`;
+    const candidate=folder+'/'+name;
+    if (!exclusiveSafePath(candidate)) throw new Error('Ungültiger Zielpfad');
+    if (!allocated.has(candidate) && !app.vault.getAbstractFileByPath(candidate) &&
+        !(await app.vault.adapter.exists(candidate))) {
+      allocated.add(candidate);
+      return {folder,path:candidate};
+    }
+  }
+  throw new Error('Kein freier Dateiname für Asset-Kopie');
+}
+function exclusiveCoordinator(app) {
+  const store={app, refs:0, ready:false, disposed:false, index:new Map(),
+    byNote:new Map(), queued:new Set(), failures:new Map(), queue:Promise.resolve(), timer:null, listeners:[]};
+  const noteFile = path => {
+    const f=app.vault.getAbstractFileByPath(path);
+    return f instanceof TFile && f.extension?.toLowerCase()==='md' && exclusiveSafePath(f.path) ? f : null;
+  };
+  const refresh = (path, refs) => {
+    exclusiveIndexRemove(store.index,path,store.byNote.get(path));
+    const assets=new Set(refs.map(r=>r.file.path));
+    store.byNote.set(path,assets);
+    exclusiveIndexAdd(store.index,path,assets);
+  };
+  store.scan=async()=>{
+    const nextIndex=new Map(), nextByNote=new Map();
+    const notes=app.vault.getMarkdownFiles().filter(n=>exclusiveSafePath(n.path));
+    const readErrors=[];
+    for(let i=0;i<notes.length;i+=12) {
+      const rows=await Promise.all(notes.slice(i,i+12).map(async note=>{
+        try {
+          const text=await app.vault.read(note);
+          return {path:note.path, files:new Set(exclusiveReferences(app,note,text).map(r=>r.file.path))};
+        } catch(error) {
+          readErrors.push(note.path);
+          console.warn('[Asset-Eigentum] Notiz konnte nicht erfasst werden:',note.path,error);
+          return null;
+        }
+      }));
+      for(const row of rows) if(row) {
+        nextByNote.set(row.path,row.files);
+        exclusiveIndexAdd(nextIndex,row.path,row.files);
+      }
+    }
+    if(readErrors.length)throw new Error(`${readErrors.length} Markdown-Notizen konnten nicht gelesen werden. Keine unvollständige Asset-Eigentumskarte verwenden.`);
+    store.index=nextIndex;store.byNote=nextByNote;
+    return [...nextIndex].filter(([,users])=>users.size>1);
+  };
+  store.repair=async(path)=>{
+    const note=noteFile(path);
+    if (!note) {exclusiveIndexRemove(store.index,path,store.byNote.get(path));store.byNote.delete(path);return 0;}
+    const before=await app.vault.read(note);
+    const refs=exclusiveReferences(app,note,before);
+    const conflicts=new Map();
+    for(const ref of refs) {
+      const users=store.index.get(ref.file.path);
+      if(users && [...users].some(other=>other!==path)) {
+        if(!conflicts.has(ref.file.path)) conflicts.set(ref.file.path,[]);
+        conflicts.get(ref.file.path).push(ref);
+      }
+    }
+    if (!conflicts.size) { refresh(path,refs);store.failures.delete(path);return 0; }
+    const editor=exclusiveOpenEditor(app,path,before);
+    if(editor.error) throw new Error(editor.error);
+    const allocated=new Set(), copies=[], replacements=[];
+    for(const [sourcePath,links] of conflicts) {
+      const file=app.vault.getAbstractFileByPath(sourcePath);
+      if(!(file instanceof TFile) || file!==links[0].file)throw new Error('Quellanhang ist nicht mehr vorhanden');
+      const dest=await exclusiveTarget(app,note,file,allocated);
+      copies.push({source:file, sourcePath, ...dest});
+      for(const link of links) replacements.push({...link,
+        replacement:link.syntax==='wiki' ? dest.path :
+          exclusiveEncoded(exclusivePathInNote(note.path,dest.path))});
+    }
+    // Revalidate every source span before creating ANY file.
+    if(await app.vault.read(note)!==before || app.vault.getAbstractFileByPath(path)!==note)
+      throw new Error('Notiz hat sich während der Prüfung verändert');
+    for(const edit of replacements)if(before.slice(edit.start,edit.end)!==edit.old)
+      throw new Error('Verknüpfungsposition ist nicht mehr aktuell');
+    const final=replacements.sort((a,b)=>b.start-a.start)
+      .reduce((value,edit)=>value.slice(0,edit.start)+edit.replacement+value.slice(edit.end),before);
+    const created=[];
+    try {
+      for(const copy of copies) {
+        if(app.vault.getAbstractFileByPath(copy.sourcePath)!==copy.source)
+          throw new Error('Quellanhang wurde während des Kopierens ersetzt');
+        const content=await app.vault.readBinary(copy.source);
+        if(!content?.byteLength)throw new Error(`Anhang konnte nicht gelesen werden: ${copy.sourcePath}`);
+        const folder=app.vault.getAbstractFileByPath(copy.folder);
+        if(!folder) {
+          try { await app.vault.createFolder(copy.folder); } catch(error) {
+            if(!app.vault.getAbstractFileByPath(copy.folder)) throw error;
+          }
+        } else if(!(folder instanceof TFolder)) throw new Error('Der _assets-Pfad ist keine Mappe');
+        if(app.vault.getAbstractFileByPath(copy.path) || await app.vault.adapter.exists(copy.path))
+          throw new Error('Asset-Zieldatei inzwischen vorhanden');
+        const written=await app.vault.createBinary(copy.path,content);
+        created.push(written);
+        const verified=await app.vault.readBinary(written);
+        const originalBytes=new Uint8Array(content), copyBytes=new Uint8Array(verified);
+        if(!(written instanceof TFile)||written.path!==copy.path ||
+           copyBytes.length!==originalBytes.length || copyBytes.some((v,i)=>v!==originalBytes[i]))
+          throw new Error('Asset-Kopie konnte nicht bytegenau überprüft werden');
+      }
+      if(editor.view) {
+        const checked=exclusiveOpenEditor(app,path,before);
+        if(checked.error || checked.view!==editor.view || await app.vault.read(note)!==before)
+          throw new Error('Editor wurde während der Asset-Kopie geändert');
+        for(const edit of replacements) {
+          if(checked.view.editor.getValue().slice(edit.start,edit.end)!==edit.old)
+            throw new Error('Editor-Verknüpfung inzwischen geändert');
+          checked.view.editor.replaceRange(edit.replacement,
+            checked.view.editor.offsetToPos(edit.start),checked.view.editor.offsetToPos(edit.end));
+        }
+        if(checked.view.editor.getValue()!==final)
+          throw new Error('Editor-Aktualisierung konnte nicht geprüft werden');
+        await checked.view.save();
+        if(await app.vault.read(note)!==final)
+          throw new Error('Asset-Verknüpfungen konnten nicht verifiziert gespeichert werden');
+      } else {
+        if(typeof app.vault.process!=='function') throw new Error('Vault.process nicht verfügbar');
+        await app.vault.process(note,current=>{
+          if(current!==before)throw new Error('Notiz wurde während der Kopie verändert');
+          return final;
+        });
+      }
+    } catch(error) {
+      // A failed editor save can leave an unsaved document pointing to copies:
+      // never delete created files unless BOTH persisted and live source still
+      // equal the original. User content always wins over orphan prevention.
+      const saved=await app.vault.read(note).catch(()=>null);
+      const live=exclusiveOpenEditor(app,path,before);
+      if(saved===before && !live.error) {
+        for(const f of created.reverse()) {
+          try {if(app.vault.getAbstractFileByPath(f.path)===f)await app.vault.delete(f);}catch(_){/* retain, never risk user data */}
+        }
+      }
+      throw error;
+    }
+    refresh(path,exclusiveReferences(app,note,final));
+    store.failures.delete(path);
+    return copies.length;
+  };
+  store.process=async(path)=>{
+    if(store.disposed)return;
+    try {await store.repair(path);} catch(error) {
+      const message=error?.message || String(error);
+      if(store.failures.get(path)!==message) {
+        store.failures.set(path,message);
+        console.warn('[Asset-Eigentum] Automatische Kopie nicht möglich:',path,error);
+        new Notice(`Asset-Eigentum: ${path} – ${message}. Unter „Übersicht“ prüfen.`,9000);
+      }
+    }
+  };
+  store.drain=async()=>{
+    while(store.ready && !store.disposed && store.queued.size) {
+      const path=store.queued.values().next().value;
+      store.queued.delete(path);
+      await store.process(path);
+    }
+  };
+  store.enqueue=(path)=>{
+    if(!path || !exclusiveSafePath(path) || store.disposed)return;
+    store.queued.add(path);
+    if(!store.ready || store.timer!==null)return;
+    store.timer=setTimeout(()=>{
+      store.timer=null;
+      store.queue=store.queue.then(()=>store.drain()).catch(error=>console.error('[Asset-Eigentum]',error));
+    },250);
+  };
+  store.audit=(repair=false)=>{
+    // Manual audits/repairs and automatic event processing share one queue.
+    if(store.timer!==null){clearTimeout(store.timer);store.timer=null;}
+    const action=store.queue.then(async()=>{
+      await store.initialScan;
+      if(!store.ready)throw new Error('Initialprüfung unvollständig');
+      const duplicates=await store.scan();
+      if(!repair)return {before:duplicates.length,links:duplicates.reduce((n,[,users])=>n+users.size,0),fixed:0,problems:[]};
+      const changed=new Set(),problems=[];
+      // Preserve the alphabetical first referencing note's physical asset.
+      for(const [,users] of duplicates)for(const path of [...users].sort().slice(1))changed.add(path);
+      let fixed=0;
+      for(const path of [...changed].sort()) {
+        try {fixed+=await store.repair(path);}catch(error){problems.push(`${path}: ${error.message}`);}
+      }
+      await store.scan();
+      return {before:duplicates.length,remaining:[...store.index].filter(([,users])=>users.size>1).length,fixed,problems};
+    });
+    store.queue=action.then(()=>store.drain()).catch(error=>console.error('[Asset-Eigentum] Audit fehlgeschlagen:',error));
+    return action;
+  };
+  const ref1=app.vault.on('modify',file=>{
+    if(file instanceof TFile && file.extension?.toLowerCase()==='md')store.enqueue(file.path);
+  });
+  const ref2=app.vault.on('create',file=>{
+    if(file instanceof TFile && file.extension?.toLowerCase()==='md')store.enqueue(file.path);
+  });
+  const ref3=app.vault.on('delete',file=>{
+    if(file instanceof TFile && file.extension?.toLowerCase()==='md')store.enqueue(file.path);
+  });
+  const ref4=app.vault.on('rename',(file,oldPath)=>{
+    const renamedFolder=file instanceof TFolder;
+    // Obsidian's fileManager.renameFile and VTN folder moves preserve the
+    // identity of the note: a moved note must NEVER look like a second owner.
+    // Rebase all cached ownership keys synchronously, before delayed modify
+    // events caused by Obsidian's automatic Markdown link updates arrive.
+    const rebase=path => {
+      if(path===oldPath)return file.path;
+      if(renamedFolder && path.startsWith(oldPath+'/'))return file.path+path.slice(oldPath.length);
+      return path;
+    };
+    const noteRows=[...store.byNote].map(([path,assets])=>[rebase(path),new Set([...assets].map(rebase))]);
+    store.byNote=new Map(noteRows);
+    const rebased=new Map();
+    for(const [path,assets] of noteRows)exclusiveIndexAdd(rebased,path,assets);
+    store.index=rebased;
+    if(renamedFolder) {
+      for(const path of store.byNote.keys())if(path===file.path || path.startsWith(file.path+'/'))store.enqueue(path);
+    } else if(file instanceof TFile && file.extension?.toLowerCase()==='md')store.enqueue(file.path);
+    // Any pending old-path processing must not try to restore an already
+    // renamed note. Replace it with the new path before the queue runs.
+    store.queued=new Set([...store.queued].map(rebase));
+  });
+  store.listeners=[ref1,ref2,ref3,ref4];
+  store.initialScan=store.scan().then(duplicates=>{
+    store.ready=true;
+    if(duplicates.length)
+      new Notice(`Asset-Eigentum: ${duplicates.length} bestehende Mehrfachverknüpfungen gefunden. Unter „Übersicht“ prüfen und reparieren.`,9500);
+    if(store.queued.size)store.enqueue([...store.queued][0]);
+  }).catch(error=>{
+    console.warn('[Asset-Eigentum] Initialprüfung fehlgeschlagen. Automatische Kopien deaktiviert.',error);
+    new Notice('Asset-Eigentum: Initialprüfung fehlgeschlagen – bitte Vault und Obsidian prüfen.',9000);
+  });
+  return store;
+}
+function exclusiveInstall(plugin) {
+  const app=plugin.app;
+  if(!app[EXCLUSIVE_ASSET_COORDINATOR_KEY])
+    Object.defineProperty(app,EXCLUSIVE_ASSET_COORDINATOR_KEY,{value:exclusiveCoordinator(app),configurable:true});
+  const store=app[EXCLUSIVE_ASSET_COORDINATOR_KEY];
+  store.refs++;
+  plugin.register(()=>{
+    if(--store.refs>0)return;
+    store.disposed=true;
+    if(store.timer!==null)clearTimeout(store.timer);
+    for(const ref of store.listeners)app.vault.offref(ref);
+    if(app[EXCLUSIVE_ASSET_COORDINATOR_KEY]===store)delete app[EXCLUSIVE_ASSET_COORDINATOR_KEY];
+  });
+  return store;
+}
+
+return {exclusiveInstall,exclusiveReferences,EXCLUSIVE_ASSET_COORDINATOR_KEY};
+};

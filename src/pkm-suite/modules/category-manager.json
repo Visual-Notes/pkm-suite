@@ -1,0 +1,9 @@
+{
+  "id": "category-manager",
+  "name": "Category Manager",
+  "version": "0.2.53",
+  "minAppVersion": "1.4.0",
+  "description": "Abhängige CAT/SUB-Mehrfachauswahl mit zentralem Katalog und sicherer Frontmatter-Bearbeitung.",
+  "author": "Michael Singer",
+  "isDesktopOnly": false
+}
