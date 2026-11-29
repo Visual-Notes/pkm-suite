@@ -25,7 +25,7 @@ YouTube-Vorschauen laden Bilder von `i.ytimg.com`. Für die Videowiedergabe verb
 Run from the repository root using Node.js:
 
 ```sh
-npm ci --prefix tests/runtime
+npm ci
 npm run build
 ```
 
