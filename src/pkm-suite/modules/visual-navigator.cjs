@@ -10728,6 +10728,7 @@ class VisualNavigatorView extends ItemView {
         const file=this.app.vault.getAbstractFileByPath(path);
         const hasCover=!!noteCoverProperty(file?this.app.metadataCache.getFileCache(file)?.frontmatter:null)?.value;
         return [
+          { title: uiText('collections.renameNote'), icon: 'pencil', run: () => this.plugin.promptNoteRename(file) },
           { title: uiText('collections.duplicateNote'), icon: 'copy-plus',
             run: () => this.plugin.duplicateNote(path, collectionId) },
           { title: hasCover?uiText("ui.modify-the-thumbnail"):uiText("ui.preparation-of-the-preview"), icon: 'image-plus',
@@ -11344,13 +11345,16 @@ class VisualNavigatorView extends ItemView {
           this.showSelectedCardMenu(event);
           return;
         }
+        const mobile = vnIsMobile();
+        const openDialog = { title: uiText('ui.open-in-editor-dialog'), icon: 'panel-top',
+          run: () => this.plugin.openNoteInModal(file, this.visibleCardPaths, mobile ? this : null) };
+        const openTab = { title: uiText('ui.open-in-tab'), icon: 'file-pen', run: () => this.plugin.openNote(file) };
+        const opensInTab = !mobile && this.plugin.store.data.noteCardOpenMode === 'tab';
         this.showActionMenu(event, [
-          { title: uiText("calendar.openNote"), icon: 'file-text', run: () => this.plugin.openNoteFromCard(file, this.visibleCardPaths) },
-          ...(this.plugin.store.data.noteCardOpenMode === 'modal'
-            ? [{ title: uiText("ui.open-in-editor"), icon: 'file-pen', run: () => this.plugin.openNote(file) }]
-            : [{ title: uiText("ui.open-in-editor-dialog"), icon: 'panel-top', run: () => this.plugin.openNoteInModal(file, this.visibleCardPaths) }]),
+          ...(opensInTab ? [openTab, openDialog] : [openDialog, openTab]),
           { title: uiText("ui.note-information"), icon: 'info', run: () => this.showCardInfo(file.path, current.id) },
           { title: uiText("ui.edit-properties"), icon: 'list-checks', run: () => this.editCardProperties(file.path) },
+          { title: uiText('collections.renameNote'), icon: 'pencil', run: () => this.plugin.promptNoteRename(file) },
           { title: uiText('collections.duplicateNote'), icon: 'copy-plus', run: () => this.plugin.duplicateNote(file.path, current.id) },
           { title: uiText("ui.move-note"), icon: 'folder-input', run: () => this.moveCardFile(file.path) },
           { title: uiText("ui.move-note-to-trash-2"), icon: 'trash-2',
@@ -12480,14 +12484,7 @@ class VnNativeEditorModal extends Modal {
     this.updateTitleRenameAvailability();
     const rename = () => {
       if (this.closed || this.navigationBusy || !vnIsMarkdownFile(this.file) || this.leaf?.view?.getMode?.() !== 'source') return;
-      if (typeof this.app.fileManager?.promptForFileRename !== 'function') {
-        new Notice(uiText("ui.renaming-is-unavailable-in-this-version-of"));
-        return;
-      }
-      void Promise.resolve(this.app.fileManager.promptForFileRename(this.file)).catch(error => {
-        console.error(PLUGIN_TAG, 'Umbenennen konnte nicht geöffnet werden:', error);
-        new Notice(uiText("ui.could-not-open-the-rename-dialog"));
-      });
+      void this.plugin.promptNoteRename(this.file);
     };
     title.addEventListener('click', rename);
     title.addEventListener('keydown', event => {
@@ -13630,6 +13627,23 @@ class VisualNavigatorPlugin extends Plugin {
   async setNoteCoverFromImage(notePath,imagePath) {
     await this.suiteAssertCurrent?.();
     return assignVaultNoteCover(this.app,this,notePath,imagePath);
+  }
+
+  async promptNoteRename(file) {
+    if (!vnIsMarkdownFile(file) || this.app.vault.getAbstractFileByPath(file.path) !== file) {
+      new Notice(uiText('ui.this-markdown-note-no-longer-exists'));
+      return;
+    }
+    if (typeof this.app.fileManager?.promptForFileRename !== 'function') {
+      new Notice(uiText('ui.renaming-is-unavailable-in-this-version-of'));
+      return;
+    }
+    try {
+      await this.app.fileManager.promptForFileRename(file);
+    } catch (error) {
+      console.error(PLUGIN_TAG, 'Umbenennen konnte nicht geöffnet werden:', error);
+      new Notice(uiText('ui.could-not-open-the-rename-dialog'));
+    }
   }
 
   duplicateNote(path, collectionId) {
