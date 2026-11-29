@@ -68,6 +68,22 @@
   transform: none;
   z-index: 2;
 }
+.metadata-properties-heading:has(> .cmgr-inline-trigger-host) {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  max-width: 100%;
+}
+.metadata-properties-heading > .cmgr-inline-trigger-host {
+  display: inline-flex;
+  /* Keep the button above Obsidian's click target for the fold heading. */
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
 .cmgr-inline-trigger-host > .cmgr-inline-trigger {
   display: inline-flex;
   align-items: center;

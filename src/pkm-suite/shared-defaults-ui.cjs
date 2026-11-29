@@ -80,6 +80,15 @@ function render(suite,root,{Setting,Modal,SuggestModal,TFile,TFolder,Notice},red
      openEditor(file);
     }catch(error){new Notice(errorText(error),10000);}
    }));
+   row.addButton(button=>button.setButtonText(t('defaults.restoreTemplate')).onClick(async()=>{
+    button.setDisabled(true);
+    try{
+     if(D.signature(suite.storage.data,key)!==expected)throw Error(t('defaults.selectionChanged'));
+     const file=await D.restoreStandardTemplate(suite.app.vault,TFolder,TFile);
+     await D.save(suite,key,file.path,expected);
+     redraw();
+    }catch(error){new Notice(errorText(error),10000);redraw();}
+   }));
    row.addButton(button=>button.setButtonText(t('defaults.clearTemplate')).setDisabled(!state.mixed&&state.value===null).onClick(()=>save(null,button)));
   }else if(key==='weblinkFolder'){
    row.addDropdown(dropdown=>{

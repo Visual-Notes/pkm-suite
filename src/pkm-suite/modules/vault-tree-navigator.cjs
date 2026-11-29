@@ -1,6 +1,6 @@
 'use strict';
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
-const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize}=require('../shared-defaults.cjs');
+const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
 const {expandWeblinkProperties,clearStaleWeblinkProperties}=require('../weblink-properties.cjs');
 
@@ -1185,7 +1185,7 @@ async function vtnReadNewNoteTemplate(vault, configuredPath) {
   const file = vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md')
     throw new Error(`Die Standardvorlage „${path}“ wurde nicht gefunden. Bitte unter PKM Suite → Voreinstellungen eine andere Vorlage wählen.`);
-  try { return await vault.read(file); }
+  try { return await readNoteTemplate(vault,file); }
   catch (_) { throw new Error(`Die Standardvorlage „${path}“ konnte nicht gelesen werden. Es wurde keine Notiz angelegt.`); }
 }
 
@@ -1468,7 +1468,7 @@ class VaultTreeNewNoteModal extends Modal {
       this.plugin.revealMovedEntry(path, false, this.sourceView);
       this.close();
       try {
-        if (await vtnTryOpenInVnModal(this.app,this.plugin,file)) {
+        if (await vtnTryOpenInVnModal(this.app,this.plugin,file,{newNote:true})) {
           this.working=false;
           this.createButton.disabled=false;
           return;
@@ -1557,7 +1557,7 @@ function vtnModalSiblingNotePaths(file) {
 // dependency. Markdown Weblink files use the same note modal; malformed
 // definitions retain native repair routing. Explicit modifier-key actions
 // remain native.
-async function vtnTryOpenInVnModal(app, plugin, file) {
+async function vtnTryOpenInVnModal(app, plugin, file, options) {
   if (plugin.settings.openWithVnModal !== true || !file?.extension) return false;
   const extension=file.extension.toLowerCase();
   const isMarkdown=extension==='md';
@@ -1583,7 +1583,7 @@ async function vtnTryOpenInVnModal(app, plugin, file) {
     // Without this list it cannot show its already implemented paging UI.
     // Media previews intentionally keep their original one-file behavior.
     const opened = isMarkdown
-      ? await openMethod.call(vn, file, vtnModalSiblingNotePaths(file))
+      ? await openMethod.call(vn, file, vtnModalSiblingNotePaths(file), null, options)
       : await openMethod.call(vn, file, plugin.suiteIndependentOpenModes === true);
     if (confirmedMedia && opened !== true) {
       new Notice(uiText("ui.pkm-suite-could-not-load-the-preview"), 6000);

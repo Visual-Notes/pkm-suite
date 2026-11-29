@@ -1195,7 +1195,7 @@ class CategoryManagerPlugin extends Plugin {
         for (const node of [...record.addedNodes, ...record.removedNodes]) {
           if (node.nodeType !== 1 || node.classList?.contains('cmgr-inline-panel') ||
               node.matches?.('.cmgr-inline-trigger-host[data-cmgr-single-shortcut]')) continue;
-          if (node.matches?.('.metadata-property, .metadata-properties, .metadata-container') ||
+          if (node.matches?.('.metadata-property, .metadata-properties, .metadata-container, .metadata-properties-heading') ||
               node.querySelector?.('.metadata-property')) {
             this.scheduleInlineMount();
             return;
@@ -1274,8 +1274,12 @@ class CategoryManagerPlugin extends Plugin {
       const target = entry.cat || entry.sub;
       if (!target) continue;
 
-      group.classList.add('cmgr-has-inline-trigger');
-      let host = group.querySelector(':scope > .cmgr-inline-trigger-host[data-cmgr-single-shortcut]');
+      const heading = group.closest('.lms-modal-editor-window')
+        ? group.closest('.metadata-container')?.querySelector(':scope > .metadata-properties-heading')
+        : null;
+      const placement = heading || group;
+      group.classList.toggle('cmgr-has-inline-trigger', !heading);
+      let host = placement.querySelector(':scope > .cmgr-inline-trigger-host[data-cmgr-single-shortcut]');
       if (!host) {
         host = target.ownerDocument.createElement('div');
         host.className = 'cmgr-inline-trigger-host';
@@ -1288,8 +1292,12 @@ class CategoryManagerPlugin extends Plugin {
         btn.type = 'button';
         btn.className = 'cmgr-inline-trigger';
         btn.dataset.cmgrSingleShortcut = 'true';
-        btn.textContent = 'CAT/SUB';
-        setCmgrAccessibleName(btn, uiText("ui.processing-categories-and-subcategories"));
+        const assignCategories = uiText("ui.assign-categories");
+        btn.textContent = heading ? assignCategories : 'CAT/SUB';
+        setCmgrAccessibleName(btn, heading ? assignCategories : uiText("ui.processing-categories-and-subcategories"));
+        if (heading) btn.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+        });
         btn.addEventListener('mousedown', (event) => event.stopPropagation());
         btn.addEventListener('click', (event) => {
           event.preventDefault();
@@ -1304,6 +1312,12 @@ class CategoryManagerPlugin extends Plugin {
         host.appendChild(btn);
       }
 
+      if (heading) {
+        if (host.parentElement !== heading) heading.appendChild(host);
+        keep.add(host);
+        keep.add(btn);
+        continue;
+      }
       if (host.parentElement !== group) {
         const addButton = group.querySelector(':scope > .metadata-add-button, :scope > .metadata-property-add-button, :scope > .metadata-add-button-container');
         if (addButton) group.insertBefore(host, addButton);

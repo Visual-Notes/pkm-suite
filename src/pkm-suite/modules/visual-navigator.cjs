@@ -1,6 +1,6 @@
 'use strict';
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
-const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize}=require('../shared-defaults.cjs');
+const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
 const {ModalToc}=require('../modal-toc.cjs');
 const {formatTitle,installCopyGuard}=require('../title-hyphenation.cjs');
@@ -1365,7 +1365,7 @@ async function vnReadNewNoteTemplate(vault, configuredPath) {
   const file = vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md')
     throw new Error(`Die Standardvorlage „${path}“ wurde nicht gefunden. Bitte unter PKM Suite → Voreinstellungen eine andere Vorlage wählen.`);
-  try { return await vault.read(file); }
+  try { return await readNoteTemplate(vault,file); }
   catch (_) { throw new Error(`Die Standardvorlage „${path}“ konnte nicht gelesen werden. Es wurde keine Notiz angelegt.`); }
 }
 
@@ -5698,7 +5698,7 @@ class NewNoteModal extends Modal {
       // made the hidden editor column visible and bypassed the modal.
       // Tab mode keeps its existing focused first-open semantics.
       if (this.plugin.store.data.noteCardOpenMode === 'modal') {
-        if (!this.plugin.openNoteInModal(file))
+        if (!this.plugin.openNoteInModal(file, null, null, {newNote: true}))
           throw new Error('Der integrierte Modal-Editor konnte nicht geöffnet werden.');
       } else {
         await this.plugin.openNote(file, true);
@@ -12409,11 +12409,12 @@ function vnScheduleMobileCloseControls(plugin) {
 }
 
 class VnNativeEditorModal extends Modal {
-  constructor(app, plugin, file, navigationPaths = null) {
+  constructor(app, plugin, file, navigationPaths = null, {newNote = false} = {}) {
     super(app);
     vnModalPrimeEntrance(this);
     this.plugin = plugin;
     this.file = file;
+    this.newNote = newNote;
     this.navigationPaths = vnModalNavigationPaths(navigationPaths, file.path);
     this.navigationBusy = false;
     this.navigationTitle = null;
@@ -12951,6 +12952,14 @@ class VnNativeEditorModal extends Modal {
       // freshly opened Weblink view, without saving a global fold preference.
       try {
         if (managedWeblink) expandWeblinkProperties(view, this.file);
+        else if (this.newNote && view.canShowProperties?.() !== false) {
+          const editor = view.metadataEditor;
+          const properties = Object.entries(editor?.serialize?.() || {});
+          const onlyEmptyCategories = properties.length === 2 && properties.every(([key, value]) =>
+            ['cat', 'sub'].includes(key.toLowerCase()) && Array.isArray(value) && !value.length)
+            && new Set(properties.map(([key]) => key.toLowerCase())).size === 2;
+          if (onlyEmptyCategories) editor.setCollapse?.(true, false);
+        }
       } catch (error) { console.warn('[VN] Eigenschaften konnten nicht aufgeklappt werden:', error); }
       this.nativeEditorReady = true;
       this.toc?.ready();
@@ -12969,7 +12978,7 @@ class VnNativeEditorModal extends Modal {
       }
       // Default to paging rather than cursor movement when opening a
       // collection modal; clicking into the editor restores native arrow keys.
-      if (this.navigationRoot) this.focusNavigation();
+      if (this.navigationRoot && !this.newNote) this.focusNavigation();
       else if(vnIsMobile()){this.modalEl.tabIndex=-1;this.modalEl.focus({preventScroll:true});}
       else if (typeof view.editor?.focus === 'function') view.editor.focus();
       vnModalFinishEntrance(this, false);
@@ -13808,14 +13817,14 @@ class VisualNavigatorPlugin extends Plugin {
   }
 
 
-  openForFile(file, navigationPaths = null, mobileOriginView = null) {
+  openForFile(file, navigationPaths = null, mobileOriginView = null, options) {
     if (!vnIsMarkdownFile(file) || this.app.vault.getAbstractFileByPath(file.path) !== file) {
       new Notice(uiText("ui.this-markdown-note-no-longer-exists"));
       return false;
     }
     this.nativeAttachmentModal?.close();
     this.nativeEditorModal?.close();
-    const modal = new VnNativeEditorModal(this.app, this, file, navigationPaths);
+    const modal = new VnNativeEditorModal(this.app, this, file, navigationPaths, options);
     if(vnIsMobile())modal.mobileOriginView=mobileOriginView;
     this.nativeEditorModal = modal;
     modal.open();
@@ -13870,13 +13879,13 @@ class VisualNavigatorPlugin extends Plugin {
     }
   }
 
-  openNoteInModal(file, navigationPaths = null, mobileOriginView = null) {
+  openNoteInModal(file, navigationPaths = null, mobileOriginView = null, options) {
     if (!vnIsMarkdownFile(file) || this.app.vault.getAbstractFileByPath(file.path) !== file) {
       new Notice(uiText("ui.this-markdown-note-no-longer-exists"));
       return false;
     }
     try {
-      if (!this.openForFile(file, navigationPaths, mobileOriginView)) return false;
+      if (!this.openForFile(file, navigationPaths, mobileOriginView, options)) return false;
       if (this.store.data.noteCardOpenMode === 'modal') {
         this.modalNativeEditorVisible = false;
         this.scheduleWorkspaceWidths();

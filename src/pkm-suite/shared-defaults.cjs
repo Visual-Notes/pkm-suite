@@ -10,13 +10,20 @@ const BASE_WINDOW_PERCENT=90;
 const STANDARD_TEMPLATE_FOLDER='Vorlagen';
 const STANDARD_TEMPLATE_NAME='Standardvorlage.md';
 const STANDARD_TEMPLATE_PATH=STANDARD_TEMPLATE_FOLDER+'/'+STANDARD_TEMPLATE_NAME;
+const STANDARD_TEMPLATE_CONTENT='---\nCAT: []\nSUB: []\n---\n';
+// The starter template was shipped empty. Apply its defaults when creating
+// the note so existing template files and customized content stay intact.
+async function readNoteTemplate(vault,file){
+ const content=await vault.read(file);
+ return file.path===STANDARD_TEMPLATE_PATH&&content===''?STANDARD_TEMPLATE_CONTENT:content;
+}
 function templateCreationPath(value){
  const input=value.trim();
  if(!input)return STANDARD_TEMPLATE_PATH;
  const path=input.toLowerCase().endsWith('.md')?input:input.replace(/\/$/,'')+'/'+STANDARD_TEMPLATE_NAME;
  return validateValue('template',path);
 }
-async function createTemplate(vault,TFolder,TFile,path,{reuse=false}={}){
+async function createTemplate(vault,TFolder,TFile,path,{reuse=false,content=''}={}){
  validateValue('template',path);
  if(!path)throw settingsError('defaults.error.pathNeeded');
  const existing=vault.getAbstractFileByPath(path);
@@ -34,7 +41,7 @@ async function createTemplate(vault,TFolder,TFile,path,{reuse=false}={}){
   }
   if(!(folder instanceof TFolder))throw settingsError('defaults.error.folderTaken',{path:parent});
  }
- try{return await vault.create(path,'');}
+ try{return await vault.create(path,content);}
  catch(error){
   const arrived=vault.getAbstractFileByPath(path);
   if(reuse&&arrived instanceof TFile)return arrived;
@@ -42,7 +49,18 @@ async function createTemplate(vault,TFolder,TFile,path,{reuse=false}={}){
  }
 }
 function ensureStandardTemplate(vault,TFolder,TFile){
- return createTemplate(vault,TFolder,TFile,STANDARD_TEMPLATE_PATH,{reuse:true});
+ return createTemplate(vault,TFolder,TFile,STANDARD_TEMPLATE_PATH,{reuse:true,content:STANDARD_TEMPLATE_CONTENT});
+}
+// Reuse an intact default or create a fresh copy beside customized files.
+async function restoreStandardTemplate(vault,TFolder,TFile){
+ for(let copy=0;;copy++){
+  const suffix=copy>1?' '+copy:'';
+  const path=copy===0?STANDARD_TEMPLATE_PATH:`${STANDARD_TEMPLATE_FOLDER}/Standardvorlage (PKM Suite${suffix}).md`;
+  const existing=vault.getAbstractFileByPath(path);
+  if(existing&&!(existing instanceof TFile))continue;
+  const file=existing||await createTemplate(vault,TFolder,TFile,path,{reuse:true,content:STANDARD_TEMPLATE_CONTENT});
+  if(await vault.read(file)===STANDARD_TEMPLATE_CONTENT)return file;
+ }
 }
 const FIELDS={
  template:{fields:{[VN]:'newNoteTemplatePath',[VTN]:'newNoteTemplatePath'},defaults:{[VN]:null,[VTN]:null}},
@@ -143,7 +161,7 @@ function registerNativeNoteTemplate(suite,{TFile,Notice}){
   try{
    const template=vault.getAbstractFileByPath(value);
    if(!(template instanceof TFile)||template.extension.toLowerCase()!=='md')throw Error('Vorlage nicht gefunden.');
-   text=await vault.read(template);
+   text=await readNoteTemplate(vault,template);
    if(vault.getAbstractFileByPath(value)!==template)throw Error('Vorlage wurde während des Lesens verschoben.');
   }catch(error){
    new Notice('PKM Suite: '+error.message+' Die neue Notiz wird ohne Vorlage angelegt.',8000);
@@ -166,4 +184,4 @@ function registerRenames(suite){
   })).catch(error=>suite.defaultsRenameError?.(error));
  }));
 }
-module.exports={STANDARD_TEMPLATE_PATH,BASE_WINDOW_PERCENT,templateCreationPath,createTemplate,ensureStandardTemplate,FIELDS,validate,validateValue,inspect,inspectBaseDimension,baseWindowSize,signature,getDefault,setDefault,save,attach,registerRenames,registerNativeNoteTemplate};
+module.exports={STANDARD_TEMPLATE_PATH,readNoteTemplate,BASE_WINDOW_PERCENT,templateCreationPath,createTemplate,ensureStandardTemplate,restoreStandardTemplate,FIELDS,validate,validateValue,inspect,inspectBaseDimension,baseWindowSize,signature,getDefault,setDefault,save,attach,registerRenames,registerNativeNoteTemplate};

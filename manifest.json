@@ -1,7 +1,7 @@
 {
   "id": "pkm-suite",
   "name": "PKM Suite",
-  "version": "0.2.26",
+  "version": "0.2.30",
   "minAppVersion": "1.14.3",
   "description": "Markdown-basiertes PKM mit Übersicht, Sammlungen, Block-Editorfunktionen, Kategorien und optionalem Kalender.",
   "author": "Michael Singer",

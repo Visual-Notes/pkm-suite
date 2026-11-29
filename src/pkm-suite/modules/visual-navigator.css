@@ -2342,26 +2342,54 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   align-items: center;
   min-height: 40px;
 }
-/* 0.1.258-test – Kopfzeile des Modalfensters feinjustiert.
-   Größerer Abstand zwischen Blätter-Buttons und „Im Tab öffnen“,
-   ein dezenterer Open-Tab-Button sowie eine ruhiger ausgerichtete Kopfzeile. */
-.lms-modal-editor-window .ovn-note-properties,
-.lms-modal-editor-window .lms-modal-editor-open-tab {
+.lms-modal-editor-window {
+  --ovn-note-button-height: 36px;
+}
+body.is-mobile .lms-modal-editor-window {
+  --ovn-note-button-height: 44px;
+}
+.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--ovn-note-button-height);
+  min-height: var(--ovn-note-button-height);
+  padding: 0 var(--ovn-note-button-padding, 12px);
   font-size: var(--font-ui-small);
   font-weight: var(--font-normal, 400);
-  min-height: 32px;
-  padding: 5px 12px;
-  margin-left: 8px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--button-radius);
+  border: 1px solid #cccccc;
+  border-radius: 6px;
   background: var(--background-primary-alt, var(--background-secondary));
   color: var(--text-muted);
   box-shadow: none;
 }
-.lms-modal-editor-window .ovn-note-properties:hover:not(:disabled),
-.lms-modal-editor-window .lms-modal-editor-open-tab:hover:not(:disabled) {
+.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
+}
+.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+.lms-modal-editor-window :is(.ovn-note-properties, .lms-modal-editor-open-tab) {
+  margin-left: 8px;
+}
+.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) {
+  flex: 0 0 auto;
+  width: var(--ovn-note-button-height);
+  min-width: var(--ovn-note-button-height);
+  --ovn-note-button-padding: 0px;
+}
+.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) svg {
+  display: block;
+  flex: none;
+  width: 23px;
+  height: 23px;
+}
+.lms-modal-editor-window .lms-modal-editor-actions button.ovn-note-toc-toggle[aria-pressed="true"] {
+  color: var(--text-accent);
+  background: var(--background-modifier-hover);
 }
 /* VN note paging in the native markdown modal: visually clearer controls.
    The editor's own arrow keys remain untouched while typing. */
@@ -2374,33 +2402,14 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   border-right: 0;
 }
 .lms-modal-editor-window .vn-modal-note-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 6px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--button-radius);
-  background: var(--background-secondary);
-  color: var(--text-normal);
   cursor: pointer;
-  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease, opacity 180ms ease;
+  transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
 }
-.lms-modal-editor-window .vn-modal-note-arrow svg { width: 22px; height: 22px; stroke-width: 2.1; }
-.lms-modal-editor-window .vn-modal-note-arrow:hover:not(:disabled) {
-  background: var(--background-modifier-hover);
-  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
-  color: var(--text-normal);
-}
-.lms-modal-editor-window .vn-modal-note-arrow:disabled {
+.lms-modal-editor-window .vn-modal-note-arrow svg { stroke-width: 2.1; }
+.lms-modal-editor-window .lms-modal-editor-actions .vn-modal-note-arrow:disabled {
   opacity: .38;
   cursor: default;
   color: var(--text-faint);
-}
-.lms-modal-editor-window .vn-modal-note-arrow:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 1px;
 }
 @media (prefers-reduced-motion: reduce) {
   .lms-modal-editor-window .vn-modal-note-arrow,
@@ -2802,7 +2811,6 @@ body.is-mobile .lms-modal-editor-toolbar {
   flex: 0 0 auto; flex-wrap: wrap; min-height: 56px; gap: 6px; padding: 8px 48px 8px 10px;
 }
 body.is-mobile .lms-modal-editor-actions { flex-wrap: wrap; gap: 6px; }
-body.is-mobile .lms-modal-editor-actions button { min-height: 44px; }
 body.is-mobile .lms-modal-editor-resize-handle { display: none; }
 
 /* 0.1.288: The native mobile header belongs to the portaled leaf's flow.
@@ -2883,8 +2891,7 @@ body.is-mobile .lms-modal-editor-toolbar {flex-wrap:nowrap;gap:4px;min-height:52
 body.is-mobile .lms-modal-editor-title {font-size:14px;flex:1 1 auto;}
 body.is-mobile .lms-modal-editor-actions {flex:0 0 auto;flex-wrap:nowrap;gap:0;}
 body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {gap:0;padding:0;margin:0;border:0;}
-body.is-mobile .lms-modal-editor-window .vn-modal-note-arrow,
-body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab {width:44px;min-width:44px;height:44px;min-height:44px;padding:8px;margin:0;}
+body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab {width:44px;min-width:44px;padding:8px;margin:0;}
 body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab svg {width:20px;height:20px;}
 body.is-mobile .lms-modal-editor-host .view-content {padding:0!important;}
 body.is-mobile .lms-modal-editor-host .inline-title {display:none;}
@@ -2923,7 +2930,7 @@ body.is-mobile .lms-modal-editor-toolbar {display:grid;grid-template-columns:min
 body.is-mobile .lms-modal-editor-title {min-height:44px;display:flex;align-items:center;padding-right:48px;}
 body.is-mobile .lms-modal-editor-actions {grid-row:2;justify-content:flex-start;}
 body.is-mobile .lms-modal-editor-actions:empty {display:none;}
-body.is-mobile .lms-modal-editor-window :is(.modal-close-button,.modal-header-button,.vn-modal-note-arrow,.view-header,.view-actions,.view-header button) {border-radius:0!important;box-shadow:none!important;}
+body.is-mobile .lms-modal-editor-window :is(.modal-close-button,.modal-header-button,.view-header,.view-actions,.view-header button) {border-radius:0!important;box-shadow:none!important;}
 body.is-mobile .lms-modal-editor-host .workspace-leaf-content,
 body.is-mobile .lms-modal-editor-host .view-content,
 body.is-mobile .lms-modal-editor-host .markdown-source-view {
@@ -3345,15 +3352,6 @@ body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-sort-button {display:inline-fl
 
 /* A modal-local floating outline; the native note keeps its full column width. */
 .lms-modal-editor-host {position:relative;}
-:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle {
-  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
-  width:36px;height:36px;padding:6px;border:1px solid var(--background-modifier-border);
-  border-radius:var(--button-radius,5px);box-shadow:none;
-  background:var(--background-primary-alt,var(--background-secondary));color:var(--text-muted);
-}
-:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle svg {width:20px;height:20px;}
-:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle[aria-pressed="true"] {color:var(--text-accent);border-color:var(--interactive-accent);background:var(--background-modifier-hover);}
-:is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle:focus-visible,
 :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
 :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc {
   position:absolute;z-index:104;top:56px;right:20px;width:280px;max-width:calc(100% - 32px);max-height:calc(100% - 76px);
@@ -3374,7 +3372,6 @@ body.is-mobile .ovn-root .ovn-card-toolbar > .ovn-sort-button {display:inline-fl
 :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-list {min-height:0;overflow:auto;overscroll-behavior:contain;}
 :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc .ovn-note-toc-heading {padding-left:calc(8px + (var(--toc-level) - 1) * 12px);}
 :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-empty {margin:6px 8px;color:var(--text-muted);}
-body.is-mobile :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc-toggle {min-width:44px;min-height:44px;}
 body.is-mobile :is(.lms-modal-editor-window,.modal-container.lms-modal-editor-portal) .ovn-note-toc {right:8px;top:56px;max-height:calc(100% - 72px);}
 
 /* Hover preview and pinned outline share one panel and one subtle transition. */
