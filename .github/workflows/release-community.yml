@@ -1,0 +1,37 @@
+name: Publish PKM Suite 0.2.33
+on:
+  push:
+    branches: [release-community-0.2.33]
+    paths: [.github/workflows/release-community.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Visual-Notes/pkm-suite' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    env:
+      APPROVED_SOURCE: 5ced58b63b781e6f05ba6f8e8c67c22edcb8d2f8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and verify approved files
+        run: |
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SOURCE"
+          cp .github/release-0.2.33.md "$RUNNER_TEMP/release-notes.md"
+          git checkout --detach "$APPROVED_SOURCE"
+          npm ci --prefix tests/runtime
+          npm run build
+          sha256sum --check <<'CHECKSUMS'
+          c85675c8cff2cc0981501f60e7ca6c546354f621ed7f388c9267d4896561e976  dist/main.js
+          d96591cbb235955a077ba6db68bd45019b2e138b62c9c87aa8efbade19b4cc22  dist/manifest.json
+          502cd203811f66a31deaaa1e47b3146920626a5f19ddf501879e037234a56909  dist/styles.css
+          CHECKSUMS
+      - name: Publish verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create 0.2.33 dist/main.js dist/manifest.json dist/styles.css \
+            --repo "$GITHUB_REPOSITORY" --target "$APPROVED_SOURCE" --latest \
+            --title 'PKM Suite 0.2.33' --notes-file "$RUNNER_TEMP/release-notes.md"
