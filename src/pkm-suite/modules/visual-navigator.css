@@ -97,8 +97,10 @@
   border-radius: var(--radius-s);
   color: var(--text-muted);
   background: var(--background-primary-alt);
-  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, var(--text-muted) 25%);
   cursor: pointer;
+}
+@supports (color: color-mix(in srgb, black, white)) {
+  .ovn-root .ovn-icon-button { border: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, var(--text-muted) 25%); }
 }
 .ovn-root .ovn-icon-button:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
 .ovn-root .ovn-icon-button svg { width: 23px; height: 23px; }
@@ -422,7 +424,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 /* 0.1.81 – Reserve the same header height with or without the card action buttons.
    The three 42px buttons plus the header’s vertical padding and border
    occupy 63px in Obsidian; the empty-state heading must not jump upward. */
-.ovn-root .ovn-cards-header { min-height: 63px; justify-content: space-between; }
+.ovn-root .ovn-cards-header { min-height: 63px; }
 .ovn-root .ovn-cards-scroll { flex: 1 1 0; overflow: auto; min-height: 0; padding: 16px; }
 .ovn-root .ovn-grid {
   display: grid;
@@ -879,7 +881,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 @container (max-width: 630px) {
   .ovn-root .ovn-select-label, .ovn-root .ovn-sort-label { display: none; }
 }
-.ovn-root .ovn-cards-pane { container-type: inline-size; }
 .ovn-root .ovn-selection-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -954,7 +955,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 /* 0.1.18: Folder sources are content-only queries, not navigation nodes. */
 .ovn-folder-sources-modal .ovn-source-list { display:flex; flex-direction:column; gap:8px; margin:12px 0 17px; }
 .ovn-folder-sources-modal .ovn-source-row { display:flex; align-items:center; flex-wrap:wrap; gap:10px; padding:9px 10px; border:1px solid var(--background-modifier-border); border-radius:var(--radius-m); }
-.ovn-folder-sources-modal .ovn-source-details { flex:1 1 190px; min-width:0; display:flex; flex-direction:column; gap:2px; overflow-wrap:anywhere; }
+.ovn-folder-sources-modal .ovn-source-details { flex:1 1 190px; display:flex; flex-direction:column; gap:2px; }
 .ovn-folder-sources-modal .ovn-source-error { color:var(--text-error); }
 .ovn-folder-sources-modal .ovn-source-scope { display:inline-flex; align-items:center; gap:8px; font-size:var(--font-ui-small); cursor:pointer; }
 .ovn-folder-sources-modal .ovn-source-scope-new { margin:12px 0 4px; }
@@ -1064,7 +1065,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 /* 0.1.30: four accessible 42px buttons fit beside the navigation title. */
 .ovn-root .ovn-nav-pane > .ovn-header {
   padding-inline: 10px;
-  gap: 6px;
 }
 .ovn-root .ovn-nav-pane > .ovn-header .ovn-toolbar { gap: 4px; }
 
@@ -1544,7 +1544,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
-  margin: 12px 0;
 }
 .ovn-folder-scan-results .ovn-folder-scan-stat {
   display: flex;
@@ -1867,12 +1866,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   gap: 5px;
 }
 .ovn-root .ovn-cards-header .ovn-icon-button {
-  box-sizing: border-box;
-  flex: 0 0 42px;
-  width: 42px;
-  min-width: 42px;
-  height: 42px;
-  padding: 9px;
   gap: 0;
 }
 
@@ -1886,7 +1879,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   padding: 6px;
   margin: 8px 0 14px;
 }
-.ovn-query-fields-modal .ovn-query-fields-list .ovn-filter-option { margin: 0; }
 .ovn-root .ovn-cards-pane { container-type: inline-size; }
 /* VN 0.1.194: keep the info icon immediately next to its heading:
    one line; do not stretch the heading group into the gap to the toolbar.
@@ -2015,7 +2007,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   padding: 14px; border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m); margin: 14px 0 18px;
 }
-.ovn-filter-modal .ovn-filter-active-heading { font: inherit; font-weight: 650; margin: 0; }
+.ovn-filter-modal .ovn-filter-active-heading { font: inherit; margin: 0; }
 .ovn-filter-modal .ovn-filter-active-conditions { display:flex; flex-direction:column; gap: 8px; }
 .ovn-filter-modal .ovn-filter-active-condition {
   display:flex; flex-direction:column; gap:6px; padding:11px 12px;
@@ -2187,7 +2179,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   display: flex;
   flex: 0 0 auto;
   width: 100%;
-  max-width: 100%;
   margin-left: 0;
   flex-wrap: nowrap;
   justify-content: flex-end;
@@ -2238,7 +2229,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 .ovn-create-note-modal .modal-content > h3 { margin: 0 0 18px; }
 .ovn-create-note-modal .modal-content .vnt-note-label { display: block; font-weight: 600; font-size: var(--font-ui-small); margin: 0 0 8px; }
 .ovn-create-note-modal .modal-content .vnt-note-folder-label { margin-top: 16px; }
-.ovn-create-note-modal .modal-content .vnt-note-name-field { margin-bottom: 0; }
 .ovn-create-note-modal .modal-content .vnt-note-search { box-sizing: border-box; width: 100%; margin: 0 0 8px; min-height: 34px; }
 .ovn-create-note-modal .modal-content .vnt-note-tree {
   box-sizing: border-box; width: 100%; flex: 0 1 auto;
@@ -2247,7 +2237,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m); background: var(--background-secondary);
 }
-.ovn-create-note-modal .modal-content .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; min-height: 40px; font-family: inherit; font-size: var(--font-ui-small); }
+.ovn-create-note-modal .modal-content .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; font-size: var(--font-ui-small); }
 .ovn-create-note-modal .modal-content .vnt-note-summary { display: flex; flex-direction: column; gap: 9px; padding: 14px 0 2px; min-width: 0; }
 .ovn-create-note-modal .modal-content .vnt-note-selected,
 .ovn-create-note-modal .modal-content .vnt-note-default-info,
@@ -2703,7 +2693,6 @@ body.is-mobile .lms-modal-editor-window {
 }
 .ovn-filter-modal .ovn-filter-cm-chooser-title {
   font-size: var(--font-ui-medium);
-  font-weight: 650;
   margin: 0 0 7px;
 }
 .ovn-filter-modal .ovn-filter-cm-columns {
@@ -2788,12 +2777,11 @@ body.is-mobile .ovn-root .ovn-resizer { display: none; }
 body.is-mobile .ovn-root .ovn-cards-pane { flex: 1 1 0; width: 100%; }
 body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header,
 body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {
-  padding: 6px 10px; min-height: 0; gap: 4px;
+  padding: 6px 10px; min-height: 0;
 }
 body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header > .ovn-toolbar,
 body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header > .ovn-card-toolbar {
-  display: flex; flex-wrap: wrap; width: 100%; min-width: 0; gap: 4px;
-  padding: 0; margin: 0; justify-content: flex-start;
+  display: flex; flex-wrap: wrap; width: 100%; min-width: 0; gap: 4px; margin: 0; justify-content: flex-start;
 }
 body.is-mobile .ovn-root .ovn-header .ovn-icon-button,
 body.is-mobile .ovn-root .ovn-header .ovn-sort-button {
@@ -2947,7 +2935,6 @@ body.is-mobile .vn-mobile-closable-view {display:flex;flex-direction:column;min-
 body.is-mobile .vn-mobile-view-titlebar {display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 44px;min-height:44px;padding:0 4px 0 8px;border-bottom:1px solid var(--background-modifier-border);background:var(--background-primary);}
 body.is-mobile .vn-mobile-view-titlebar > span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--font-ui-small);}
 body.is-mobile .vn-mobile-view-close {flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;border-radius:0;font-size:24px;line-height:1;box-shadow:none;}
-body.is-mobile .vn-mobile-closable-view > .view-content {flex:1 1 0;min-height:0;}
 
 /* 0.1.292: Keep the native properties chevron in the text column instead
    of outdenting it into the modal edge. Preserve its native open/close icon. */
@@ -3045,7 +3032,7 @@ body.is-mobile.show-inline-title .mod-root .ovn-mobile-note-managed > .ovn-mobil
 
 /* 0.1.296: Drawers own their close action even when their selected view is
    empty. Closing a drawer must never detach the view inside it. */
-body.is-mobile .ovn-mobile-drawer-toolbar {display:flex;align-items:center;gap:8px;order:-1;flex:0 0 44px;min-height:44px;padding:0 4px 0 8px;background:var(--background-primary,#fff);border-bottom:1px solid var(--background-modifier-border);z-index:2;}
+body.is-mobile .ovn-mobile-drawer-toolbar {display:flex;align-items:center;order:-1;flex:0 0 44px;min-height:44px;padding:0 4px 0 8px;background:var(--background-primary,#fff);border-bottom:1px solid var(--background-modifier-border);z-index:2;}
 body.is-mobile .ovn-mobile-home {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:4px 8px;border-radius:0;box-shadow:none;white-space:nowrap;}
 body.is-mobile .ovn-mobile-home svg {width:22px;height:22px;}
 body.is-mobile .ovn-mobile-drawer-toolbar > .ovn-mobile-home {margin-right:auto;}
@@ -3139,9 +3126,7 @@ body.is-mobile .ovn-mobile-note-managed :is(.metadata-property,.metadata-propert
 
 /* Mobile navigation: two entry tabs; only deeper pages have an icon Back. */
 body.is-mobile .ovn-mobile-primary-navigation > .ovn-mobile-collection-context {display:block;flex:1;min-width:0;font-size:var(--font-ui-small);color:var(--text-muted);}
-body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) .ovn-mobile-home[aria-pressed="true"] {background:var(--background-modifier-hover);box-shadow:inset 0 -2px var(--interactive-accent);}
-body.is-mobile .ovn-mobile-primary-navigation:has(> .ovn-mobile-back):not(:has(> .ovn-mobile-collection-context)) {justify-content:flex-start;}
-
+body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) .ovn-mobile-home[aria-pressed="true"] {box-shadow:inset 0 -2px var(--interactive-accent);}
 /* 0.1.307: mobile controls follow the suite's bordered button style. */
 body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) {justify-content:flex-start;gap:12px;padding:8px;min-height:60px;border-bottom:0;}
 body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar)[hidden] {display:none!important;}
@@ -3158,10 +3143,9 @@ body.is-mobile .ovn-root .ovn-current-container-header[hidden] {display:none;}
 body.is-mobile .ovn-root .ovn-current-container-title {font-size:calc(var(--font-ui-medium,16px) + 4px);font-weight:500;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
 body.is-mobile :is(.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button) {border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);background:var(--background-secondary);box-shadow:none;}
 body.is-mobile .ovn-mobile-note-toolbar {justify-content:flex-end;gap:8px;padding:8px;min-height:60px;flex-wrap:nowrap;}
-body.is-mobile .ovn-mobile-note-toolbar > :is(.ovn-mobile-back,.ovn-mobile-modal-back) {position:static!important;margin-right:auto;flex:0 0 44px;}
+body.is-mobile .ovn-mobile-note-toolbar > :is(.ovn-mobile-back,.ovn-mobile-modal-back) {position:static!important;flex:0 0 44px;}
 body.is-mobile .ovn-mobile-note-managed > .ovn-mobile-primary-navigation {display:none!important;}
 body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {padding-top:0!important;}
-body.is-mobile .modal.lms-modal-editor-window {box-shadow:none!important;}
 body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {display:none!important;}
 body.is-mobile .ovn-mobile-note-managed .metadata-container {--metadata-input-height:32px;margin-block:6px 20px!important;}
 body.is-mobile .ovn-mobile-note-managed .metadata-properties-heading {min-height:28px;margin-block:4px 8px;padding:0;}
@@ -3217,7 +3201,6 @@ body.is-mobile .ovn-mobile-note-managed {
 
 /* 0.1.310: entry destinations align with section labels/tree icons and
    use the same visible border and surface as the suite's action buttons. */
-body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar):has(> .ovn-mobile-home) {padding-inline-start:21px;}
 body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {
   border-color:color-mix(in srgb,var(--background-modifier-border) 75%,var(--text-muted) 25%);
   background:var(--background-primary-alt);
@@ -3577,7 +3560,7 @@ body:not(.is-mobile) .lms-modal-editor-window > :is(.modal-close-button,.modal-h
 @media(max-width:600px){body:not(.is-mobile) .lms-modal-editor-toolbar{height:auto;flex-basis:auto;padding-right:76px;}body:not(.is-mobile) .lms-modal-editor-actions{flex-wrap:wrap;justify-content:flex-end;}}
 
 /* Mobile destinations share their row; selection is readable without hover. */
-body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar):has(> .ovn-mobile-home) {
+body.is-mobile :is(.ovn-mobile-primary-navigation:not([hidden]),.ovn-mobile-drawer-toolbar) {
   justify-content:center;padding-inline:12px;
 }
 body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home {

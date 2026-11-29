@@ -526,103 +526,6 @@
 .vtn-move-dialog button.vtn-move-target.is-selected { background: var(--background-primary-alt); }
 .vtn-move-dialog .vtn-move-target-name { font-weight: inherit; }
 
-
-/* Compact, click-only help next to the section headings (VN and VTN). */
-.vn-vtn-section-info-title-group { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
-/* Semantic span avoids theme-provided native button hover styling. */
-.vn-vtn-section-info-trigger,
-.vn-vtn-section-info-trigger:hover,
-.vn-vtn-section-info-trigger:active,
-.vn-vtn-section-info-trigger[aria-expanded="true"],
-.vn-vtn-section-info-trigger[aria-expanded="true"]:hover {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  min-width: 28px;
-  min-height: 28px;
-  margin: 0;
-  padding: 0;
-  border: 0 !important;
-  border-radius: 50%;
-  background: transparent !important;
-  background-image: none !important;
-  color: color-mix(in srgb, var(--text-muted) 90%, var(--background-primary) 10%) !important;
-  cursor: pointer;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  opacity: 1 !important;
-  filter: none !important;
-  transform: none !important;
-  transition: none !important;
-  text-decoration: none !important;
-  -webkit-tap-highlight-color: transparent;
-}
-.vn-vtn-section-info-glyph { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
-.vn-vtn-section-info-glyph svg {
-  width: 23px;
-  height: 23px;
-  display: block;
-  overflow: visible;
-  fill: none;
-  stroke: none;
-  color: inherit !important;
-  pointer-events: none;
-  transition: none !important;
-}
-.vn-vtn-section-info-glyph .vn-vtn-section-info-ring {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.55;
-}
-.vn-vtn-section-info-glyph .vn-vtn-section-info-dot {
-  fill: currentColor;
-  stroke: none;
-}
-.vn-vtn-section-info-glyph .vn-vtn-section-info-stem {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.3;
-  stroke-linecap: round;
-}
-/* Only keyboard focus gets a visible outline; pointer hover is unchanged. */
-.vn-vtn-section-info-trigger:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-}
-
-.vn-vtn-section-info-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; }
-/* Popovers live on document.body, outside the panes' clipping containers. */
-.vn-vtn-section-info-popup {
-  position: fixed;
-  z-index: 2100;
-  box-sizing: border-box;
-  width: min(320px, calc(100vw - 16px));
-  max-width: calc(100vw - 16px);
-  padding: 13px 15px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  background: var(--background-primary);
-  color: var(--text-normal);
-  box-shadow: var(--shadow-s);
-  font-family: var(--font-interface);
-  font-size: var(--font-ui-small);
-  line-height: 1.5;
-}
-.vn-vtn-section-info-popup:focus { outline: none; }
-.vn-vtn-section-info-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
-.vn-vtn-section-info-heading strong { font-size: var(--font-ui-medium); }
-.vn-vtn-section-info-popup p { margin: 0 0 8px; }
-.vn-vtn-section-info-popup p:last-child { margin-bottom: 0; }
-.vn-vtn-section-info-close { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 25px; height: 25px; cursor: pointer; border-radius: var(--radius-s); color: var(--text-muted); }
-.vn-vtn-section-info-close:hover { color: var(--text-normal); background: var(--background-modifier-hover); }
-.vn-vtn-section-info-close:focus-visible { outline: 2px solid var(--interactive-accent); }
-.vn-vtn-section-info-close svg { width: 16px; height: 16px; }
-
 /* File names, including markdown notes and attachments, stay on one line.
    Folder names keep their previous wrapping behavior. */
 .vtn-root button.vtn-file-row .vtn-name {
@@ -1042,7 +945,6 @@
 .vtn-create-note-dialog > h3 { margin: 0 0 18px; }
 .vtn-create-note-dialog .vnt-note-label { display: block; font-weight: 600; font-size: var(--font-ui-small); margin: 0 0 8px; }
 .vtn-create-note-dialog .vnt-note-folder-label { margin-top: 16px; }
-.vtn-create-note-dialog .vnt-note-name-field { margin-bottom: 0; }
 .vtn-create-note-dialog .vnt-note-search { box-sizing: border-box; width: 100%; margin: 0 0 8px; min-height: 34px; }
 .vtn-create-note-dialog .vnt-note-tree {
   box-sizing: border-box; width: 100%; flex: 0 1 auto;
@@ -1051,7 +953,7 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m); background: var(--background-secondary);
 }
-.vtn-create-note-dialog .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; min-height: 40px; font-family: inherit; font-size: var(--font-ui-small); }
+.vtn-create-note-dialog .vnt-note-tree button[role="treeitem"] { box-sizing: border-box; font-size: var(--font-ui-small); }
 .vtn-create-note-dialog .vnt-note-summary { display: flex; flex-direction: column; gap: 9px; padding: 14px 0 2px; min-width: 0; }
 .vtn-create-note-dialog .vnt-note-selected,
 .vtn-create-note-dialog .vnt-note-default-info,

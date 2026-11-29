@@ -1620,23 +1620,18 @@ Hidden also means not focusable, clickable, or read by screen readers */
 /* Mini month navigation, with permanently visible ISO calendar week numbers.
    Week numbers have no `title` tooltips. */
 .tk-calendar-layout {display:flex;flex:1;gap:22px;min-height:0;min-width:0;container-type:inline-size;}
-.tk-mini-calendar {width:196px;flex:0 0 196px;align-self:flex-start;padding:4px 15px 14px 0;border-right:1px solid var(--background-modifier-border);user-select:none;}
+.tk-mini-calendar {width:196px;flex:0 0 196px;padding:4px 15px 14px 0;border-right:1px solid var(--background-modifier-border);user-select:none;}
 .tk-mini-heading {display:flex;justify-content:space-between;align-items:center;gap:4px;min-height:34px;margin-bottom:7px;}
-.tk-mini-title {font-size:var(--font-ui-small);font-weight:600;white-space:nowrap;color:var(--text-normal);}
-.tk-mini-nav {background:transparent;border:0;color:var(--text-muted);padding:3px 4px;cursor:pointer;border-radius:var(--radius-s);font-size:20px;line-height:1.15;box-shadow:none;}
-.tk-mini-nav:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
+.tk-mini-title {font-size:var(--font-ui-small);white-space:nowrap;color:var(--text-normal);}
+.tk-mini-nav {border:0;color:var(--text-muted);padding:3px 4px;cursor:pointer;border-radius:var(--radius-s);font-size:20px;line-height:1.15;box-shadow:none;}
+.tk-mini-nav:hover {color:var(--text-normal);}
 .tk-mini-grid {display:grid;grid-template-columns:24px repeat(7,minmax(0,1fr));grid-auto-rows:25px;align-items:center;gap:2px 1px;}
-.tk-mini-label {text-align:center;color:var(--text-muted);font-size:10px;font-weight:500;}
-.tk-mini-label:first-child {color:var(--text-faint);}
-.tk-mini-day,.tk-mini-week {border:0;box-shadow:none;background:transparent;border-radius:5px;min-width:0;min-height:24px;padding:0;line-height:1.2;color:var(--text-normal);font-size:11px;cursor:pointer;position:relative;}
+.tk-mini-label {text-align:center;font-size:10px;font-weight:500;}
+.tk-mini-day,.tk-mini-week {border:0;box-shadow:none;border-radius:5px;min-width:0;min-height:24px;padding:0;color:var(--text-normal);font-size:11px;cursor:pointer;position:relative;}
 .tk-mini-week {color:var(--text-faint);font-size:10px;text-align:center;}
-.tk-mini-day.is-other {color:var(--text-faint);}
 .tk-mini-day.is-range {background:var(--background-modifier-hover);}
-.tk-mini-day.is-selected {outline:1px solid var(--interactive-accent);outline-offset:-1px;}
-.tk-mini-day.is-today {font-weight:700;color:var(--interactive-accent);}
-.tk-mini-day.has-event::after {content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:var(--interactive-accent);bottom:1px;left:calc(50% - 1.5px);}
+.tk-mini-day.has-event::after {content:'';position:absolute;width:3px;height:3px;border-radius:50%;background:var(--interactive-accent);left:calc(50% - 1.5px);}
 .tk-mini-day:hover,.tk-mini-week:hover {background:var(--background-secondary-alt);}
-.tk-mini-day:focus-visible,.tk-mini-week:focus-visible,.tk-mini-nav:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:0;}
 @container (max-width:870px) {.tk-mini-calendar {display:none;} .tk-calendar-layout {gap:0;}}
 .tk-calendar-layout>.tk-calendar {flex:1;min-width:0;min-height:0;}
 
@@ -1648,38 +1643,32 @@ Hidden also means not focusable, clickable, or read by screen readers */
   width:268px;
   flex:0 0 268px;
   padding:14px 12px 16px;
-  border:1px solid var(--background-modifier-border);
   border-radius:12px;
-  background:var(--background-primary);
   box-shadow:0 1px 3px rgba(0,0,0,.055);
   align-self:flex-start;
   box-sizing:border-box;
 }
-.tk-mini-heading {min-height:38px;margin-bottom:12px;padding:0 1px;}
+.tk-mini-heading {margin-bottom:12px;padding:0 1px;}
 .tk-mini-title {font-size:14px;letter-spacing:-.01em;font-weight:650;}
 .tk-mini-nav {
-  display:flex;justify-content:center;align-items:center;
-  width:30px;height:30px;padding:0;
+  display:flex;justify-content:center;align-items:center;padding:0;
   border:1px solid transparent;border-radius:8px;font-size:21px;
 }
 .tk-mini-nav:hover {border-color:var(--background-modifier-border);}
 .tk-mini-grid {
   grid-template-columns:28px repeat(7,minmax(0,1fr));
-  grid-auto-rows:32px;column-gap:2px;row-gap:3px;
+  grid-auto-rows:32px;row-gap:3px;
 }
-.tk-mini-label {font-size:11px;font-weight:600;color:var(--text-muted);}
+.tk-mini-label {font-size:11px;color:var(--text-muted);}
 .tk-mini-label:first-child {font-size:9px;letter-spacing:.02em;color:var(--text-faint);}
 .tk-mini-day,.tk-mini-week {
   width:100%;min-height:30px;
   border-radius:7px;font-size:12px;
-  line-height:1.2;transition:background-color .12s ease;
+  line-height:1.2;
 }
-.tk-mini-week {font-size:11px;color:var(--text-muted);}
-.tk-mini-day.is-other {color:var(--text-faint);}
+.tk-mini-week {font-size:11px;}
 .tk-mini-day.is-range {background:var(--background-secondary);}
-.tk-mini-day.is-selected {outline:1px solid var(--interactive-accent);outline-offset:-1px;}
-.tk-mini-day.has-event::after {width:4px;height:4px;left:calc(50% - 2px);bottom:1px;}
-.tk-mini-day:hover,.tk-mini-week:hover {background:var(--background-modifier-hover);}
+.tk-mini-day.has-event::after {bottom:1px;}
 @container (max-width:870px) {.tk-mini-calendar {display:none;}.tk-calendar-layout {gap:0;}}
 
 
@@ -1688,7 +1677,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
   --modal-max-width: none;
   width: min(570px, calc(100vw - 32px)) !important;
-  max-width: calc(100vw - 32px) !important;
   height: auto !important;
   max-height: calc(100vh - 32px) !important;
   box-sizing: border-box;
@@ -1903,9 +1891,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 /* Center time/title groups within each row of the "+ weitere" dialog. */
 .ec-day-events-modal .tk-daylist-item {text-align:center;}
-.ec-day-events-modal .tk-daylist-main {justify-content:center;align-items:center;}
-.ec-day-events-modal .tk-daylist-time {min-width:0;flex:0 0 auto;}
-.ec-day-events-modal .tk-daylist-name {flex:0 1 auto;text-align:center;}
+.ec-day-events-modal .tk-daylist-main {justify-content:center;}
+.ec-day-events-modal .tk-daylist-name {text-align:center;}
 
 /* Large transparent click target on native time input, independent of host
    button styles. Render just one clock icon at the right edge. */
@@ -2024,7 +2011,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .tk-mini-calendar .tk-mini-week,
 .tk-mini-calendar .tk-mini-week:hover {
   background-color:#f0f0f0 !important;
-  font-weight:300 !important;
 }
 .tk-mini-calendar .tk-mini-nav {
   display:flex;align-items:center;justify-content:center;
@@ -2207,11 +2193,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
   margin-left:6px;
   width:calc(100% - 6px);
 }
-.tk-mini-calendar .tk-mini-week {
-  font-size:11px;
-  font-weight:300 !important;
-  color:var(--text-muted);
-}
 .tk-mini-calendar .tk-mini-label:first-child {
   font-weight:400;
   color:var(--text-faint);
@@ -2361,12 +2342,13 @@ body.is-mobile .tk-root .tk-calendar-layout {
   flex: 0 0 auto;
   min-height: 480px;
   height: 480px;
-  height: max(480px, calc(100dvh - 180px));
+}
+@supports (height: max(480px, calc(100dvh - 180px))) {
+  body.is-mobile .tk-root .tk-calendar-layout { height: max(480px, calc(100dvh - 180px)); }
 }
 
 body.is-mobile .modal.ec-calendar-modal {padding:4px;margin:4px;inset:0;min-width:0;}
 body.is-mobile .ec-calendar-modal .modal-content {margin:0;padding:0;}
-body.is-mobile .ec-calendar-modal .tk-header {padding-inline-end:40px;}
 body.is-mobile .ec-calendar-modal .ec-calendar-resize {display:none;}
 
 /* 0.1.29: FullCalendar 7 generates CSS names; mark today through its actual

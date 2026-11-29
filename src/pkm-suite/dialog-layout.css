@@ -31,7 +31,7 @@
 }
 
 /* All Suite-owned native close glyphs, including editor/media windows. */
-.modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button):has(svg.lucide-x) svg{width:30px!important;height:30px!important;}
+.modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button) svg.lucide-x{width:30px!important;height:30px!important;}
 
 /* Explanatory catalog help uses the same small text as the top description. */
 .modal.pkm-dialog-layout .pkm-dialog-messages > .cmgr-catalog-help{font-size:var(--font-ui-smaller)!important;}
