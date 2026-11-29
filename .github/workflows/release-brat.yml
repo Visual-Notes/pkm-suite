@@ -1,0 +1,37 @@
+name: Publish BRAT beta 0.2.30
+on:
+  push:
+    branches: [release-brat-0.2.30]
+    paths: [.github/workflows/release-brat.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Visual-Notes/pkm-suite' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    env:
+      APPROVED_SOURCE: 7049b542e07a3a04f8fc84bf3800f6ccf98637bd
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and verify release files
+        run: |
+          test "$(git rev-parse HEAD^)" = "$APPROVED_SOURCE"
+          cp .github/brat-0.2.30.md "$RUNNER_TEMP/brat-notes.md"
+          git checkout --detach "$APPROVED_SOURCE"
+          npm ci --prefix tests/runtime
+          npm run build
+          sha256sum --check <<'CHECKSUMS'
+          178803e4793aaa15a01fb6dd16152b7f4d470b531fc7a6668ed7f3065aecce6d  dist/main.js
+          ae5e4dbfcc2791eccae6c6015025a89be550615f6e1a169b802a8b9f3f80a38f  dist/manifest.json
+          151bb9c1df7e95e48a2302949ac54265e015cea2727945499f16ae466f12b5b5  dist/styles.css
+          CHECKSUMS
+      - name: Publish prerelease with verified assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create 0.2.30 dist/main.js dist/manifest.json dist/styles.css \
+            --repo "$GITHUB_REPOSITORY" --target "$APPROVED_SOURCE" \
+            --title 'PKM Suite 0.2.30' --notes-file "$RUNNER_TEMP/brat-notes.md" --prerelease
