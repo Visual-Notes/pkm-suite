@@ -448,5 +448,5 @@ function exclusiveInstall(plugin) {
   return store;
 }
 
-return {exclusiveInstall,exclusiveReferences,EXCLUSIVE_ASSET_COORDINATOR_KEY};
+return {exclusiveInstall,exclusiveReferences,exclusiveTarget,EXCLUSIVE_ASSET_COORDINATOR_KEY};
 };

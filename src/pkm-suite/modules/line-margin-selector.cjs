@@ -10132,9 +10132,9 @@ function lmsCurrentBlockTypeLabel(doc, formattingLines) {
     const list = lmsListItemParts(source);
     const heading = source.match(/^\s*(#{1,6})\s+/);
     const label = list
-      ? (list.kind === 'task' ? 'Aufgabenliste' : list.kind === 'numbered' ? 'Nummerierte Liste' : uiText("ui.bullet-list"))
-      : heading ? `H${heading[1].length}` : 'Absatz';
-    if (current !== null && current !== label) return 'Gemischt';
+      ? uiText(list.kind === 'task' ? 'ui.task-list' : list.kind === 'numbered' ? 'ui.numbered-list' : 'ui.bullet-list')
+      : heading ? `H${heading[1].length}` : uiText('ui.paragraph');
+    if (current !== null && current !== label) return uiText('blockType.mixed');
     current = label;
   }
   return current;
@@ -15682,8 +15682,8 @@ const editorExtension = [
       const newListMenu = lmsCreateSubmenu(uiText("ui.insert-list"), 'list-plus');
       for (const [label, kind, icon] of [
         [uiText("ui.bullet-list"), 'bullet', 'list'],
-        ['Nummerierte Liste', 'numbered', 'list-ordered'],
-        ['Aufgabenliste', 'task', 'list-checks']
+        [uiText('ui.numbered-list'), 'numbered', 'list-ordered'],
+        [uiText('ui.task-list'), 'task', 'list-checks']
       ]) newListMenu.addItem(item => item.setTitle(label).setIcon(icon)
         .onClick(() => {
           if (menuSourceUnchanged()) this.insertListAfter(targetLine, targetBlock, kind);

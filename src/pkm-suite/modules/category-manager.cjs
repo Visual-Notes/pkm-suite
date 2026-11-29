@@ -2771,7 +2771,7 @@ class CatalogModal extends Modal {
     this.selectedCatIds = new Set();this.showAllCatalogSubs=true; // Gesamtkatalog anzeigen
     this.closed = false;
     this.showIds = false;
-    this.savedMessage='Keine ungespeicherten Katalogänderungen.';
+    this.savedMessageKey='ui.no-unstored-catalogue-changes';
   }
   onOpen() {
     this.closed=false;this.usageEvents=[];
@@ -2930,7 +2930,8 @@ class CatalogModal extends Modal {
     sublist.scrollTop = oldSubScroll;
     body.createDiv({ cls: 'cmgr-hint cmgr-catalog-help', text: uiText("ui.deleting-also-removes-the-value-from-affected") });
     const dirty=!same(this.draft,this.plugin.catalog);
-    const cleanMessage=document.body.classList.contains('is-mobile')&&this.savedMessage===uiText("ui.no-unstored-catalogue-changes")?uiText("ui.no-unstored-changes"):this.savedMessage;
+    const cleanMessage=uiText(document.body.classList.contains('is-mobile')&&this.savedMessageKey==='ui.no-unstored-catalogue-changes'
+      ? 'ui.no-unstored-changes' : this.savedMessageKey);
     const saveState=this.loading?uiText("ui.syncing-catalog"):this.busy?uiText("ui.procedure-is-ongoing"):dirty?uiText("ui.unsaved-changes-please-click-save-catalogue"):cleanMessage;
     root.createDiv({cls:'cmgr-hint cmgr-catalog-save-status '+(dirty?'is-dirty':'is-saved'),text:saveState,attr:{role:'status'}});
     const footer = root.createDiv({ cls: 'cmgr-footer' });
@@ -2956,7 +2957,7 @@ class CatalogModal extends Modal {
       if (this.closed) return;
       this.draft=clone(this.plugin.catalog);
       this.baseRevision=this.plugin.revision;
-      this.savedMessage='Umbenennung gespeichert. Erneutes Speichern ist nicht erforderlich.';
+      this.savedMessageKey='catalog.renameSaved';
       this.render();
     }).open();
   }
@@ -2994,7 +2995,7 @@ class CatalogModal extends Modal {
           this.draft=clone(this.plugin.catalog);
           this.baseRevision=this.plugin.revision;
           this.editSubFor=null;
-          this.savedMessage='Löschung gespeichert. Erneutes Speichern ist nicht erforderlich.';
+          this.savedMessageKey='catalog.deletionSaved';
           new Notice(uiText("ui.catalogue-value-and-properties-in")+result.changed+uiText("ui.deleted-note-s")+result.backup,10000);
         }catch(error){notifyError(error);}
         finally{this.busy=false;if(!this.closed)this.render();}
@@ -3015,7 +3016,7 @@ class CatalogModal extends Modal {
       // Katalogstand die Basis für weitere Änderungen und spätere Saves.
       this.baseRevision=this.plugin.revision;
       this.draft=clone(this.plugin.catalog);
-      this.busy=false;this.savedMessage='Katalog gespeichert.';
+      this.busy=false;this.savedMessageKey='catalog.saved';
       new Notice(uiText("ui.category-catalog-saved"));
       if(!this.closed)this.render();
     }catch(error){notifyError(error);this.busy=false;if(!this.closed)this.render();}
