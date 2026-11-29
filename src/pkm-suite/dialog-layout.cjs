@@ -3,7 +3,7 @@
 // replace handlers. Business logic continues to own drafts, validation and saves.
 const active=new WeakMap();
 const SPECIAL='.lms-modal-editor-window,.lms-image-lightbox-modal,.ec-calendar-modal,.pkm-mobile-note-form';
-const FOOTERS='.lms-image-remove-actions,.cmgr-footer,.ovn-properties-footer,.ovn-modal-actions,.vtn-new-note-actions,.vtn-new-folder-actions,.vtn-modal-actions,.vtn-command-alias-actions,.tk-form-actions,.pkm-suite-update-actions,.pkm-suite-read-status-actions';
+const FOOTERS='.lms-image-remove-actions,.cmgr-footer,.ovn-properties-footer,.ovn-modal-actions,.vtn-new-note-actions,.vtn-new-folder-actions,.vtn-modal-actions,.vtn-command-alias-actions,.tk-form-actions,.pkm-suite-read-status-actions';
 const MESSAGES='.cmgr-catalog-save-status,.cmgr-catalog-help,.cmgr-rename-status,.cmgr-bulk-error,.ovn-filter-save-status,.ovn-form-error,.tk-form-status,.pkm-suite-error,[role="status"],[role="alert"]';
 let formId=0;
 function attach(modal){

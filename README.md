@@ -1,24 +1,28 @@
 # PKM Suite
 
-PKM Suite combines a vault overview, note collections, tools for editing Markdown blocks, categories, and an optional calendar in Obsidian. Notes remain Markdown files. The interface follows the Obsidian language and is available in German and English.
+Organize your Markdown notes with a vault overview, collections, and a shared category catalog. Browse files in **Overview**, group notes in **Collections**, and assign categories and subcategories directly from the note editor. The suite also includes Markdown block editing tools and an optional calendar.
 
-## Beta installation
+The Community edition runs on desktop with Obsidian 1.15.1 or later. The interface follows Obsidian's language and offers English and German. Notes remain ordinary Markdown files.
 
-Install BRAT, open **Add a beta plugin**, and select this repository and version **0.2.30**. Enable PKM Suite under Obsidian’s community plugins. The GitHub release contains the three files downloaded by BRAT. Start with a test vault if you want to explore the beta before using it in your main vault.
+## Installation and first steps
 
-Optional YouTube previews and playback connect to YouTube and its thumbnail service. When you request web link metadata or a thumbnail, PKM Suite connects to the chosen website or the host serving its thumbnail. Obsidian's settings control attachment locations and file deletion behavior.
+Once PKM Suite is listed, open **Settings → Community plugins → Browse**, search for **PKM Suite**, then choose **Install** and **Enable**. Open **Overview** to browse your vault or **Collections** to create a collection. In a note, use **Assign categories** to open the shared category editor. You can manage the standard note template and optional calendar in **PKM Suite** settings. Obsidian handles installation and updates for the Community edition.
+
+## Network and desktop features
+
+YouTube previews request thumbnails from YouTube's image service (`i.ytimg.com`). When you play a YouTube video, the player and its API are loaded from YouTube. If you request web link metadata or a thumbnail, PKM Suite contacts the selected website and the host serving its thumbnail. Browser bookmark import reads a file you choose. The desktop edition also uses native clipboard, file reveal, and local vault trash functions. Obsidian's settings govern attachment locations and the default behavior when deleting files.
 
 ## Deutsch
 
-PKM Suite bündelt Übersicht, Sammlungen, Markdown-Blockwerkzeuge, Kategorien und einen optionalen Kalender in Obsidian. Notizen bleiben Markdown-Dateien. Die Oberfläche folgt der Obsidian-Sprache und steht auf Deutsch und Englisch zur Verfügung.
+PKM Suite bündelt die Vault-Übersicht, Sammlungen, einen gemeinsamen Kategorienkatalog, Markdown-Blockwerkzeuge und einen optionalen Kalender. In **Übersicht** findest du deine Dateien. Unter **Sammlungen** gruppierst du Notizen. Im Notizdialog öffnet **Kategorien zuordnen** die Auswahl für Kategorien und Unterkategorien. Die Notizen bleiben Markdown-Dateien.
 
-Installiere für die Beta BRAT, öffne **Add a beta plugin** und wähle dieses Repository sowie Version **0.2.30**. Aktiviere dann PKM Suite unter den Community-Plugins. BRAT bezieht die drei Programmdateien aus dem GitHub-Release. Zum Ausprobieren kannst du einen separaten Test-Vault verwenden.
+Die Community-Fassung ist für Obsidian am Desktop ab 1.15.1 vorgesehen. Nach der Aufnahme ins Verzeichnis findest du sie unter **Einstellungen → Community-Plugins → Durchsuchen**. Obsidian übernimmt Installation und Updates. Die Standardvorlage und den Kalender verwaltest du in den Einstellungen der PKM Suite.
 
-Optionale YouTube-Vorschauen und die Wiedergabe verbinden sich mit YouTube beziehungsweise dessen Vorschaubilddienst. Wenn du für einen Weblink Metadaten oder ein Vorschaubild abrufst, verbindet sich die Suite mit der ausgewählten Website beziehungsweise dem Bildhost. Die Obsidian-Einstellungen bestimmen Anhangsorte und Löschverhalten.
+YouTube-Vorschauen laden Bilder von `i.ytimg.com`. Die Videowiedergabe lädt Player und API von YouTube. Wenn du für einen Weblink Metadaten oder ein Vorschaubild abrufst, kontaktiert die Suite die gewählte Website und den Bildhost. Beim Lesezeichenimport liest die Suite die von dir gewählte Datei. Die Desktop-Fassung verwendet außerdem native Funktionen für Zwischenablage, Dateimanager und den lokalen Vault-Papierkorb. Anhangsorte und das Standardverhalten beim Löschen richten sich nach den Obsidian-Einstellungen.
 
 ## Build
 
-Use Node.js and run:
+Run from the repository root using Node.js:
 
 ```sh
 npm ci --prefix tests/runtime

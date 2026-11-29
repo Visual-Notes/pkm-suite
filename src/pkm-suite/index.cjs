@@ -19,11 +19,9 @@ const currentSettings=require('./settings/factory.cjs');
 const {SettingsMigration}=require('./settings/migration.cjs');
 const {applyTransaction}=require('./settings/transaction.cjs');
 const {LegacyResolution}=require('./legacy-settings.cjs');
-const updates=require('./updater.cjs');
 const {NameRecovery,SettingsBackups,mode:identityMode}=require('./recovery.cjs');
 const {units:sharedUnits,canonical:sharedCanonical,split:sharedSplit,LOCAL:localFields}=require('./shared-state.cjs');
 const {ROLES,DEFAULTS,PROFILES,HEADING_ROLES,normalizeAppearance,changeAppearance,changeHeading,changeResponsive,changeAdditionalStyling,changeAdditionalStylingCss,changeStylingDefault,selectAppearance,headingPixels,resetAppearanceProfile}=require('./appearance.cjs');
-const LEGACY_UPDATES=new Set(['category-manager:install-category-manager-update','line-margin-selector:update-line-margin-selector','vault-tree-navigator:install-update-zip','visual-navigator:update-visual-navigator','event-calendar:update-event-calendar']);
 class SuiteModal extends Modal{constructor(app,plugin,width='compact'){super(app);if(plugin)this.plugin=plugin;dialogWidths.wrapOpen(this,width,{onOpen:(modal,parent)=>{if(!parent)this.plugin?.registerDialogBackdrop?.(modal);dialogLayout.attach(modal);}});}}
 const LABELS={'category-manager':'Kategorien','line-margin-selector':'Editor und Blöcke','vault-tree-navigator':'Übersicht','visual-navigator':'Sammlungen','event-calendar':'Kalender'};
 function withSettingsScroll(root,render){
@@ -59,7 +57,7 @@ class SuiteSettings extends PluginSettingTab{
   if(this.section!=='general'){const tab=this.plugin.tabs.get(this.section);if(!tab){root.createEl('p',{text:t('settings.unavailable')});return;}this.activeTab=tab;tab.containerEl=root.createDiv({cls:'pkm-suite-module-settings'});tab.display();return;}
   if(this.plugin.settingsContext)new Setting(root).setName(t('settings.devices')).setDesc(t('settings.devicesDescription')).addButton(b=>b.setButtonText(t('settings.syncStatus')).onClick(()=>this.plugin.openSyncDialog()));
   if(this.plugin.storage?.shared)new Setting(root).setName(t('settings.shared')).setDesc(t('settings.sharedDescription')).addButton(b=>b.setButtonText(t('settings.review')).onClick(()=>new SharedChangesModal(this.app,this.plugin).open()));
-  new Setting(root).setName('PKM Suite '+this.plugin.manifest.version).setDesc(t('settings.description')).addButton(b=>b.setButtonText(t('settings.update')).onClick(()=>this.plugin.openUpdater()));
+  new Setting(root).setName('PKM Suite '+this.plugin.manifest.version).setDesc(t('settings.description'));
   const maintenance=root.createEl('details',{cls:'pkm-suite-maintenance'});maintenance.createEl('summary',{text:t('settings.backupSummary')});
   new Setting(maintenance).setName(t('settings.backup')).setDesc(t('settings.backupDescription')).addButton(b=>b.setButtonText(t('settings.backupButton')).onClick(async()=>{b.setDisabled(true);try{await this.plugin.flush();const result=await new SettingsBackups(this.plugin.storage).create();new Notice(t('settings.backupDone',{path:result.path}),12000);}catch(e){new Notice(t('settings.backupError',{error:e.message}),12000);}finally{b.setDisabled(false);}}));
   new Setting(maintenance).setName(t('settings.restore')).setDesc(t('settings.restoreDescription')).addButton(b=>b.setButtonText(t('settings.restoreButton')).onClick(()=>this.plugin.openNameRecovery()));
@@ -141,7 +139,6 @@ class PkmSuitePlugin extends Plugin{
   this.desktopLayout=new DesktopLayout(this);this.modules=new Map();this.moduleModals=new Map();this.moduleApis=new Map();this.definitions=makeDefinitions(this);this.tabs=new Map();this.failure=null;this.stopping=false;this.settingPage=new SuiteSettings(this.app,this);this.addSettingTab(this.settingPage);
   this.addCommand({id:'open-settings',name:this.t('command.settings'),callback:()=>{this.app.setting.open();this.app.setting.openTabById(this.manifest.id);}});
   this.addCommand({id:'getting-started',name:this.t('command.onboarding'),callback:()=>this.openGettingStarted()});
-  this.addCommand({id:'install-update',name:this.t('command.update'),callback:()=>this.openUpdater()});
   this.addCommand({id:'check-synced-settings',name:this.t('command.sync'),callback:async()=>{await this.checkSyncedStorage();this.openSyncDialog();}});
   try{
    const conflicts=this.conflicts();if(conflicts.length)throw Error('Bitte zuerst die bisherigen Plugins deaktivieren: '+conflicts.map(id=>LABELS[id]).join(', ')+'. Danach PKM Suite neu aktivieren. Es wurden keine Einstellungen übernommen oder geändert.');
@@ -176,7 +173,7 @@ class PkmSuitePlugin extends Plugin{
  onExternalSettingsChange(){return this.checkSyncedStorage();}
  async checkSyncedStorage(){
   if(this.settingsMigrationInProgress||this.stopping)return;if(this.settingsContext){if(this.settingsWaitingInitial){if(this.syncChecking)return;this.syncChecking=true;try{await this.settingsStore.refresh();if(this.settingsStore.getSettings()){await this.storage.open();if(this.settingsStore.status().durable||!this.settingsStore.status().receiveIssue)await this.reloadSettingsBackend();}}finally{this.syncChecking=false;if(!this.stopping)this.refreshSyncStatus();}}else if(this.syncReady)await this.settingsRuntime?.request();return;}if(this.storage?.data&&await currentSettings.available(this)){await this.switchToCurrentSettings();return;}
-  if(!this.syncReady||this.stopping||this.installing||this.compacting||this.syncReloading||this.syncChecking)return;
+  if(!this.syncReady||this.stopping||this.compacting||this.syncReloading||this.syncChecking)return;
   this.syncChecking=true;const cachedAtStart=this.storage?.cachedRead;
   try{
    // A cold partial start may have failed before SharedHistory became active.
@@ -207,7 +204,7 @@ class PkmSuitePlugin extends Plugin{
   }finally{this.syncChecking=false;this.refreshSyncStatus();if(cachedAtStart&&!this.storage?.cachedRead)this.settingsSyncRefreshPending=true;if(this.settingsSyncRefreshPending&&!this.stopping&&['general','appearance'].includes(this.settingPage.section)&&this.settingPage.containerEl?.isShown?.()&&!this.syncApplyBlocked()){this.settingPage.display();this.settingsSyncRefreshPending=false;}}
  }
  syncApplyBlocked(){
-  if(this.legacyResolutionModal?.busy||this.legacyResolutionModal?.dirty||this.compactionModal||this.sharedChangesModal||this.recoveryModal||this.updateModal||this.nameMigrationPending||this.pendingWrites)return true;
+  if(this.legacyResolutionModal?.busy||this.legacyResolutionModal?.dirty||this.compactionModal||this.sharedChangesModal||this.recoveryModal||this.nameMigrationPending||this.pendingWrites)return true;
   const bodies=new Set([document.body,...(this.appearanceBodies?.keys()||[])]);let blocked=false;
   this.app.workspace.iterateAllLeaves?.(leaf=>{const v=leaf.view;if(v instanceof obsidian.MarkdownView&&(v.dirty||v.savePromise))blocked=true;if(v.containerDragState||v.cardDragState)blocked=true;if(v.containerEl?.ownerDocument?.body)bodies.add(v.containerEl.ownerDocument.body);});
   for(const m of this.modules.values())if(m.saveTimer||m.moveInProgress||m.updateInProgress)blocked=true;
@@ -465,22 +462,11 @@ class PkmSuitePlugin extends Plugin{
     const vn=this.getModule('visual-navigator');if(vn&&navigation){vn.store.data=JSON.parse(JSON.stringify(navigation));try{vn.commit({persist:false});}catch(e){console.error('[PKM Suite] Namensmodell anzeigen',e);}}
    };
   }
-  module.openSuiteUpdater=()=>this.openUpdater();
   module.openSuiteSyncDialog=()=>this.openSyncDialog();
   module.suiteAssertCurrent=()=>{if(this.legacyResolutionInProgress||this.legacyResolutionModal?.busy)return Promise.reject(Error('Bitte den Abschluss des Einstellungsabgleichs abwarten.'));if(this.nameMigrationPending&&id!=='category-manager')return Promise.reject(Error('Bitte die Namensumstellung abwarten.'));if(this.stopping||module._loaded===false)return Promise.reject(Error('Die PKM Suite wird beendet. Der Vorgang wurde angehalten.'));return this.storage.assertCurrent();};
   module.suiteAssertWritable=()=>{if(this.stopping||module._loaded===false)throw Error('Die PKM Suite wird beendet. Der Vorgang wurde angehalten.');this.storage.assertWritable();};
   Object.defineProperty(module,'suiteSyncBlocked',{get:()=>!!this.storage.conflict||!!this.storage.cachedRead});
-  const registerCommand=module.addCommand.bind(module);
-  module.addCommand=command=>{
-   const key=id+':'+command.id;
-   if(!LEGACY_UPDATES.has(key))return registerCommand(command);
-   const registered=registerCommand({...command,name:this.t('command.update'),callback:()=>this.openUpdater()});
-   // Keep hotkeys and pinned commands resolvable, without listing five aliases
-   // as separate update choices. Native registration/removal still owns them.
-   const registry=this.app.commands?.commands,descriptor=registry&&Object.getOwnPropertyDescriptor(registry,key);
-   if(descriptor?.configurable)Object.defineProperty(registry,key,{...descriptor,enumerable:false});
-   return registered;
-  };
+
  }
  getModule(id){const module=this.modules.get(id);return module?._loaded?module:null;}
  async startModule(id){if(this.getModule(id))return;const def=this.definitions[id],module=new def.Plugin(this.app,{...def.manifest,name:'PKM Suite',dir:this.manifest.dir||this.app.vault.configDir+'/plugins/'+this.manifest.id});this.prepareModuleCommands(module,id);const originalUnload=module.onunload.bind(module);module.onunload=()=>{try{module.suiteCleanup=Promise.resolve(originalUnload());}catch(e){module.suiteCleanup=Promise.reject(e);}};const resume=this.app.__pkmSuitePresentation?.path===this.storage.path?this.app.__pkmSuitePresentation.modules[id]:null;module.suiteResumePresentation=!!resume;module.loadData=async()=>{const data=this.storage.readModule(id);return resume?{...data,...resume}:data;};module.saveData=async data=>{if(module.suiteStarting&&this.settingsStore?.status().readOnly)return;if(this.settingsMigrationInProgress)throw Error('Die einmalige Speicherumstellung läuft.');if(this.legacyResolutionInProgress||this.legacyResolutionModal?.busy)throw Error('Bitte den Abschluss des Einstellungsabgleichs abwarten.');if(this.nameMigrationPending)throw Error('Während der Namensumstellung werden keine weiteren Einstellungen gespeichert.');const storage=await this.storageForWrite();this.pendingWrites=(this.pendingWrites||0)+1;try{return await storage.writeModule(id,data);}finally{this.pendingWrites--;}};module.addSettingTab=tab=>{const display=tab.display.bind(tab);tab.display=()=>withSettingsScroll(tab.containerEl,display);this.tabs.set(id,tab);module.settingTab=tab;module.register(()=>{tab.hide?.();this.tabs.delete(id);module.settingTab=null;});};this.modules.set(id,module);module.suiteStarting=true;try{await module.load();}catch(error){module.unload();await module.suiteCleanup;this.modules.delete(id);throw error;}finally{module.suiteStarting=false;module.suiteCalendarChanged?.();}}
@@ -489,9 +475,7 @@ class PkmSuitePlugin extends Plugin{
  setCalendar(enabled){const operation=this.pendingCalendar.catch(()=>{}).then(async()=>{if(this.failure||!this.storage)throw Error('PKM Suite ist nicht bereit.');await this.storage.assertCurrent();if(enabled){try{await this.startModule('event-calendar');await this.storage.calendar(true);this.getModule('event-calendar')?.suiteCalendarChanged?.();}catch(e){await this.stopModule('event-calendar');throw e;}await this.getModule('event-calendar')?.prepareDefaultFolder();}else{await this.stopModule('event-calendar');await this.storage.calendar(false);}});this.pendingCalendar=operation;return operation;}
  async flush(){await this.pendingCalendar;for(const module of this.modules.values())await Promise.all([module.saveQueue,module.sourceSaveQueue,module.settingsSavePromise,module.noteBackdropSaveQueue,module._saving,module.trashOrderQueue,module.lightboxSaveQueue].filter(Boolean));await this.storage?.flush();}
  exportSettingsForBackup(){return JSON.stringify(this.storage.snapshotForBackup?.()||this.storage.data,null,2);}
- async installUpdate(update){if(this.installing)throw Error(this.t('update.alreadyInstalling'));await this.storage.assertCurrent();this.installing=true;this.storage.locked=true;try{await this.flush();return await updates.apply(this,update,this.locale);}finally{this.storage.locked=false;this.installing=false;}}
- openUpdater(){if(this.failure||!this.storage){new Notice(this.t('update.startupRequired'));return;}if(this.updateModal)return;this.updateModal=new SuiteUpdateModal(this.app,this);this.updateModal.open();}
- onunload(){this.gettingStartedModal?.close();this.modeSwitcher?.dispose();const settingsStopped=this.settingsRuntime?.stop();this.settingsMigrationDialog?.close(true);this.stopping=true;this.cssEditorModal?.close();this.syncNotice?.hide();this.syncReadNotice?.hide();this.syncStatusEl?.remove();this.readStatusModal?.close();this.legacyResolutionModal?.close(true);this.syncModal?.close(true);this.updateModal?.close(true);this.recoveryModal?.close(true);this.compactionModal?.close(true);this.sharedChangesModal?.close(true);this.settingPage?.hide();this.cleanupPromise=Promise.resolve(this.pendingCalendar).catch(()=>{}).then(()=>settingsStopped).then(()=>this.stopModules()).finally(async()=>{await this.settingsContext?.bridge.close();this.clearAppearance();});}
+ onunload(){this.gettingStartedModal?.close();this.modeSwitcher?.dispose();const settingsStopped=this.settingsRuntime?.stop();this.settingsMigrationDialog?.close(true);this.stopping=true;this.cssEditorModal?.close();this.syncNotice?.hide();this.syncReadNotice?.hide();this.syncStatusEl?.remove();this.readStatusModal?.close();this.legacyResolutionModal?.close(true);this.syncModal?.close(true);this.recoveryModal?.close(true);this.compactionModal?.close(true);this.sharedChangesModal?.close(true);this.settingPage?.hide();this.cleanupPromise=Promise.resolve(this.pendingCalendar).catch(()=>{}).then(()=>settingsStopped).then(()=>this.stopModules()).finally(async()=>{await this.settingsContext?.bridge.close();this.clearAppearance();});}
 }
 class StylingCssModal extends SuiteModal{
  constructor(app,plugin){super(app,plugin,'selection');const config=normalizeAppearance(plugin.storage.data.preferences.appearance);this.initial=config.additionalStylingCss;this.defaultInitial=config.additionalStylingDefaultCss;this.draft=this.initial;this.defaultDraft=this.defaultInitial;this.busy=false;this.closed=false;}
@@ -606,42 +590,11 @@ class NameRecoveryModal extends SuiteModal{
   select.onchange=()=>{selected=select.value;source.textContent=p.candidates.find(c=>c.key===selected)?.source||'';apply.setDisabled(!selected||!check.checked);};check.onchange=()=>apply.setDisabled(!selected||!check.checked);
  }
 }
-class SuiteUpdateModal extends SuiteModal{
- constructor(app,plugin){super(app);this.plugin=plugin;this.closeButtonLabel=plugin.t('dialog.close');this.update=null;this.busy=false;this.closed=false;this.fileGeneration=0;}
- close(force=false){if(this.busy&&force!==true){new Notice(this.plugin.t('update.busy'));return;}super.close();}
- onClose(){this.closed=true;this.fileGeneration++;if(this.plugin.updateModal===this)this.plugin.updateModal=null;}
- onOpen(){
-  this.modalEl.classList.add('pkm-suite-update-modal');const root=this.contentEl,t=this.plugin.t;
-  root.createEl('h2',{text:t('update.title')});
-  root.createEl('p',{text:t('update.description')});
-  const row=root.createDiv({cls:'pkm-suite-update-file-row'}),input=row.createEl('input',{type:'file',cls:'pkm-suite-update-file-input'});input.accept='.zip';input.hidden=true;input.tabIndex=-1;
-  const choose=row.createEl('button',{text:t('update.choose'),cls:'pkm-suite-update-choose'});choose.type='button';choose.onclick=()=>input.click();
-  const filename=row.createEl('span',{text:t('update.noFile'),cls:'pkm-suite-update-filename'});filename.setAttribute('aria-live','polite');
-  const status=root.createEl('p',{cls:'pkm-suite-update-status'});status.setAttribute('role','status');
-  const footer=root.createDiv({cls:'pkm-suite-update-actions'}),apply=footer.createEl('button',{text:t('update.install'),cls:'mod-cta pkm-suite-update-apply'}),close=footer.createEl('button',{text:t('dialog.close'),cls:'pkm-suite-update-close'});
-  apply.type=close.type='button';apply.disabled=true;close.onclick=()=>this.close();
-  input.onchange=async()=>{
-   const generation=++this.fileGeneration,file=input.files?.[0];this.update=null;apply.disabled=true;
-   filename.textContent=file?.name||t('update.noFile');status.textContent=file?t('update.checking'):'';if(!file)return;
-   try{
-    const update=await updates.read(await file.arrayBuffer(),this.plugin.locale);if(generation!==this.fileGeneration||this.closed)return;
-    if(updates.compare(update.manifest.version,this.plugin.manifest.version,this.plugin.locale)<0)throw Error(t('update.downgrade'));
-    this.update=update;status.textContent=t('update.verified',{version:update.manifest.version});apply.disabled=false;
-   }catch(error){if(generation!==this.fileGeneration||this.closed)return;this.update=null;status.textContent=error.message;apply.disabled=true;}
-  };
-  apply.onclick=async()=>{
-   if(this.busy||!this.update)return;this.busy=true;apply.disabled=true;input.disabled=true;choose.disabled=true;close.disabled=true;
-   try{await this.plugin.installUpdate(this.update);status.textContent=t('update.installed');new Notice(status.textContent,12000);}
-   catch(error){status.textContent=error.message;input.disabled=false;choose.disabled=false;apply.disabled=false;}
-   finally{this.busy=false;close.disabled=false;}
-  };
- }
-}
 class CurrentSettingsMigrationModal extends SuiteModal{
  constructor(app,plugin){super(app);this.plugin=plugin;this.engine=new SettingsMigration(plugin);this.busy=false;}
  async onOpen(){this.modalEl.addClass('pkm-suite-current-migration');this.plugin.settingsMigrationDialog=this;this.titleEl.textContent=uiText("ui.change-over-memory-once");this.contentEl.createEl('p',{text:uiText("ui.the-current-status-displayed-on-this-device")});this.status=this.contentEl.createEl('p');try{this.preview=await this.engine.preview();this.status.textContent=this.preview.categories+uiText("ui.categories-2")+this.preview.collections+uiText("ui.collections")+this.preview.files+uiText("ui.previous-settings-files-are-backed-up");}catch(error){this.status.textContent=error.message;return;}let confirmed=false,apply;new Setting(this.contentEl).setName(uiText("ui.all-three-devices-use-this-suite-version")).addToggle(toggle=>toggle.onChange(value=>{confirmed=value;apply?.setDisabled(!confirmed);}));new Setting(this.contentEl).addButton(b=>b.setButtonText(uiText("calendar.cancel")).onClick(()=>this.close())).addButton(b=>{apply=b;b.setButtonText(uiText("ui.back-up-and-switch-storage")).setCta().setDisabled(true).onClick(async()=>{if(!confirmed||this.busy)return;this.busy=true;this.plugin.settingsMigrationInProgress=true;b.setDisabled(true);this.status.textContent=uiText("ui.backup-settings-and-check-new-memory");try{const result=await this.engine.apply(this.preview);this.status.textContent=uiText("ui.changeover-completed-suite-is-reloaded-once");this.plugin.settingsMigrationInProgress=false;await this.plugin.reloadSettingsBackend();new Notice(result.retained.length?uiText("ui.new-settings-store-active-some-older-backed"):uiText("ui.now-other-devices-can-open-obsidian-and"),10000);}catch(error){this.status.textContent=error.message;this.busy=false;this.plugin.settingsMigrationInProgress=false;b.setDisabled(false);}});});}
  close(force=false){if(this.busy&&!force)return;super.close();}
  onClose(){if(this.plugin.settingsMigrationDialog===this)this.plugin.settingsMigrationDialog=null;}
 }
-PkmSuitePlugin.__test={SuiteSettings,SuiteModal,CurrentSettingsMigrationModal,currentSettings,SettingsMigration,SharedChangesModal,NameRecoveryModal,SuiteSyncModal,NameRecovery,SuiteStorage,makeDefinitions,updates,IDS,normalizeAppearance,DEFAULTS,ROLES};
+PkmSuitePlugin.__test={SuiteSettings,SuiteModal,CurrentSettingsMigrationModal,currentSettings,SettingsMigration,SharedChangesModal,NameRecoveryModal,SuiteSyncModal,NameRecovery,SuiteStorage,makeDefinitions,IDS,normalizeAppearance,DEFAULTS,ROLES};
 module.exports=PkmSuitePlugin;

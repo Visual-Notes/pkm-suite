@@ -5988,7 +5988,6 @@ module.exports = class VaultTreeNavigatorPlugin extends Plugin {
       addAccessibleName(ribbonIcon, uiText("ui.open-overview"));
     }
     this.addCommand({ id: 'open-navigator', name: uiText("ui.open-overview"), callback: () => { void this.activateView(true); } });
-    this.addCommand({ id: 'install-update-zip', name: uiText("update.title"), callback: () => this.openSuiteUpdater() });
     this.addCommand({ id: 'create-folder', name: uiText("ui.create-folder"), callback: () => this.openNewFolder() });
     this.addCommand({ id: 'create-note', name: uiText("ui.create-note"), callback: () => this.openNewNote() });
     this.addCommand({id:'audit-exclusive-note-assets',name:uiText("ui.check-for-shared-attachments"),callback:()=>{

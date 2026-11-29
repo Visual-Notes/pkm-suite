@@ -22375,7 +22375,6 @@ class EventCalendarPlugin extends Plugin {
     this.addRibbonIcon('calendar-days',t('calendar.open'),()=>void this.openCalendar());
     this.addCommand({id:'open-calendar',name:t('calendar.open'),callback:()=>void this.openCalendar()});
     this.addCommand({id:'create-event',name:t('calendar.createEvent'),callback:()=>new EventModal(this.app,this).open()});
-    if(!isMobileCalendar())this.addCommand({id:'update-event-calendar',name: 'PKM Suite aktualisieren',callback:()=>this.openSuiteUpdater()});
     this.addCommand({id:'open-calendar-modal',name:t('calendar.openModal'),callback:()=>void this.openCalendarModal()});
     this.addCommand({id:'open-calendar-tab',name:t('calendar.openTab'),callback:()=>void this.openCalendarTab()});
     this.addSettingTab(new CalendarSettings(this.app,this));

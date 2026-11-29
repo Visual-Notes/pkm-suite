@@ -19605,7 +19605,6 @@ class LineMarginSelector extends Plugin {
       } catch(_) { /* native table rendering remains unaffected */ }
     });
     this.addSettingTab(new LineMarginSettingTab(this.app, this));
-    this.addCommand({ id: 'update-line-margin-selector', name: uiText("update.title"), callback: () => this.openSuiteUpdater() });
     this.addCommand({
       id: 'show-note-info',
       name: uiText("ui.note-information"),

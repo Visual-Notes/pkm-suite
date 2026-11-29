@@ -13412,7 +13412,6 @@ class VisualNavigatorPlugin extends Plugin {
       menu.addItem(item => item.setTitle(uiText("ui.open-in-integrated-editor-dialog"))
         .setIcon('panel-top').onClick(() => this.openNoteInModal(file)));
     }));
-    this.addCommand({ id: 'update-visual-navigator', name: uiText("update.title"), callback: () => this.openSuiteUpdater() });
     this.addCommand({ id: 'link-current-note', name: uiText("ui.add-open-note-to-the-selected-collection"), callback: () => this.linkCurrentNote(this.store.data.selectedId) });
     this.addCommand({ id: 'inspect-folder-attachments', name: uiText("ui.check-folder-for-used-and-unused-attachments"), callback: openFolderAttachments });
     this.addCommand({ id: 'open-trash', name: uiText("ui.open-collections-trash"), callback: () => new TrashModal(this.app, this).open() });

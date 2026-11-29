@@ -1037,7 +1037,6 @@ class CategoryManagerPlugin extends Plugin {
       id: 'import-existing-categories', name: uiText("ui.import-cat-sub-from-existing-notes"),
       callback: () => void this.openImport()
     });
-    this.addCommand({ id: 'install-category-manager-update', name: uiText("update.title"), callback: () => this.openSuiteUpdater() });
     this.addCommand({ id: 'backup-category-catalog', name: uiText("ui.back-up-category-catalog"), callback: () => void this.backupWithNotice() });
     this.addCommand({ id: 'restore-category-catalog', name: uiText("ui.restore-category-catalog"), callback: () => new CmgrBackupRestoreModal(this.app, this).open() });
     this.addCommand({ id: 'audit-category-identities', name: uiText("ui.check-cat-sub-mappings-for-ambiguity-read"), callback: () => new CmgrIdentityAuditModal(this.app, this).open() });
