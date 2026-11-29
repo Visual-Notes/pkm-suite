@@ -10,7 +10,7 @@ Once PKM Suite is listed, open **Settings → Community plugins → Browse**, se
 
 ## Network and local file actions
 
-YouTube previews request thumbnails from YouTube's image service (`i.ytimg.com`). When you play a YouTube video, the player and its API are loaded from YouTube. If you request web link metadata or a thumbnail, PKM Suite contacts the selected website and the host serving its thumbnail. Browser bookmark import reads a file you choose. The suite uses the system clipboard and Obsidian’s local vault trash. On desktop, Obsidian can reveal a file in the system file manager. Obsidian's settings govern attachment locations and the default behavior when deleting files.
+YouTube previews request thumbnails from YouTube's image service (`i.ytimg.com`). When you play a YouTube video, Obsidian’s embedded player connects to YouTube. If you request web link metadata or a thumbnail, PKM Suite contacts the selected website and the host serving its thumbnail. Browser bookmark import reads a file you choose. The suite uses the system clipboard and Obsidian’s local vault trash. On desktop, Obsidian can reveal a file in the system file manager. Obsidian's settings govern attachment locations and the default behavior when deleting files.
 
 ## Deutsch
 
@@ -18,7 +18,7 @@ PKM Suite bündelt die Vault-Übersicht, Sammlungen, einen gemeinsamen Kategorie
 
 Die Community-Fassung ist für Obsidian auf Desktop und Mobilgeräten ab 1.15.1 vorgesehen. Nach der Aufnahme ins Verzeichnis findest du sie unter **Einstellungen → Community-Plugins → Durchsuchen**. Obsidian übernimmt Installation und Updates. Die Standardvorlage und den Kalender verwaltest du in den Einstellungen der PKM Suite.
 
-YouTube-Vorschauen laden Bilder von `i.ytimg.com`. Die Videowiedergabe lädt Player und API von YouTube. Wenn du für einen Weblink Metadaten oder ein Vorschaubild abrufst, kontaktiert die Suite die gewählte Website und den Bildhost. Beim Lesezeichenimport liest die Suite die von dir gewählte Datei. Die Suite verwendet die Systemzwischenablage und den lokalen Papierkorb von Obsidian. Am Desktop kann Obsidian eine Datei im System-Dateimanager anzeigen. Anhangsorte und das Standardverhalten beim Löschen richten sich nach den Obsidian-Einstellungen.
+YouTube-Vorschauen laden Bilder von `i.ytimg.com`. Für die Videowiedergabe verbindet sich der eingebettete Player mit YouTube. Wenn du für einen Weblink Metadaten oder ein Vorschaubild abrufst, kontaktiert die Suite die gewählte Website und den Bildhost. Beim Lesezeichenimport liest die Suite die von dir gewählte Datei. Die Suite verwendet die Systemzwischenablage und den lokalen Papierkorb von Obsidian. Am Desktop kann Obsidian eine Datei im System-Dateimanager anzeigen. Anhangsorte und das Standardverhalten beim Löschen richten sich nach den Obsidian-Einstellungen.
 
 ## Build
 

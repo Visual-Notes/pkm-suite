@@ -18541,7 +18541,7 @@ const {exclusiveInstall} = require('../asset-ownership.cjs')({TFile,TFolder,Noti
 class LmsYoutubePosterController {
   constructor(getSettings) {
     this.getSettings = getSettings;
-    this.previews = new Map(); // iframe -> {button, originalSrc, originalAllow, originalVisibility}
+    this.previews = new Map(); // iframe -> cover and geometry state
     this.played = new WeakSet();
     this.active = false;
     this.pending = 0;
@@ -18637,66 +18637,10 @@ class LmsYoutubePosterController {
     // or a URL copied from the note. Playback requires the user's click.
     const url=new URL('https://www.youtube.com/embed/'+video.id);
     url.searchParams.set('autoplay','1');
-    url.searchParams.set('enablejsapi','1');
     url.searchParams.set('playsinline','1');
     url.searchParams.set('rel','0');
     if(video.start>0)url.searchParams.set('start',String(video.start));
     return url.href;
-  }
-  // Load the official API only after a user initiates playback. Polling its
-  // public YT.Player export avoids overwriting global readiness callbacks
-  // potentially owned by other plugins in the same Electron window.
-  static ensurePlayerApi() {
-    if (window.YT && typeof window.YT.Player === 'function')
-      return Promise.resolve(window.YT);
-    if (this.apiPromise) return this.apiPromise;
-    this.apiPromise = new Promise((resolve,reject)=>{
-      let done=false;
-      let checkInterval=0,deadline=0;
-      const finish=(failure)=>{
-        if(done)return;
-        done=true;
-        window.clearInterval(checkInterval);
-        window.clearTimeout(deadline);
-        if(failure)reject(failure);else resolve(window.YT);
-      };
-      const check=()=>{
-        if(window.YT && typeof window.YT.Player==='function') finish();
-      };
-      checkInterval=window.setInterval(check,80);
-      deadline=window.setTimeout(()=>finish(new Error('YouTube Player API nicht verfügbar')),10000);
-      let script=document.querySelector('script[src="https://www.youtube.com/iframe_api"]');
-      if(!script){
-        script=document.createElement('script');
-        script.src='https://www.youtube.com/iframe_api';
-        script.async=true;
-        script.addEventListener('error',()=>finish(new Error('YouTube Player API konnte nicht geladen werden')),{once:true});
-        document.head.appendChild(script);
-      }
-      check();
-    }).catch(error=>{this.apiPromise=null;throw error;});
-    return this.apiPromise;
-  }
-  // The IFrame API's onStateChange=PLAYING is the only automatic condition
-  // for revealing the player. An iframe load/ready event alone is NOT enough.
-  revealWhenPlaying(frame) {
-    const info=this.previews.get(frame);
-    if(!info || !info.starting || info.revealing)return;
-    info.revealing=true;
-    // Give the Chromium compositor two frames to draw video before uncovering.
-    window.requestAnimationFrame(()=>window.requestAnimationFrame(()=>{
-      if(this.previews.get(frame)===info)this.removePoster(frame,false);
-    }));
-  }
-  showPlayerFallback(frame) {
-    const info=this.previews.get(frame);
-    if(!info || !info.starting || info.revealing)return;
-    info.userFallback=true;
-    info.button.classList.remove('lms-youtube-poster-starting');
-    info.button.classList.add('lms-youtube-poster-fallback');
-    info.button.removeAttribute('aria-busy');
-    info.button.setAttribute('aria-label',uiText("ui.show-youtube-player-start-playback-in-the"));
-    info.button.setAttribute('title',uiText("ui.show-youtube-player"));
   }
   scrollPoster(frame,event) {
     // The cover is portaled outside the note's native scroll ancestry. Route
@@ -18739,7 +18683,6 @@ class LmsYoutubePosterController {
     if(this.previews.has(frame) || this.played.has(frame)) return;
     const originalSrc=frame.getAttribute('src');
     if(!originalSrc || originalSrc==='about:blank') return;
-    const originalAllow=frame.getAttribute('allow');
     const button=document.createElement('button');
     button.type='button';
     button.className='lms-youtube-poster';
@@ -18776,49 +18719,13 @@ class LmsYoutubePosterController {
       if(!frame.isConnected)return;
       const info=this.previews.get(frame);
       if(!info)return;
-      if(info.starting){
-        // A blocked player or an unavailable API must remain user-operable.
-        if(info.userFallback)this.removePoster(frame,false);
-        return;
-      }
-      info.starting=true;
-      // Keep the poster mounted throughout YouTube loading/buffering. Mark as
-      // played before src changes to avoid creating a second poster.
+      // The player stays inside its iframe. Expose its controls even if
+      // the browser blocks autoplay after the click.
       this.played.add(frame);
-      button.classList.add('lms-youtube-poster-starting');
-      button.setAttribute('aria-label',uiText("ui.starting-youtube-video"));
-      button.setAttribute('aria-busy','true');
       const currentAllow=frame.getAttribute('allow') || '';
       frame.setAttribute('allow', [...new Set((currentAllow+'; autoplay; encrypted-media; picture-in-picture; fullscreen').split(';').map(s=>s.trim()).filter(Boolean))].join('; '));
-      info.fallbackTimer=window.setTimeout(()=>this.showPlayerFallback(frame),16000);
-      // Navigation happens in the user's direct click handler for autoplay.
       frame.setAttribute('src',LmsYoutubePosterController.playUrl(video));
-      LmsYoutubePosterController.ensurePlayerApi().then(YT=>{
-        if(!frame.isConnected || this.previews.get(frame)!==info)return;
-        try {
-          const onStateChange=ev=>{
-            if(Number(ev?.data)===1)this.revealWhenPlaying(frame);
-          };
-          // For an existing iframe, the official API supports attaching a
-          // Player instance when enablejsapi=1 is set on its embed URL.
-          info.ytPlayer=new YT.Player(frame,{
-            events:{
-              onReady:ev=>{
-                if(this.previews.get(frame)!==info)return;
-                try {
-                  if(ev.target?.getPlayerState?.()===1)this.revealWhenPlaying(frame);
-                  else ev.target?.playVideo?.();
-                } catch (_) { /* retain fallback cover */ }
-              },
-              onStateChange,
-              onError:()=>this.showPlayerFallback(frame),
-              onAutoplayBlocked:()=>this.showPlayerFallback(frame)
-            }
-          });
-          // The player may have begun playback before its callbacks attach.
-          if(info.ytPlayer?.getPlayerState?.()===1)this.revealWhenPlaying(frame);
-        } catch (_) {this.showPlayerFallback(frame);}
-      }).catch(()=>this.showPlayerFallback(frame));
+      this.removePoster(frame);
     };
     button.addEventListener('click',activation);
     const wheel=event=>this.scrollPoster(frame,event);
@@ -18841,22 +18748,15 @@ class LmsYoutubePosterController {
     // dimensions stay identical. A frame-only ResizeObserver misses that.
     // CodeMirror owns these nodes: observe them but never reparent or replace
     // its iframe (unlike a custom Markdown code-block renderer).
-    this.previews.set(frame,{button,originalSrc,originalAllow,video,host,isModalHost,changedHostPosition,originalHostPosition,
-      starting:false,userFallback:false,revealing:false,fallbackTimer:0,ytPlayer:null,geometryRoots:[],wheel});
+    this.previews.set(frame,{button,video,host,isModalHost,changedHostPosition,originalHostPosition,geometryRoots:[],wheel});
     this.ro?.observe(frame);
     this.observeGeometry(frame,this.previews.get(frame));
     this.positionPoster(frame,this.previews.get(frame));
   }
-  removePoster(frame,restore=true) {
+  removePoster(frame) {
     const info=this.previews.get(frame);
     if(!info)return;
     this.ro?.unobserve(frame);
-    if(info.fallbackTimer)window.clearTimeout(info.fallbackTimer);
-    // Do not destroy a playing YT.Player: it owns the native iframe, which
-    // must remain functional once the cover is removed.
-    if(!frame.isConnected && info.ytPlayer){
-      try {info.ytPlayer.destroy?.();}catch(_){/* already disposed by Obsidian */}
-    }
     info.button.removeEventListener('wheel',info.wheel);
     info.button.remove();
     this.previews.delete(frame);
@@ -18867,10 +18767,6 @@ class LmsYoutubePosterController {
     }
     if(info.changedHostPosition && !info.host.querySelector('.lms-youtube-poster'))
       info.host.style.position=info.originalHostPosition;
-    // No original src/visibility was changed before an intentional play click.
-    // Restore original URL only if explicitly requested after activation.
-    // No restoration needed: original src and allow are untouched unless
-    // the user clicks Play, which marks this frame as played first.
   }
   positionPoster(frame,info) {
     if(!frame.isConnected || !info.button.isConnected)return;
@@ -18927,11 +18823,11 @@ class LmsYoutubePosterController {
     for(const [frame,info] of [...this.previews.entries()]) {
       // If the source line is edited or removed while CM6 still retains the
       // iframe briefly, the old cover must never survive as an orphan.
-      const current=!info.starting && frame.isConnected
+      const current=frame.isConnected
         ? LmsYoutubePosterController.videoFor(frame) : null;
       if(!frame.isConnected || !LmsYoutubeSizingController.renderedIframe(frame) ||
-         (!info.starting && (!current || current.id!==info.video.id || current.start!==info.video.start)))
-        this.removePoster(frame,frame.isConnected);
+         (!current || current.id!==info.video.id || current.start!==info.video.start))
+        this.removePoster(frame);
       else this.observeGeometry(frame,info);
     }
     for(const frame of document.querySelectorAll('iframe')) {
@@ -18996,7 +18892,7 @@ class LmsYoutubePosterController {
     this.mo?.disconnect();this.mo=null;
     window.removeEventListener('scroll',this.onScroll,true);
     window.removeEventListener('resize',this.onResize);
-    for(const frame of [...this.previews.keys()])this.removePoster(frame,true);
+    for(const frame of [...this.previews.keys()])this.removePoster(frame);
     this.ro?.disconnect();
   }
   destroy(){this.stop();}
