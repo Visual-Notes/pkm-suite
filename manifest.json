@@ -1,7 +1,7 @@
 {
   "id": "pkm-suite",
   "name": "PKM Suite",
-  "version": "0.2.38",
+  "version": "0.2.39",
   "minAppVersion": "1.15.1",
   "description": "Organize Markdown notes with a vault overview, collections, categories, editing tools, and an optional calendar.",
   "author": "Michael Singer",

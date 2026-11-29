@@ -848,7 +848,22 @@ function lmsRenderedMediaBlocks(doc) {
     if(/^ {0,3}!\[\]\(https?:\/\//i.test(text) && lmsYoutubeLineSource(text)?.embedded) {
       blocks.push({first:n,last:n,kind:'youtube'});continue;
     }
-    if(parseLmsCalloutMarker(text)?.type==='LMS-GRID') {
+    const marker = parseLmsCalloutMarker(text);
+    if (marker?.type === 'LMS-WEB' || (marker?.type === 'INFO' && marker.title === 'Weblink')) {
+      let last = n, firstContent = '';
+      while (last < doc.lines && /^\s*>/.test(doc.line(last + 1).text) &&
+          !parseLmsCalloutMarker(doc.line(last + 1).text)) {
+        const content = doc.line(++last).text.replace(/^\s*>/, '').trim();
+        if (!firstContent) firstContent = content;
+      }
+      if (marker.type === 'LMS-WEB' ||
+          lmsWebStandaloneLink(firstContent)?.title === 'Webseite öffnen') {
+        blocks.push({first:n,last,kind:'weblink'});
+        n = last;
+        continue;
+      }
+    }
+    if(marker?.type==='LMS-GRID') {
       let last=n,images=0,valid=true;
       while(last<doc.lines && /^\s*>/.test(doc.line(last+1).text) &&
           !parseLmsCalloutMarker(doc.line(last+1).text)) {
@@ -939,7 +954,11 @@ function lmsRenderedMediaTransaction(tr) {
   if(!lmsLivePreviewState(tr.state))return tr;
   if(tr.isUserEvent('delete.backward') &&
       lmsBackspaceOnRequiredSeparator({state:tr.startState}))return [];
-  const doc=tr.newDoc,blocks=lmsRenderedMediaBlocks(doc);
+  const doc=tr.newDoc;
+  // Native cursor commands use "select"; native pointer selection and
+  // programmatic editing can still intentionally enter a Weblink's source.
+  const cursorNavigation = !tr.docChanged && tr.isUserEvent('select') && !tr.isUserEvent('select.pointer');
+  const blocks = lmsRenderedMediaBlocks(doc).filter(block => cursorNavigation || block.kind !== 'weblink');
   if(!blocks.length)return tr;
   let changed=false;
   const ranges=tr.newSelection.ranges.map((range,i)=>{
@@ -950,6 +969,10 @@ function lmsRenderedMediaTransaction(tr) {
     const block=blocks.find(b=>line>=b.first && line<=b.last);
     if(!block)return range;
     const previous=tr.startState.selection.ranges[i] || tr.startState.selection.main;
+    if (block.kind === 'weblink') {
+      const previousLine = doc.lineAt(previous.head).number;
+      if (previousLine >= block.first && previousLine <= block.last) return range;
+    }
     const forward=range.head>=previous.head;
     const outside=step=>{
       for(let n=step>0?block.last+1:block.first-1;n>=1&&n<=doc.lines;n+=step) {
@@ -1062,7 +1085,7 @@ function structuralBlankLineNormalizationChanges(view) {
   const ends = new Set(structural.map(block => block.last));
   const tables = lmsStandaloneTableSeparatorBoundaries(doc);
   const changes = [];
-  const media=lmsRenderedMediaBlocks(doc);
+  const media=lmsRenderedMediaBlocks(doc).filter(block=>block.kind!=='weblink');
   if(media.some(b=>b.first===1))changes.push({from:0,insert:'\n'});
   // A single separator belongs to BOTH neighboring special blocks. Normal
   // user-created extra spacing by an ordinary paragraph is not collapsed.
