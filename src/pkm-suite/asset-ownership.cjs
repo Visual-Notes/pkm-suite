@@ -28,7 +28,7 @@ function exclusiveLinkValue(raw) {
   try { path = decodeURIComponent(path); } catch (_) { return null; }
   return path;
 }
-function exclusiveResolve(app, note, raw, syntax='wiki') {
+function exclusiveResolve(app, note, raw, syntax='wiki', includeDocuments=false) {
   const value=exclusiveLinkValue(raw);
   if(!value)return null;
   const parent=note.path.includes('/') ? note.path.slice(0,note.path.lastIndexOf('/')) : '';
@@ -58,8 +58,8 @@ function exclusiveResolve(app, note, raw, syntax='wiki') {
   if(!(file instanceof TFile) && typeof app.metadataCache?.getFirstLinkpathDest==='function') {
     try {file=app.metadataCache.getFirstLinkpathDest(value,note.path);}catch(_){/* unresolved */}
   }
-  if(!(file instanceof TFile) || file.extension?.toLowerCase()==='md' ||
-      !exclusiveSafePath(file.path) || /\.(?:base|canvas)$/i.test(file.name))return null;
+  if(!(file instanceof TFile) || !exclusiveSafePath(file.path) ||
+      (!includeDocuments && /\.(?:md|base|canvas)$/i.test(file.name)))return null;
   return file;
 }
 function exclusivePathInNote(notePath, assetPath) {
@@ -73,7 +73,7 @@ function exclusiveEncoded(path) {
 }
 // Return source spans of the LINK TARGET, rather than replacing rendered blocks,
 // aliases, titles, #subpaths, YAML property names or surrounding Markdown.
-function exclusiveReferences(app, note, text) {
+function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
   const references = [], used = new Set();
   const fences = [];
   const lines = /[^\n]*(?:\n|$)/g;
@@ -95,7 +95,7 @@ function exclusiveReferences(app, note, text) {
   const inCode = start => opaque.some(([a,b]) => start >= a && start < b);
   const add = (value, start, end, syntax) => {
     if (start < 0 || end > text.length || end <= start || inCode(start) || used.has(start)) return;
-    const file = exclusiveResolve(app,note,value,syntax);
+    const file = exclusiveResolve(app,note,value,syntax,includeDocuments);
     if (!file) return;
     used.add(start);
     references.push({file, start, end, old:text.slice(start,end), syntax});

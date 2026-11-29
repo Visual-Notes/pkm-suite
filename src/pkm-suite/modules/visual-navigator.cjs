@@ -8566,7 +8566,7 @@ class DuplicateNoteLinkPicker extends SuggestModal {
     this.plugin = plugin;
     this.sourceId = sourceId;
     this.path = path;
-    this.setPlaceholder(uiText("ui.choose-a-collection-for-the-copy-of"));
+    this.setPlaceholder(uiText('collections.linkToCollection'));
     this.emptyStateText = uiText('collections.noOtherCopyTargets');
     this.limit = 100;
   }
@@ -8597,9 +8597,9 @@ class DuplicateNoteLinkPicker extends SuggestModal {
   onChooseSuggestion(option) {
     if (this.plugin.store.duplicateNoteLink(this.sourceId, this.path, option.id)) {
       this.plugin.commit();
-      new Notice(uiText("ui.note-card-copied-to-the-original-note", {0: (option.name)}));
+      new Notice(uiText('collections.linkAdded', {collection: option.fullPath}));
     } else {
-      new Notice(uiText("ui.could-not-copy-the-note-card"));
+      new Notice(uiText('collections.linkFailed'));
     }
   }
 }
@@ -8610,13 +8610,15 @@ class BatchNoteLinkPicker extends Modal {
   constructor(app,plugin,fromId,paths){super(app);this.plugin=plugin;this.fromId=fromId;this.paths=uniquePaths(paths);}
   onOpen(){
     this.modalEl.classList.add('ovn-modal','ovn-copy-targets-modal');this.contentEl.replaceChildren();
-    this.contentEl.append(el('h3','',uiText("ui.copy-note-cards-to")));
-    this.contentEl.append(el('p','ovn-single-property-muted',uiText("ui.empty-collections-and-collections-with-individual-links")));
+    this.contentEl.append(el('h3','',uiText('collections.linkToCollection')));
+    this.contentEl.append(el('p','ovn-single-property-muted',uiText('collections.linkToCollectionDescription')));
     this.error=el('div','ovn-property-warning');this.error.setAttribute('role','status');this.contentEl.append(this.error);
     const list=el('div','ovn-copy-targets-list');this.contentEl.append(list);
     for(const option of vnCopyTargets(this.plugin.store,this.fromId,this.paths)){
       const button=el('button','ovn-copy-target',option.fullPath);button.type='button';button.dataset.collectionId=option.id;
-      button.append(el('small','',option.count?option.count+uiText("ui.individual-linkage")+(option.count===1?'':'en'):uiText("ui.empty")));
+      button.append(el('small','',option.count
+        ? uiText(option.count===1?'collections.oneNoteLink':'collections.noteLinks', {count: option.count})
+        : uiText("ui.empty")));
       button.onclick=()=>this.choose(option.id);list.append(button);
     }
     if(!list.children.length)list.append(el('p','',uiText("ui.there-is-no-suitable-collection-of-targets")));
@@ -8626,10 +8628,41 @@ class BatchNoteLinkPicker extends Modal {
   async choose(id){
     if(this.sourceSaving)return;this.collectionId=id;let count=0;
     const saved=await vnSaveCollectionSource(this,store=>{
-      if(!vnCopyTargets(store,this.fromId,this.paths).some(item=>item.id===id))throw Error('Quelle oder Ziel ist nicht mehr für individuelle Verknüpfungen geeignet.');
-      count=store.duplicateNoteLinks(this.fromId,this.paths,id);if(!count)throw Error('Keine neue Verknüpfung hinzugefügt.');
+      if(!vnCopyTargets(store,this.fromId,this.paths).some(item=>item.id===id))throw Error(uiText('collections.linkFailed'));
+      count=store.duplicateNoteLinks(this.fromId,this.paths,id);if(!count)throw Error(uiText('collections.linkFailed'));
     });
-    if(saved){new Notice(count+uiText("ui.preview-card")+(count===1?'':'n')+uiText("ui.the-notes-remain-unchanged"));this.close();}
+    if(saved){new Notice(uiText(count===1?'collections.oneLinkAdded':'collections.linksAdded', {count}));this.close();}
+  }
+}
+
+class NoteCopyFolderPicker extends SuggestModal {
+  constructor(app, plugin, paths) {
+    super(app);
+    this.plugin = plugin;
+    this.paths = paths;
+    this.setPlaceholder(uiText('collections.copyFolderPlaceholder'));
+    this.emptyStateText = uiText('ui.no-suitable-folders');
+  }
+
+  getSuggestions(query) {
+    const {vault} = this.app;
+    const root = vault.getRoot();
+    const search = query.trim().toLocaleLowerCase();
+    const folders = vault.getAllLoadedFiles().filter(file => file instanceof TFolder && file !== root);
+    return [root, ...folders.sort((a, b) => a.path.localeCompare(b.path, getLanguage?.(), {numeric:true}))]
+      .filter(folder => this.folderLabel(folder).toLocaleLowerCase().includes(search));
+  }
+
+  folderLabel(folder) {
+    return folder === this.app.vault.getRoot() ? uiText('ui.root-vault-label') : folder.path;
+  }
+
+  renderSuggestion(folder, element) {
+    element.append(el('div', 'ovn-suggestion-title', this.folderLabel(folder)));
+  }
+
+  onChooseSuggestion(folder) {
+    this.plugin.copyNotesToFolder(this.paths, folder);
   }
 }
 
@@ -10553,10 +10586,14 @@ class VisualNavigatorView extends ItemView {
       for (const action of this.selectionToolbar.querySelectorAll('button.ovn-batch-action')) {
         const ariaDisabled = String(disableActions || (webSelected && action.dataset.ovnType==='note-only') ||
           (action===this.weblinkTrashButton && !allWeblinks) ||
-          (mixedWeblinks && action.dataset.ovnType==='markdown-properties') || (action.dataset.ovnManualOnly==='true'&&!this.canEditSelectedLinks()));
+          (mixedWeblinks && action.dataset.ovnType==='markdown-properties'));
         if (action.getAttribute('aria-disabled') !== ariaDisabled) {
           action.setAttribute('aria-disabled', ariaDisabled);
         }
+      }
+      const canLink = this.canEditSelectedLinks();
+      if (this.linkSelectedButton && this.linkSelectedButton.hidden === canLink) {
+        this.linkSelectedButton.hidden = !canLink;
       }
       if (this.removeSelectedButton) {
         const disabled=String(!selected.size||!this.removalPlan(this.selectedPathsInView()).removable.length);if(this.removeSelectedButton.getAttribute('aria-disabled')!==disabled)this.removeSelectedButton.setAttribute('aria-disabled',disabled);
@@ -10660,11 +10697,17 @@ class VisualNavigatorView extends ItemView {
     const paths = this.selectedPathsInView();
     if (!paths.length || !this.canEditSelectedLinks() || paths.some(p=>this.plugin.previews.cache.get(p)?.weblink)) return;
     const picker = new BatchNoteLinkPicker(this.app, this.plugin, this.selectionContainerId, paths);
-    if (!vnCopyTargets(this.plugin.store,this.selectionContainerId,paths).length) new Notice(uiText("ui.no-other-suitable-collection"));
+    if (!vnCopyTargets(this.plugin.store,this.selectionContainerId,paths).length) new Notice(uiText('collections.noOtherCopyTargets'));
     else picker.open();
   }
 
   canEditSelectedLinks(){const c=this.plugin.store.get(this.selectionContainerId);return vnManualCollection(c)&&c.source.paths.length>0;}
+
+  copySelectedNotesToFolder() {
+    const paths = this.selectedPathsInView();
+    if (!paths.length || paths.some(path => this.plugin.previews.cache.get(path)?.weblink)) return;
+    new NoteCopyFolderPicker(this.app, this.plugin, paths).open();
+  }
 
   removalPlan(paths, collectionId = this.selectionContainerId) {
     const collection = this.plugin.store.get(collectionId);
@@ -10738,7 +10781,10 @@ class VisualNavigatorView extends ItemView {
               .catch(error=>new Notice(error?.message||String(error),10000)) }]:[]),
         ];
       })():[]),
-      { title: uiText("ui.copy-note-cards-to"), icon: 'copy', disabled:!this.canEditSelectedLinks(), run: () => this.duplicateSelectedLinks() },
+      { title: uiText('collections.copyNotesToFolder'), icon: 'copy', run: () => this.copySelectedNotesToFolder() },
+      ...(this.canEditSelectedLinks() ? [
+        { title: uiText('collections.linkToCollection'), icon: 'link', run: () => this.duplicateSelectedLinks() },
+      ] : []),
       { title: this.selectedPathsInView().length === 1 ? uiText("ui.edit-properties") : uiText("ui.working-on-properties-together"), icon: 'list-checks', run: () => this.editSelectedProperties() },
       { title: this.selectedPathsInView().length === 1 ? uiText("ui.move-note") : uiText("ui.moving-notes"), icon: 'folder-input', run: () => this.moveSelectedFiles() },
       { title: this.selectedPathsInView().length===1?uiText("ui.delete-note-2"):uiText("ui.delete-notes"), icon: 'trash-2',run:()=>this.trashSelectedFiles() },
@@ -10988,12 +11034,19 @@ class VisualNavigatorView extends ItemView {
       this.selectAllVisibleCards();
     });
     this.selectionAllButton = selectAll;
-    const copy = el('button', 'ovn-selection-action', uiText("ui.copy-preview-cards-to"));
-    copy.type = 'button';
-    copy.classList.add('ovn-batch-action');copy.dataset.ovnType='note-only';copy.dataset.ovnManualOnly='true';
-    copy.addEventListener('click', () => {
-      if (copy.getAttribute('aria-disabled') === 'true') return;
+    const link = el('button', 'ovn-selection-action ovn-batch-action', uiText('collections.linkToCollection'));
+    link.type = 'button';
+    link.dataset.ovnType = 'note-only';
+    this.linkSelectedButton = link;
+    link.addEventListener('click', () => {
+      if (link.hidden || link.getAttribute('aria-disabled') === 'true') return;
       this.duplicateSelectedLinks();
+    });
+    const copy = el('button', 'ovn-selection-action ovn-batch-action', uiText('collections.copyNotesToFolder'));
+    copy.type = 'button';
+    copy.dataset.ovnType = 'note-only';
+    copy.addEventListener('click', () => {
+      if (copy.getAttribute('aria-disabled') !== 'true') this.copySelectedNotesToFolder();
     });
     const properties = el('button', 'ovn-selection-action', uiText("ui.edit-properties"));
     properties.type = 'button';
@@ -11029,7 +11082,7 @@ class VisualNavigatorView extends ItemView {
     clear.type = 'button';
     clear.addEventListener('click', () => this.clearCardSelection());
     selectionActions.append(selectAll);
-    selectionActions.append(copy);
+    selectionActions.append(copy, link);
     selectionActions.append(properties, moveFiles,trashWeblinks,trashNotes);
     selectionActions.append(remove);
     const close=el('button','ovn-selection-action ovn-selection-close',uiText("dialog.close"));close.type='button';close.onclick=()=>this.setSelectionMode(false);
@@ -11374,10 +11427,10 @@ class VisualNavigatorView extends ItemView {
           { title: uiText("ui.move-card-down"), icon: 'arrow-down', disabled: orderedFiles[orderedFiles.length - 1].path === file.path,
             run: () => { const pos = orderedFiles.findIndex((f) => f.path === file.path); if (pos >= 0 && pos < orderedFiles.length - 1 && this.plugin.store.moveNote(current.id, file.path, orderedFiles[pos + 1].path, true, orderedFiles.map((f) => f.path))) this.plugin.commit(); } },
           { separator: true },
-          { title: uiText("ui.copy-note-card-to"), icon: 'copy', disabled:!vnManualCollection(current)||!current.source.paths.length, run: () => {
+          { title: uiText('collections.linkToCollection'), icon: 'link', disabled:!vnManualCollection(current)||!current.source.paths.length, run: () => {
             const picker = new DuplicateNoteLinkPicker(this.app, this.plugin, current.id, file.path);
             if (!picker.getSuggestions('').length) {
-              new Notice(uiText("ui.every-other-collection-already-links-to-this"));
+              new Notice(uiText('collections.noOtherCopyTargets'));
             } else picker.open();
           } },
           ...(this.removalPlan([file.path], current.id).removable.length ? [
@@ -13284,7 +13337,7 @@ class VnAttachmentModal extends Modal {
 // Shared implementation; retain each module's native Obsidian API bindings.
 const {exclusiveInstall, exclusiveReferences, exclusiveTarget} = require('../asset-ownership.cjs')({TFile,TFolder,Notice});
 
-async function duplicateMarkdownNote(app, sourcePath) {
+async function duplicateMarkdownNote(app, sourcePath, target = null) {
   const {vault} = app;
   const source = vault.getAbstractFileByPath(sourcePath);
   if (!vnIsMarkdownFile(source)) throw Error(uiText('ui.this-note-is-no-longer-available'));
@@ -13298,13 +13351,22 @@ async function duplicateMarkdownNote(app, sourcePath) {
       throw Error(uiText('collections.duplicateSaveFirst'));
   };
   await checkSource();
-  const slash = sourcePath.lastIndexOf('/');
-  const folder = slash < 0 ? '' : sourcePath.slice(0, slash + 1);
+  const sourceFolder = sourcePath.slice(0, sourcePath.lastIndexOf('/') + 1);
+  const folder = target ? (target.path ? target.path + '/' : '') : sourceFolder;
+  const checkTarget = () => {
+    if (!target) return;
+    const current = target.path ? vault.getAbstractFileByPath(target.path) : vault.getRoot();
+    if (current !== target.folder || (target.path && current.path !== target.path))
+      throw Error(uiText('ui.the-selected-folder-no-longer-exists'));
+  };
+  checkTarget();
+  const changesFolder = sourceFolder !== folder;
   const basename = source.basename;
   const word = uiText('collections.copySuffix');
   let path;
-  for (let number = 1; number <= 10000; number++) {
-    const candidate = `${folder}${basename} (${word}${number === 1 ? '' : ' ' + number}).md`;
+  for (let number = changesFolder ? 0 : 1; number <= 10000; number++) {
+    const suffix = number ? ` (${word}${number === 1 ? '' : ' ' + number})` : '';
+    const candidate = `${folder}${basename}${suffix}.md`;
     if (await assetDestinationAvailable(app, candidate)) {
       path = candidate;
       break;
@@ -13312,26 +13374,34 @@ async function duplicateMarkdownNote(app, sourcePath) {
   }
   if (!path) throw Error(uiText('collections.duplicateNameUnavailable'));
 
-  const refs = exclusiveReferences(app, source, text);
-  const assets = new Map(refs.map(({file}) => [file.path, file]));
+  const refs = exclusiveReferences(app, source, text, {includeDocuments:changesFolder});
+  const assets = new Map(refs.filter(({file}) => !/\.(?:md|base|canvas)$/i.test(file.name))
+    .map(({file}) => [file.path, file]));
   // Check the native index as well. Unknown placement or syntax must not
   // leave the duplicate pointing to an attachment owned by the source.
   const inventory = inspectNoteAssets(app, source, '_assets', null, text);
-  if (inventory.links.some(({file}) => !/\.(?:base|canvas)$/i.test(file.name) && !assets.has(file.path)))
+  if (inventory.links.some(({file}) => !/\.(?:md|base|canvas)$/i.test(file.name) && !assets.has(file.path)))
     throw Error(uiText('collections.duplicateAttachmentLink'));
   const targets = new Map();
   const reserved = new Set();
   const destination = {path, basename: path.slice(folder.length, -3)};
   for (const [original, file] of assets) targets.set(original, await exclusiveTarget(app, destination, file, reserved));
   const edits = refs.map(ref => {
-    const target = targets.get(ref.file.path).path;
-    if (ref.syntax === 'wiki' && /[#|\[\]]/.test(target)) throw Error(uiText('collections.duplicateAttachmentLink'));
-    return {...ref, new: ref.syntax === 'wiki' ? target : assetEncodeMarkdownPath(assetRelativePath(path, target))};
+    const copiedAsset = targets.get(ref.file.path);
+    const targetPath = copiedAsset?.path || ref.file.path;
+    const relativePath = assetRelativePath(path, targetPath);
+    if (ref.syntax !== 'wiki') return {...ref, new: assetEncodeMarkdownPath(relativePath)};
+    if (/[#|\[\]]/.test(targetPath))
+      throw Error(uiText(copiedAsset ? 'collections.duplicateAttachmentLink' : 'collections.copyNoteLinkFailed'));
+    // Links to other documents continue to point to their original locations.
+    const explicitRelativePath = relativePath.startsWith('../') ? relativePath : './' + relativePath;
+    return {...ref, new: copiedAsset ? targetPath : explicitRelativePath};
   }).sort((a,b) => b.start - a.start);
   const content = applyAssetLinkEdits(text, edits);
   const created = [];
   try {
     for (const [original, {path: target, folder: targetFolder}] of targets) {
+      checkTarget();
       const file = assets.get(original);
       if (vault.getAbstractFileByPath(original) !== file) throw Error(uiText('collections.duplicateSourceChanged'));
       if (!vault.getAbstractFileByPath(targetFolder)) {
@@ -13348,6 +13418,7 @@ async function duplicateMarkdownNote(app, sourcePath) {
     }
     await checkSource();
     if (!await assetDestinationAvailable(app, path)) throw Error(uiText('collections.duplicateNameUnavailable'));
+    checkTarget();
     return await vault.create(path, content);
   } catch (error) {
     // If the Markdown file reached disk, keep its attachments. Otherwise
@@ -13662,6 +13733,37 @@ class VisualNavigatorPlugin extends Plugin {
       new Notice(uiText('collections.noteDuplicated', {path: copy.path}));
     }).catch(error => {
       new Notice(uiText('collections.duplicateFailed', {reason: error.message || String(error)}), 8000);
+    });
+    return this.noteDuplicationQueue;
+  }
+
+  copyNotesToFolder(paths, folder) {
+    const path = folder === this.app.vault.getRoot() ? '' : folder.path;
+    const originals = uniquePaths(paths);
+    this.noteDuplicationQueue = (this.noteDuplicationQueue || Promise.resolve()).then(async () => {
+      let copied = 0;
+      const failures = [];
+      for (const original of originals) {
+        try {
+          await duplicateMarkdownNote(this.app, original, {path, folder});
+          copied++;
+        } catch (error) {
+          failures.push(uiText('collections.copyNoteError', {path:original, reason:error.message || String(error)}));
+        }
+      }
+      const destination = path || uiText('ui.root-vault-label');
+      const result = uiText(copied === 1 ? 'collections.oneNoteCopied' : 'collections.notesCopied', {count:copied, destination});
+      if (!failures.length) {
+        new Notice(result);
+        return;
+      }
+      const summary = document.createDocumentFragment();
+      summary.append(el('div', '', result));
+      summary.append(el('div', '', uiText(failures.length === 1 ? 'collections.oneNoteCopyFailed' : 'collections.notesCopyFailed', {count:failures.length})));
+      const list = el('ul');
+      for (const message of failures) list.append(el('li', '', message));
+      summary.append(list);
+      new Notice(summary, 12000);
     });
     return this.noteDuplicationQueue;
   }
