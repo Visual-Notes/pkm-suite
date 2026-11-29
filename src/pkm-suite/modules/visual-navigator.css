@@ -960,6 +960,8 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 .ovn-folder-sources-modal .ovn-source-scope { display:inline-flex; align-items:center; gap:8px; font-size:var(--font-ui-small); cursor:pointer; }
 .ovn-folder-sources-modal .ovn-source-scope-new { margin:12px 0 4px; }
 .ovn-folder-sources-modal .ovn-source-hint { color:var(--text-muted); font-size:var(--font-ui-small); }
+.ovn-folder-sources-modal .ovn-folder-source-create { margin-top: 8px; }
+.ovn-collection-create-folder-modal .dropdown { display: block; width: 100%; margin-top: 7px; }
 
 /* v0.1.176 – Folder source entries: path, recursion, then actions on separate lines.
    Restrict this layout to the folder-source editor; other source lists are unchanged. */

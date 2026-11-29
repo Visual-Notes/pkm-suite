@@ -4521,6 +4521,33 @@ function restoreFolderTreePosition(tree, row, previousScrollTop, alignToTop) {
   row.focus({ preventScroll: true });
 }
 
+function expandFolderAncestors(expanded, path) {
+  expanded.add('');
+  while (path) {
+    expanded.add(path);
+    path = parentFolderOfNote(path);
+  }
+}
+
+async function createVaultChildFolder(app, parentPath, name) {
+  if (!name || name === '.' || name === '..' || /[\\/:*?"<>|\x00-\x1f]/.test(name) || name.endsWith('.'))
+    return {error:uiText('ui.enter-a-valid-folder-name')};
+  const {vault} = app;
+  const getParent = () => parentPath ? vault.getAbstractFileByPath(parentPath) : vault.getRoot();
+  const parent = getParent();
+  if (!(parent instanceof TFolder)) return {error:uiText('ui.the-parent-folder-is-no-longer-available')};
+  const path = parentPath ? `${parentPath}/${name}` : name;
+  if ((parent.children || []).some(child => child.name.toLocaleLowerCase() === name.toLocaleLowerCase()) ||
+      vault.getAbstractFileByPath(path))
+    return {error:uiText('ui.a-file-or-folder-with-this-name')};
+  if (await vault.adapter.exists(path)) return {error:uiText('ui.this-folder-name-is-already-taken-on')};
+  if (getParent() !== parent) return {error:uiText('ui.the-parent-folder-changed')};
+  await vault.createFolder(path);
+  if (!(vault.getAbstractFileByPath(path) instanceof TFolder))
+    return {error:uiText('ui.the-folder-was-created-but-could-not')};
+  return {path};
+}
+
 // Edit the *source configuration* of a collection, not its actual vault
 // folders or Markdown files. Both manual links and the VN trash are untouched.
 // A single native list-property filter in 0.1.36. Stored criteria are separate
@@ -5210,7 +5237,7 @@ class FolderSourcesModal extends Modal {
   onClose() {
     if (this.plugin.folderSourcesModal === this) this.plugin.folderSourcesModal = null;
   }
-  render() {
+  render(focusedPath = null) {
     this.contentEl.replaceChildren();
     const collection = this.plugin.store.get(this.collectionId);
     if (!collection || collection.kind !== 'collection') {
@@ -5266,7 +5293,7 @@ class FolderSourcesModal extends Modal {
       }
       this.contentEl.append(list);
     } else this.contentEl.append(el('p','ovn-source-hint',uiText("ui.no-folders-assigned-yet")));
-    this.contentEl.append(el('div','ovn-field-label',uiText("ui.add-folders")));
+    this.contentEl.append(el('div','ovn-field-label',uiText('collections.assignFolder')));
     if(hasRoot&&!hasFolders)this.contentEl.append(el('p','ovn-source-hint',uiText("ui.to-assign-individual-folders-first-remove-the")));
     else if(hasFolders&&!hasRoot)this.contentEl.append(el('p','ovn-source-hint',uiText("ui.vault-is-not-selectable-as-long-as")));
     const canAddSelected=()=>manualCount===0&&this.selectedFolder!==null&&!folderSourceConflicts(collection,this.selectedFolder)&&!collectionFolderSources(collection).some(source=>source.path===this.selectedFolder);
@@ -5311,8 +5338,22 @@ class FolderSourcesModal extends Modal {
         restoreFolderTreePosition(tree, renderedRows.get(focusedPath), previousScrollTop, alignToTop);
       }
     };
-    renderTree();
     this.contentEl.append(tree);
+    renderTree(focusedPath, focusedPath !== null);
+    const folderActions = el('div', 'ovn-folder-source-create');
+    const create = el('button', '', uiText('collections.createFolder'));
+    create.type = 'button';
+    create.addEventListener('click', () => {
+      if (this.sourceSaving) return;
+      new CollectionFolderCreationModal(this.app, this.selectedFolder || '', path => {
+        if (this.plugin.folderSourcesModal !== this) return;
+        expandFolderAncestors(this.expandedFolders, parentFolderOfNote(path));
+        this.selectedFolder = path;
+        this.render(path);
+      }).open();
+    });
+    folderActions.append(create);
+    this.contentEl.append(folderActions);
     const scope = el('label','ovn-source-scope ovn-source-scope-new');
     const scopeInput=el('input'); scopeInput.type='checkbox'; scopeInput.checked=this.recursive;
     scopeInput.addEventListener('change',()=>{this.recursive=scopeInput.checked;});
@@ -5322,7 +5363,7 @@ class FolderSourcesModal extends Modal {
     this.contentEl.append(error);
     const actions=el('div','ovn-modal-actions');
     const cancel=el('button','',uiText("dialog.close")); cancel.type='button'; cancel.addEventListener('click',()=>this.close());
-    const add=el('button','mod-cta',uiText("ui.add-folders")); add.type='button';
+    const add=el('button','mod-cta',uiText('collections.assignFolder')); add.type='button';
     add.disabled = !canAddSelected();
     add.addEventListener('click',async()=>{
       if(this.sourceSaving)return;
@@ -5338,6 +5379,73 @@ class FolderSourcesModal extends Modal {
       this.render();
     });
     actions.append(cancel,add); this.contentEl.append(actions);
+  }
+}
+
+class CollectionFolderCreationModal extends Modal {
+  constructor(app, selectedPath, onCreated) {
+    super(app);
+    this.selectedPath = selectedPath;
+    this.onCreated = onCreated;
+  }
+
+  onOpen() {
+    this.modalEl.classList.add('ovn-modal', 'ovn-collection-create-folder-modal');
+    this.contentEl.append(el('h3', '', uiText('collections.createFolder')));
+    const form = el('form');
+    const folderName = el('label', 'ovn-field-label', uiText('ui.folder-name'));
+    const name = el('input', 'ovn-text-input');
+    name.type = 'text';
+    name.maxLength = 200;
+    folderName.append(name);
+    const location = el('label', 'ovn-field-label', uiText('collections.parentFolder'));
+    const parent = el('select', 'dropdown');
+    const root = el('option', '', uiText('ui.root-vault-label'));
+    root.value = '';
+    parent.append(root);
+    if (this.selectedPath) {
+      const selection = el('option', '', this.selectedPath);
+      selection.value = this.selectedPath;
+      parent.append(selection);
+      parent.value = this.selectedPath;
+    }
+    location.append(parent);
+    const error = el('p', 'ovn-form-error');
+    error.setAttribute('role', 'alert');
+    const actions = el('div', 'ovn-modal-actions');
+    const cancel = el('button', '', uiText('calendar.cancel'));
+    cancel.type = 'button';
+    cancel.addEventListener('click', () => this.close());
+    const create = el('button', 'mod-cta', uiText('collections.createFolder'));
+    create.type = 'submit';
+    actions.append(cancel, create);
+    form.append(folderName, location, error, actions);
+    this.contentEl.append(form);
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (this.creating) return;
+      this.creating = create.disabled = cancel.disabled = true;
+      error.textContent = '';
+      let createdPath;
+      try {
+        const result = await createVaultChildFolder(this.app, parent.value, name.value.trim());
+        if (result.error) error.textContent = result.error;
+        else createdPath = result.path;
+      } catch (failure) {
+        error.textContent = uiText('ui.could-not-create-folder', {0:failure.message || String(failure)});
+      } finally {
+        this.creating = create.disabled = cancel.disabled = false;
+      }
+      if (createdPath) {
+        this.close();
+        this.onCreated(createdPath);
+      }
+    });
+    name.focus();
+  }
+
+  close() {
+    if (!this.creating) super.close();
   }
 }
 
@@ -7783,36 +7891,13 @@ class MoveNoteFileModal extends Modal {
   async createDestinationFolder() {
     const form=this.folderCreation;
     if(!form||form.busy||this.moving||this.checking||this.finished)return;
-    const name=form.input.value.trim();
-    if(!name||name==='.'||name==='..'||/[\\/:*?"<>|\x00-\x1f]/.test(name)||name.endsWith('.')){
-      form.status.textContent=uiText("ui.enter-a-valid-folder-name");return;
-    }
     const parentPath=this.selectedFolder===null?'':this.selectedFolder;
-    const root=this.app.vault.getRoot();
-    const parent=parentPath?this.app.vault.getAbstractFileByPath(parentPath):root;
-    if(!(parent instanceof TFolder)){
-      form.status.textContent=uiText("ui.the-parent-folder-is-no-longer-available");return;
-    }
-    const path=parentPath?`${parentPath}/${name}`:name;
-    if((parent.children||[]).some(child=>child.name.toLocaleLowerCase()===name.toLocaleLowerCase()) ||
-       this.app.vault.getAbstractFileByPath(path)){
-      form.status.textContent=uiText("ui.a-file-or-folder-with-this-name");return;
-    }
     form.busy=true;form.create.disabled=true;form.opener.disabled=true;form.status.textContent='';
     try{
-      if(await this.app.vault.adapter.exists(path)){
-        form.status.textContent=uiText("ui.this-folder-name-is-already-taken-on");return;
-      }
-      if(this.app.vault.getAbstractFileByPath(parentPath)!==parent && parentPath){
-        form.status.textContent=uiText("ui.the-parent-folder-changed");return;
-      }
-      await this.app.vault.createFolder(path);
-      if(!(this.app.vault.getAbstractFileByPath(path) instanceof TFolder)){
-        form.status.textContent=uiText("ui.the-folder-was-created-but-could-not");return;
-      }
+      const {path,error}=await createVaultChildFolder(this.app,parentPath,form.input.value.trim());
+      if(error){form.status.textContent=error;return;}
       // Re-evaluate the target, invalidating any preview from the old selection.
-      if(parentPath){const parts=parentPath.split('/');for(let i=1;i<=parts.length;i++)this.expandedFolders.add(parts.slice(0,i).join('/'));}
-      this.expandedFolders.add('');
+      expandFolderAncestors(this.expandedFolders,parentPath);
       this.selectedFolder=path;
       this.renderFolders(path,true,this.folderTree.scrollTop);
       form.fields.hidden=true;form.opener.setAttribute('aria-expanded','false');form.input.value='';
@@ -11111,6 +11196,7 @@ class VisualNavigatorView extends ItemView {
     this.finishCardDrag();
     this.cardDropLine = null;
     this.selectionToolbar = null;
+    this.linkSelectedButton = null;
     this.removeSelectedButton = null;
     this.weblinkTrashButton = null;
     this.selectionCounter = null;
