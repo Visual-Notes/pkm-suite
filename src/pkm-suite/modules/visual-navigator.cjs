@@ -3560,7 +3560,7 @@ class ContainerColorModal extends Modal {
     this.contentEl.replaceChildren();
     const container = this.plugin.store.get(this.containerId);
     if (!container) { this.close(); return; }
-    this.contentEl.append(el('h3', '', `${container.kind === 'node' ? 'Gruppenfarbe' : 'Sammlungsfarbe'} – ${container.name}`));
+    this.contentEl.append(el('h3', '', uiText(container.kind === 'node' ? 'collections.groupColor' : 'collections.collectionColor', {name: container.name})));
     const options = el('div', 'ovn-color-options');
     const addOption = (key, label, hex) => {
       const option = el('button', 'ovn-color-option');
@@ -3801,7 +3801,7 @@ class BasePicker extends SuggestModal {
     this.plugin = plugin;
     this.collectionId = collectionId;
     this.setPlaceholder(uiText("ui.search-for-a-base-by-title-or"));
-    this.emptyStateText = 'Keine passenden Bases gefunden';
+    this.emptyStateText = uiText('collections.noMatchingBases');
     this.limit = 100;
   }
   getSuggestions(query) {
@@ -4459,7 +4459,7 @@ class MissingLinkRepairPicker extends SuggestModal {
     this.owner = owner;
     this.baseLink = String(entry.path).toLowerCase().endsWith('.base');
     this.setPlaceholder(this.baseLink ? uiText("ui.search-substitute-base-by-title-or-path") : uiText("ui.search-for-a-replacement-note-by-title"));
-    this.emptyStateText = this.baseLink ? 'Keine passenden Bases gefunden' : 'Keine passenden Notizen gefunden';
+    this.emptyStateText = uiText(this.baseLink ? 'collections.noMatchingBases' : 'collections.noMatchingNotes');
     this.limit = 100;
   }
   getSuggestions(query) {
@@ -5755,7 +5755,7 @@ class NewWeblinkModal extends NewNoteModal {
     this.urlInput.autocomplete = 'url';
     this.urlInput.spellcheck = false;
     this.urlInput.placeholder = 'www.example.com';
-    urlLabel.append(this.urlInput, el('small','ovn-weblink-hint','https:// wird bei Bedarf automatisch ergänzt.'));
+    urlLabel.append(this.urlInput, el('small','ovn-weblink-hint',uiText('collections.webLinkProtocolHint')));
     // Place URL above the existing native folder tree and preset control.
     const folderHeading = [...this.contentEl.children].find(child =>
       child.classList?.contains('ovn-field-label') && child.textContent === 'Physischer Speicherort im Vault');
@@ -6979,7 +6979,7 @@ class FolderAttachmentsResultsModal extends Modal {
     this.contentEl.replaceChildren();
     this.contentEl.append(el('h3','',uiText("ui.check-the-folder")));
     this.contentEl.append(el('div','ovn-field-label',uiText("ui.checked-folder")),el('div','ovn-asset-path',this.folderPath||uiText("ui.vault-origin-folder")));
-    this.contentEl.append(el('p','ovn-asset-muted',uiText("ui.subfolder-no-files-are-changed", {0: (this.recursive?'Mit':'Ohne')})));
+    this.contentEl.append(el('p','ovn-asset-muted',uiText(this.recursive ? 'attachmentScan.includeSubfolders' : 'attachmentScan.excludeSubfolders')));
     if(this.running) {
       this.progressEl=el('p','ovn-asset-summary',uiText("ui.examination-is-being-prepared"));
       this.progressEl.setAttribute('role','status');this.contentEl.append(this.progressEl);
@@ -6989,7 +6989,7 @@ class FolderAttachmentsResultsModal extends Modal {
     const actions=el('div','ovn-modal-actions');
     if(this.running) {
       const cancel=el('button','',uiText("ui.canceling-test"));cancel.type='button';
-      cancel.addEventListener('click',()=>{this.generation++;this.running=false;this.error='Prüfung abgebrochen. Es wurden keine Dateien verändert.';this.render();});
+      cancel.addEventListener('click',()=>{this.generation++;this.running=false;this.error=uiText('attachmentScan.canceled');this.render();});
       actions.append(cancel);
     } else {
       const back=el('button','',uiText("ui.choose-other-folders"));back.type='button';
@@ -7016,28 +7016,28 @@ class FolderAttachmentsResultsModal extends Modal {
     const uncertain=r.attachments.filter(item=>item.status==='uncertain');
     // 0.1.70 remains read-only. These are classifications of *detected
     // Markdown references*, not permissions to delete physical files.
-    const plural=(n,single,multiple)=>`${n} ${n===1?single:multiple}`;
+    const countFiles = count => uiText(count === 1 ? 'attachmentScan.oneFile' : 'attachmentScan.fileCount', {count});
     const result=el('section','ovn-folder-scan-conclusion');
     let heading,description;
     if(coverage.stale){
-      heading='Bitte die Prüfung wiederholen';
-      description='Während der Prüfung haben sich Dateien oder Verweise verändert. Das Ergebnis ist möglicherweise veraltet.';
+      heading=uiText('attachmentScan.repeat');
+      description=uiText('attachmentScan.stale');
     }else if(!total){
-      heading='Keine Anhänge gefunden';
-      description='In diesem Ordner befinden sich keine Anhänge, die geprüft werden können.';
+      heading=uiText('attachmentScan.none');
+      description=uiText('attachmentScan.empty');
     }else if(candidates.length){
-      heading=`${plural(candidates.length,'Datei','Dateien')} zur Überprüfung gefunden`;
-      description=`Für ${plural(candidates.length,'Datei','Dateien')} wurde in den Notizen kein Verweis gefunden. ${candidates.length===1?'Sie kommt':'Sie kommen'} als Löschkandidat${candidates.length===1?'':'en'} infrage.`;
+      heading=uiText('attachmentScan.candidates', {files: countFiles(candidates.length)});
+      description=uiText(candidates.length === 1 ? 'attachmentScan.oneCandidate' : 'attachmentScan.multipleCandidates', {files: countFiles(candidates.length)});
     }else if(uncertain.length){
-      heading='Nicht alle Dateien eindeutig prüfbar';
-      description=`Für ${plural(uncertain.length,'Datei','Dateien')} konnte VN die Verwendung nicht zuverlässig feststellen. Diese werden nicht als Löschkandidaten eingestuft.`;
+      heading=uiText('attachmentScan.uncertainResult');
+      description=uiText('attachmentScan.uncertainDescription', {files: countFiles(uncertain.length)});
     }else{
-      heading='Alle Dateien werden verwendet';
-      description=`Für alle ${plural(used.length,'Datei','Dateien')} wurden Verweise in Notizen gefunden. Hier gibt es keine erkannten Löschkandidaten.`;
+      heading=uiText('attachmentScan.allReferenced');
+      description=uiText('attachmentScan.allReferencedDescription', {files: countFiles(used.length)});
     }
     result.append(el('h4','ovn-folder-scan-outcome-title',heading),el('p','ovn-folder-scan-outcome-text',description));
     if(candidates.length && uncertain.length) result.append(el('p','ovn-folder-scan-outcome-sub',
-      uiText("ui.in-addition-with-unexplained-use-which-are", {0: (plural(uncertain.length,'Datei','Dateien'))})));
+      uiText("ui.in-addition-with-unexplained-use-which-are", {0: countFiles(uncertain.length)})));
     this.contentEl.append(result);
 
     // Action-oriented, compact summary. Do not mix unresolved link counts
@@ -7048,10 +7048,10 @@ class FolderAttachmentsResultsModal extends Modal {
         const block=el('div','ovn-folder-scan-stat');
         block.append(el('strong','',String(number)),el('span','',label));grid.append(block);
       };
-      value('Dateien im Ordner',total);
-      value('In Notizen verwendet',used.length);
-      value('Ohne erkannte Verwendung',candidates.length);
-      if(uncertain.length)value('Nicht eindeutig prüfbar',uncertain.length);
+      value(uiText('attachmentScan.filesInFolder'),total);
+      value(uiText('attachmentScan.referenced'),used.length);
+      value(uiText('attachmentScan.noReference'),candidates.length);
+      if(uncertain.length)value(uiText('attachmentScan.uncertain'),uncertain.length);
       this.contentEl.append(grid);
     }
     if(coverage.stale)this.contentEl.append(el('p','ovn-form-error',uiText("ui.please-select-re-check-before-drawing-any")));
@@ -7061,15 +7061,15 @@ class FolderAttachmentsResultsModal extends Modal {
       const next=el('section','ovn-folder-scan-next');
       next.append(el('h4','ovn-folder-scan-next-title',uiText("ui.what-happens-when-you-clean-up")));
       if(used.length)next.append(el('p','',
-        uiText("ui.vn-checks-whether-they-are-already-in", {0: (plural(used.length,'verwendete Datei','verwendete Dateien'))})+
+        uiText("ui.vn-checks-whether-they-are-already-in", {0: uiText(used.length === 1 ? 'attachmentScan.oneReferencedFile' : 'attachmentScan.referencedFileCount', {count: used.length})})+
         uiText("ui.if-a-relocation-is-necessary-copies-are") +
         uiText("ui.only-after-successful-inspection-do-the-originals") +
         uiText("ui.files-in-the-correct-location-remain-unchanged")));
       if(candidates.length)next.append(el('p','',
-        uiText("ui.without-detected-use", {0: (plural(candidates.length,'Datei','Dateien'))})+
+        uiText("ui.without-detected-use", {0: countFiles(candidates.length)})+
         uiText("ui.vn-suggests-moving-it-to-the-trash")));
       if(uncertain.length)next.append(el('p','',
-        `${plural(uncertain.length,'nicht eindeutig prüfbare Datei','nicht eindeutig prüfbare Dateien')}: `+
+        uiText(uncertain.length === 1 ? 'attachmentScan.oneUncertainFile' : 'attachmentScan.uncertainFileCount', {count: uncertain.length})+
         uiText("ui.these-files-are-not-automatically-removed")));
       next.append(el('p','ovn-folder-scan-next-hint',
         uiText("ui.watch-cleanup-preview-shows-the-intended-changes") +
@@ -7104,15 +7104,14 @@ class FolderAttachmentsResultsModal extends Modal {
         });
         const visible=filtered.slice(0,limit);
         list.append(el('div','ovn-folder-scan-list-count',
-          uiText("ui.displayed-by", {0: (visible.length), 1: (filtered.length), 2: (filtered.length===1?'Datei':'Dateien')})));
+          uiText('attachmentScan.displayed', {visible: visible.length, files: countFiles(filtered.length)})));
         for(const item of visible){
           const row=el('div','ovn-asset-row ovn-folder-scan-row');
           row.append(el('strong','ovn-folder-scan-filename',item.sourcePath.split('/').pop()),
             el('div','ovn-asset-path',item.sourcePath));
           const count=item.noteCount;
-          const label=count?`In ${plural(count,'Notiz','Notizen')} verwendet`:
-            item.status==='uncertain'?'Verwendung nicht eindeutig prüfbar':
-              'Kein Verweis in Notizen gefunden';
+          const label=count ? uiText(count === 1 ? 'attachmentScan.oneReferringNote' : 'attachmentScan.referringNotes', {count}) :
+            uiText(item.status === 'uncertain' ? 'attachmentScan.referenceUncertain' : 'attachmentScan.noNoteReference');
           row.append(el('small','ovn-asset-status',label));
           if(item.possibleUnresolvedExamples?.length && !count){
             const refs=el('details','ovn-folder-scan-details');
@@ -7148,10 +7147,9 @@ class FolderAttachmentsResultsModal extends Modal {
         search.setAttribute('aria-label',uiText("ui.search-files-or-notes"));
         const status=el('select','ovn-folder-scan-filter');
         status.setAttribute('aria-label',uiText("ui.filter-files"));
-        const choices=[['all','Alle'],['referenced','In Notizen verwendet'],
-          ['no-known-reference','Ohne bekannte Notizverweise'],
-          ['uncertain','Nicht eindeutig prüfbar'],['multiple','In mehreren Notizen verwendet']];
-        for(const [key,label] of choices){const opt=el('option','',label);opt.value=key;status.append(opt);}
+        const choices=[['all','attachmentScan.allFiles'],['referenced','attachmentScan.referenced'],
+          ['no-known-reference','attachmentScan.noReference'],['uncertain','attachmentScan.uncertain'],['multiple','attachmentScan.multipleReferences']];
+        for(const [key,label] of choices){const opt=el('option','',uiText(label));opt.value=key;status.append(opt);}
         status.value=filter;
         search.addEventListener('input',()=>{query=this.search=search.value;limit=FOLDER_SCAN_DISPLAY_LIMIT;draw();});
         status.addEventListener('change',()=>{filter=this.filter=status.value;limit=FOLDER_SCAN_DISPLAY_LIMIT;draw();});
@@ -7162,13 +7160,13 @@ class FolderAttachmentsResultsModal extends Modal {
       details.addEventListener('toggle',event=>{if(event.target===details && details.open)draw();});
       this.contentEl.append(details);
     };
-    if(candidates.length)appendFileSection(`Dateien ohne Verwendung ansehen (${candidates.length})`,
+    if(candidates.length)appendFileSection(uiText('attachmentScan.showUnreferenced', {count: candidates.length}),
       item=>item.status==='no-known-reference');
-    if(uncertain.length)appendFileSection(`Nicht eindeutig prüfbare Dateien ansehen (${uncertain.length})`,
+    if(uncertain.length)appendFileSection(uiText('attachmentScan.showUncertain', {count: uncertain.length}),
       item=>item.status==='uncertain');
-    if(used.length)appendFileSection(`Verwendete Dateien ansehen (${used.length})`,
+    if(used.length)appendFileSection(uiText('attachmentScan.showReferenced', {count: used.length}),
       item=>item.noteCount>0);
-    if(total)appendFileSection(`Alle Dateien im Ordner ansehen (${total})`,()=>true,true);
+    if(total)appendFileSection(uiText('attachmentScan.showAll', {count: total}),()=>true,true);
 
     // Technical data preserved, now a single default-collapsed diagnostics area.
     const technical=el('details','ovn-folder-scan-section ovn-folder-scan-technical');
@@ -7176,7 +7174,7 @@ class FolderAttachmentsResultsModal extends Modal {
     const info=el('div','ovn-folder-scan-section-body');
     info.append(el('p','ovn-asset-summary',
       uiText("ui.markdown-index-from-notes-with-metadata", {0: (coverage.cachesAvailable), 1: (coverage.markdownNotesSeen)})+
-      uiText("ui.used-by-several-notes", {0: (r.multipleReferences), 1: (r.multipleReferences===1?'Datei wird':'Dateien werden')})));
+      uiText(r.multipleReferences === 1 ? 'attachmentScan.oneSharedFile' : 'attachmentScan.sharedFiles', {count: r.multipleReferences})));
     if(coverage.stale)info.append(el('p','ovn-form-error',
       uiText("ui.vault-files-or-link-metadata-have-changed")));
     if(!coverage.metadataComplete || coverage.unclassifiableLinkCount)info.append(el('p','ovn-form-error',
@@ -7190,7 +7188,7 @@ class FolderAttachmentsResultsModal extends Modal {
     const affectedByUnresolved = r.attachments.filter(item=>
       !item.noteCount && item.possibleUnresolvedCount>0);
     if(affectedByUnresolved.length) info.append(el('p','ovn-asset-hint',
-      uiText("ui.with-of-this-folder-there-are-possible", {0: (plural(affectedByUnresolved.length,'Datei','Dateien'))})+
+      uiText("ui.with-of-this-folder-there-are-possible", {0: countFiles(affectedByUnresolved.length)})+
       uiText("ui.references-that-are-not-yet-clearly-assigned")+
       uiText("ui.under-view-unambiguously-verifiable-files-these-files")));
     if(coverage.cachesMissing.length){
@@ -8566,7 +8564,7 @@ class DuplicateNoteLinkPicker extends SuggestModal {
     this.sourceId = sourceId;
     this.path = path;
     this.setPlaceholder(uiText("ui.choose-a-collection-for-the-copy-of"));
-    this.emptyStateText = 'Keine weitere geeignete Sammlung gefunden';
+    this.emptyStateText = uiText('collections.noOtherCopyTargets');
     this.limit = 100;
   }
   containerPath(item) {
@@ -8638,7 +8636,7 @@ class ParentPicker extends SuggestModal {
     this.plugin = plugin;
     this.containerId = containerId;
     this.setPlaceholder(uiText("ui.search-destination-groups"));
-    this.emptyStateText = 'Keine geeigneten Zielgruppen';
+    this.emptyStateText = uiText('collections.noDestinationGroups');
   }
   getSuggestions(query) {
     const options = [{ id: null, label: uiText("ui.top-level") }];
@@ -8652,7 +8650,10 @@ class ParentPicker extends SuggestModal {
   }
   renderSuggestion(option, element) {
     element.append(el('div', '', option.label));
-    if (option.id) element.append(el('small', 'ovn-suggestion-path', uiText("ui.level", {0: (option.depth), 1: (this.plugin.store.get(option.id)?.kind === 'node' ? 'Gruppe' : 'Sammlung')})));
+    if (option.id) element.append(el('small', 'ovn-suggestion-path', uiText("ui.level", {
+      0: option.depth,
+      1: uiText(this.plugin.store.get(option.id)?.kind === 'node' ? 'collections.groupLabel' : 'collections.collectionLabel'),
+    })));
   }
   onChooseSuggestion(option) {
     if (this.plugin.store.move(this.containerId, option.id)) this.plugin.commit();
@@ -9104,7 +9105,7 @@ async function assignVaultNoteCover(app,plugin,notePath,sourcePath) {
 class VaultCoverPicker extends SuggestModal {
   constructor(app,plugin,notePath){super(app);this.plugin=plugin;this.notePath=notePath;
     this.setPlaceholder(uiText("ui.search-for-a-vault-image-by-name"));
-    this.emptyStateText='Keine passenden Bilder im Vault gefunden.';
+    this.emptyStateText=uiText('collections.noMatchingImages');
   }
   getSuggestions(query){
     const q=String(query||'').trim().toLocaleLowerCase();
@@ -10339,7 +10340,7 @@ class VisualNavigatorView extends ItemView {
     this.clearContainerDropTarget();
     this.containerDropButton = button;
     button.classList.add('is-card-drop-target');
-    button.setAttribute('aria-label', uiText("ui.copy-note-card-here", {0: (button.querySelector('.ovn-container-name')?.textContent || 'Sammlung')}));
+    button.setAttribute('aria-label', uiText("ui.copy-note-card-here", {0: button.querySelector('.ovn-container-name')?.textContent || uiText('collections.collectionLabel')}));
   }
 
   clearContainerDropTarget() {
@@ -10685,7 +10686,7 @@ class VisualNavigatorView extends ItemView {
       this.clearCardSelection();
       this.plugin.commit();
       const kind = this.plugin.store.get(containerId)?.kind;
-      new Notice(uiText("ui.cleared-notes-and-attachments-were-preserved", {0: (kind === 'node' ? 'Gruppe' : 'Sammlung')}));
+      new Notice(uiText("ui.cleared-notes-and-attachments-were-preserved", {0: uiText(kind === 'node' ? 'collections.groupLabel' : 'collections.collectionLabel')}));
     }
   }
 
@@ -11124,9 +11125,7 @@ class VisualNavigatorView extends ItemView {
     this.renderCardSearchControls();
     if (!current) {
       const hasCollections=this.plugin.store.data.containers.some(item=>item.kind==='collection');
-      const empty=this.renderEmpty(hasCollections
-        ? 'Wähle eine Sammlung aus, um ihre Inhalte als Vorschaukarten anzuzeigen.'
-        : 'Lege eine Sammlung an, um Notizen zu verknüpfen oder einen Ordner als Quelle zu wählen.');
+      const empty = this.renderEmpty(uiText(hasCollections ? 'collections.selectCollection' : 'collections.createCollectionHint'));
       if(!hasCollections){
         const button=el('button','mod-cta',uiText("ui.create-the-first-collection"));
         button.onclick=()=>this.createContainer('collection',null);
@@ -11138,9 +11137,7 @@ class VisualNavigatorView extends ItemView {
       const subtree = this.plugin.store.subtreeIds(current.id);
       const containsCollection = this.plugin.store.data.containers.some(item =>
         item.kind === 'collection' && subtree.has(item.id));
-      this.renderEmpty(containsCollection
-        ? 'Diese Gruppe dient der Gliederung. Wähle eine darin enthaltene Sammlung aus, um Vorschaukarten anzuzeigen.'
-        : 'Diese Gruppe enthält noch keine Sammlungen. Über + kannst du eine neue Sammlung erstellen.');
+      this.renderEmpty(uiText(containsCollection ? 'collections.groupWithCollection' : 'collections.emptyGroup'));
       return;
     }
 
@@ -11162,7 +11159,7 @@ class VisualNavigatorView extends ItemView {
     this.createSelectionToolbar();
     if (unavailable > 0) {
       const note = el('div', 'ovn-missing-links');
-      note.append(el('span', '', uiText("ui.untraceable-link", {0: (unavailable), 1: (unavailable === 1 ? '' : 'en')})));
+      note.append(el('span', '', uiText(unavailable === 1 ? 'collections.brokenLink' : 'collections.brokenLinks', {count: unavailable})));
       const manage = el('button', '', uiText("ui.check-and-repair"));
       manage.type = 'button';
       manage.addEventListener('click', () => new MissingLinksModal(this.app, this.plugin, current.id).open());
@@ -11171,13 +11168,16 @@ class VisualNavigatorView extends ItemView {
     }
     if (missingFolders.length) {
       const warning = el('div','ovn-missing-links');
-      warning.append(el('span','',uiText("ui.not-found", {0: (missingFolders.length), 1: (missingFolders.length === 1 ? 'zugeordneter Ordner' : 'zugeordnete Ordner'), 2: (missingFolders.map(x=>x||'Vault').join(', '))})));
+      warning.append(el('span', '', uiText(missingFolders.length === 1 ? 'collections.missingFolder' : 'collections.missingFolders', {
+        count: missingFolders.length,
+        paths: missingFolders.map(path => path || 'Vault').join(', '),
+      })));
       warning.append(el('span', '', uiText("ui.check-assigned-folders-via-assign-folders")));
       this.cardsEl.append(warning);
     }
     if (files.length === 0) {
       if(vnIsMobile()&&resolvedFiles.length){
-        this.renderEmpty('Die Einträge dieser Sammlung sind nur am Desktop verfügbar.');
+        this.renderEmpty(uiText('collections.desktopOnly'));
         return;
       }
       this.renderEmpty(collectionEmptyHint(current, {
@@ -12277,12 +12277,12 @@ function vnCreateMobileNoteToolbar(plugin,leaf,root,isModal) {
   const button=(label,icon,run,cls='')=>{
     const b=document.createElement('button');b.type='button';b.className='ovn-mobile-note-button '+cls;
     b.setAttribute('aria-label',label);b.title=label;setIcon(b,icon);
-    if(!b.firstChild)b.textContent=label==='Weitere Notizaktionen'?'…':label;
+    if(!b.firstChild)b.textContent=icon==='ellipsis'?'…':label;
     b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',run);toolbar.append(b);return b;
   };
   const update=()=>{if(disposed)return;placeTitle();toolbar.querySelector('.ovn-mobile-back')?.__vnBackUpdate?.();if(plugin.nativeEditorModal?.leaf===leaf)plugin.nativeEditorModal.updateTitleRenameAvailability?.();const mode=vnMobileNoteMode(leaf);for(const [key,b]of modeButtons){b.setAttribute('aria-pressed',String(key===mode));b.disabled=busy;}};
-  for(const [mode,label,icon]of [['edit','Bearbeiten','pencil'],['source','Quelltext','code-2'],['read','Lesen','book-open']]){
-    const b=button(label,icon,async()=>{
+  for(const [mode,label,icon]of [['edit','mobileNote.edit','pencil'],['source','mobileNote.source','code-2'],['read','mobileNote.read','book-open']]){
+    const b=button(uiText(label),icon,async()=>{
       if(busy || disposed)return;vnMarkMobileFileSeen(plugin,leaf);
       const mobile=vnIsMobile();if(mobile)b.focus({preventScroll:true});busy=true;update();
       try {
@@ -12294,7 +12294,7 @@ function vnCreateMobileNoteToolbar(plugin,leaf,root,isModal) {
       finally{busy=false;update();if(mobile && !disposed && b.isConnected)b.focus({preventScroll:true});}
     });modeButtons.set(mode,b);
   }
-  const more=button('Weitere Notizaktionen','ellipsis',event=>{
+  const more=button(uiText('mobileNote.moreActions'),'ellipsis',event=>{
     if(popup){popup.close();popup=null;return;}
     const view=leaf.view;
     const actions=[{title:uiText("ui.properties"),icon:'list-checks',run:()=>plugin.editNoteProperties(view.file)}, {title:uiText("ui.note-menu"),icon:'file-text',run:()=>view.onMoreOptions({preventDefault(){},target:more,currentTarget:more})}];
