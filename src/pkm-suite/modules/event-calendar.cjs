@@ -21517,6 +21517,7 @@ class EventModal extends Modal {
     // Event editor is deliberately independent of the 96vw calendar modal.
     // Obsidian themes can inherit a wide --modal-max-width; clamp this one.
     this.modalEl.addClass('ec-event-edit-modal');
+    this.containerEl.addClass('ec-event-edit-container');
     this.modalEl.style.setProperty('--modal-max-width','none');
     const mobile=isMobileCalendar();
     if(mobile)this.hasInitialInputFocus=false;
@@ -22026,6 +22027,10 @@ class CalendarPanel {
   updateHeader(switcher){
     if(!this.calendar)return;
     this.host.dataset.calendarView=this.calendar.view.type;
+    const leaf = this.host.parentElement;
+    if (leaf?.matches(`.workspace-leaf-content[data-type="${VIEW_TYPE}"]`)) {
+      leaf.classList.toggle('tk-month-calendar-view', this.calendar.view.type === 'dayGridMonth');
+    }
     this.titleEl.textContent=formatPeriod(this.calendar,this.plugin.suiteLocale);
     this.renderMiniMonth();
     for(const el of switcher.querySelectorAll('button'))el.classList.toggle('is-active',el.dataset.view===this.calendar.view.type);
@@ -22225,7 +22230,11 @@ class CalendarView extends ItemView {
   getIcon(){return 'calendar-days';}
   async onOpen(){this.panel=new CalendarPanel(this.app,this.plugin,this.containerEl.children[1]);await this.panel.onOpen();}
   scheduleReload(){this.panel?.scheduleReload();}
-  async onClose(){if(this.panel)await this.panel.onClose();this.panel=null;}
+  async onClose(){
+    if(this.panel)await this.panel.onClose();
+    this.panel=null;
+    this.containerEl.classList.remove('tk-month-calendar-view');
+  }
 }
 function automaticWidthPercent(windowWidth){
   // <=1600px: 96%; >=2500px: 75%; interpolate continuously in between.
@@ -22253,6 +22262,7 @@ class CalendarModal extends Modal {
   constructor(app,plugin){super(app);this.plugin=plugin;this.panel=null;this.observer=null;this.handle=null;this.onWindowResize=null;}
   onOpen(){
     this.modalEl.addClass('ec-calendar-modal');
+    this.containerEl.addClass('ec-calendar-container');
     sizeCalendarModal(this.modalEl,this.plugin.settings);
     // Automatic mode uses the *current* application viewport, not just the
     // viewport at modal opening. Manual dimensions also remain responsive.

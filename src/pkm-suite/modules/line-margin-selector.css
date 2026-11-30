@@ -251,7 +251,7 @@
  * Der Overlay-Knoten liegt damit im selben Stacking-Context wie der PDF-Renderer
  * und kann ihn nicht von aussen ueberdecken. */
 .cm-editor .pdf-embed.lms-pdf-selection-container {
-  position: relative !important;
+  position: relative;
 }
 
 .cm-editor .lms-pdf-selection-overlay {
@@ -341,7 +341,7 @@
  * (#, ##, ...) aus dem Layout entfernt. Der Markdown-Text im Dokument
  * bleibt unverändert. */
 .lms-heading-markup-hidden {
-  display: none !important;
+  display: none;
 }
 
 /* 0.18.138: One visual line per *actual* trailing quoted `>` line in a
@@ -788,11 +788,11 @@
 .modal.lms-image-lightbox-modal .lms-image-lightbox-prev:is(:hover, :active, :focus),
 .modal.lms-image-lightbox-modal .lms-image-lightbox-next:is(:hover, :active, :focus) {
   appearance: none;
-  background: transparent !important;
-  background-image: none !important;
-  border: 0 !important;
-  outline: none !important;
-  box-shadow: none !important;
+  background: transparent;
+  background-image: none;
+  border: 0;
+  outline: none;
+  box-shadow: none;
   transition: none;
 }
 
@@ -1637,7 +1637,7 @@ body.is-mobile .lms-mobile-surface-owner > .lms-overlay {
   position:absolute;touch-action:none;border-radius:0;
   background:var(--lms-mouse-surface-background,var(--lms-color,#f3f3f3));
 }
-body.is-mobile .lms-overlay .lms-scroll-indicator {display:none!important;}
+body.is-mobile .lms-overlay .lms-scroll-indicator {display:none;}
 
 /* Square is local to each grid, including captioned tiles. */
 .callout[data-callout="lms-grid"][data-callout-metadata*="-ratio-1x1"] { --lms-grid-tile-aspect-ratio: 1 / 1; }
@@ -1662,7 +1662,7 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none!important;}
 }
 .modal.lms-image-lightbox-modal[data-lightbox-size] .lms-image-lightbox-picture {
   /* The frame may be large; the image must never grow to fill it. */
-  width:auto!important;height:auto!important;max-width:100%!important;max-height:100%!important;object-fit:contain;
+  width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;
 }
 .modal.lms-image-lightbox-modal[data-lightbox-size] .lms-image-lightbox-caption {
   margin:0;max-width:100%;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -1678,15 +1678,15 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none!important;}
   border-radius:0!important;box-shadow:none!important;filter:none!important;text-shadow:none!important;
 }
 .modal.lms-image-lightbox-modal[data-lightbox-size] .lms-lightbox-close {
-  display:flex!important;align-items:center;justify-content:center;position:absolute;z-index:10;
+  display:flex;align-items:center;justify-content:center;position:absolute;z-index:10;
   top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));
-  width:64px;height:64px;padding:0;color:var(--lms-lightbox-ink)!important;outline:none!important;
+  width:64px;height:64px;padding:0;color:var(--lms-lightbox-ink);outline:none;
   opacity:1;transition:opacity 180ms ease;cursor:pointer;
 }
 .modal.lms-image-lightbox-modal[data-lightbox-size] .lms-lightbox-close>svg {width:48px;height:48px;}
 .modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-image-lightbox-prev,.lms-image-lightbox-next):disabled {opacity:1;cursor:default;}
 .modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-image-lightbox-prev,.lms-image-lightbox-next):disabled>svg {opacity:.12;}
-.modal.lms-image-lightbox-modal[data-lightbox-size].lms-image-lightbox-tab-focus .lms-lightbox-close:focus-visible {outline:2px solid var(--lms-lightbox-ink)!important;outline-offset:2px;}
+.modal.lms-image-lightbox-modal[data-lightbox-size].lms-image-lightbox-tab-focus .lms-lightbox-close:focus-visible {outline:2px solid var(--lms-lightbox-ink);outline-offset:2px;}
 .modal.lms-image-lightbox-modal[data-lightbox-size="window"] {
   position:fixed!important;inset:0!important;margin:0!important;transform:none!important;border:0!important;
   padding:0!important;border-radius:0!important;box-shadow:none!important;
@@ -1743,8 +1743,8 @@ body.is-mobile .callout[data-callout="lms-web"] > .callout-content > p:first-chi
 body.is-mobile .callout[data-callout="lms-web"] .lms-web-mobile-image {
   float: right;
   display: block;
-  width: min(28%, 88px) !important;
-  height: auto !important;
+  width: min(28%, 88px);
+  height: auto;
   max-height: 88px;
   object-fit: contain;
   margin: 0 0 8px 12px;
@@ -1784,10 +1784,10 @@ body.is-mobile .callout[data-callout="lms-web"] .lms-web-domain {
 
 /* Native Weblink files: same subtle outline and rounded corners as NOTE. */
 .callout.lms-vtn-weblink {
-  border-width:1px !important;
-  border-style:solid !important;
-  border-color:color-mix(in srgb, var(--color-blue, #086ddd) 30%, transparent) !important;
-  border-radius:var(--radius-m,8px) !important;
+  border-width:1px;
+  border-style:solid;
+  border-color:color-mix(in srgb, var(--color-blue, #086ddd) 30%, transparent);
+  border-radius:var(--radius-m,8px);
 }
 
 /* Optional per-grid image frame. Border-box keeps existing tile dimensions;
@@ -1821,7 +1821,7 @@ body.is-mobile .callout[data-callout="lms-web"] .lms-web-domain {
 
 /* Keep complete Euro amounts together, without preventing ordinary cell wrapping. */
 body.is-mobile td.lms-table-euro-amount {white-space:nowrap;word-break:normal;overflow-wrap:normal;}
-body.is-mobile .modal-container:has(> .lms-note-info-modal) {padding-top:calc(48px + env(safe-area-inset-top,0px));padding-bottom:24px;}
+body.is-mobile .modal-container.lms-note-info-container {padding-top:calc(48px + env(safe-area-inset-top,0px));padding-bottom:24px;}
 body.is-mobile .modal.lms-note-info-modal {height:auto;max-height:calc(100dvh - 72px - env(safe-area-inset-top,0px));}
 
 /* Mobile PDFs need a visible boundary even without an explicit width preset. */

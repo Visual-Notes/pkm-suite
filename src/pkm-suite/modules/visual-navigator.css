@@ -2,8 +2,10 @@
    All styles scoped to the own view; no Obsidian editor styles are overridden.
    Theme variables are preferred over hard-coded colors. */
 
+.workspace-leaf-content[data-type="visual-navigator-view"] > .view-content.ovn-root {
+  padding: 0;
+}
 .ovn-root {
-  padding: 0 !important;
   overflow: hidden;
   background: var(--background-primary);
 }
@@ -436,7 +438,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   align-content: start;
 }
 .ovn-root .ovn-grid.ovn-preview-grid {
-  grid-template-columns: repeat(var(--ovn-card-columns, 1), minmax(0, 1fr)) !important;
+  grid-template-columns: repeat(var(--ovn-card-columns, 1), minmax(0, 1fr));
   justify-content: start;
 }
 .ovn-root .ovn-card {
@@ -1739,7 +1741,6 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
 .vn-vtn-section-info-trigger:active,
 .vn-vtn-section-info-trigger[aria-expanded="true"],
 .vn-vtn-section-info-trigger[aria-expanded="true"]:hover {
-  all: unset;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -1751,19 +1752,19 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   min-height: 28px;
   margin: 0;
   padding: 0;
-  border: 0 !important;
+  border: 0;
   border-radius: 50%;
-  background: transparent !important;
-  background-image: none !important;
-  color: color-mix(in srgb, var(--text-muted) 90%, white 10%) !important;
+  background: transparent;
+  background-image: none;
+  color: color-mix(in srgb, var(--text-muted) 90%, white 10%);
   cursor: pointer;
-  box-shadow: none !important;
-  text-shadow: none !important;
-  opacity: 1 !important;
-  filter: none !important;
-  transform: none !important;
-  transition: none !important;
-  text-decoration: none !important;
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+  filter: none;
+  transform: none;
+  transition: none;
+  text-decoration: none;
   -webkit-tap-highlight-color: transparent;
 }
 .vn-vtn-section-info-glyph { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
@@ -1799,7 +1800,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   outline-offset: 2px;
 }
 
-.vn-vtn-section-info-sr-only { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; }
+.vn-vtn-section-info-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 /* Popovers live on document.body, outside the panes' clipping containers. */
 .vn-vtn-section-info-popup {
   position: fixed;
@@ -2674,7 +2675,7 @@ body.is-mobile .lms-modal-editor-window {
 /* VN 0.1.260: hide only the disposable tab group of a portaled native modal
    leaf. Obsidian still considers the leaf active, so LMS and native editing
    remain fully initialized while the VN gallery stays visible underneath. */
-.ovn-modal-temporary-workspace-pane { display: none !important; }
+.ovn-modal-temporary-workspace-pane { display: none; }
 
 /* VN 0.1.275: Category Manager read-only catalogue in the property query. */
 .ovn-filter-modal .ovn-filter-catalog-note { display:block; color:var(--text-muted); margin:2px 0 5px; line-height:1.5; }
@@ -3006,7 +3007,7 @@ body.is-mobile .vn-mobile-closable-view > .view-header {position:relative!import
 body.is-mobile .vn-mobile-closable-view > .view-content {margin-top:0!important;}
 body.is-mobile .ovn-mobile-note-managed {
   display:flex;flex-direction:column;min-height:0;overflow:hidden;
-  --view-top-spacing:0px!important;--view-top-spacing-markdown:12px!important;
+  --view-top-spacing:0px;--view-top-spacing-markdown:12px;
 }
 body.is-mobile .ovn-mobile-note-managed > .view-header {display:none!important;}
 body.is-mobile .ovn-mobile-note-managed > .view-content {flex:1 1 0;min-height:0;position:relative;margin:0!important;padding:0!important;overflow:hidden;}
@@ -3073,7 +3074,7 @@ body.is-mobile .ovn-root .ovn-nav-pane {border-bottom:0;}
 /* Controls lead, followed by the readable filename and native properties. */
 body.is-mobile .lms-modal-editor-toolbar.ovn-mobile-title-moved {display:none;}
 body.is-mobile .ovn-mobile-note-in-modal > .ovn-mobile-note-toolbar {padding-inline-end:52px;}
-body.is-mobile .ovn-mobile-note-title {display:block;flex:0 0 auto;min-height:0;max-width:100%;font-size:24px!important;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere;padding:8px 16px!important;margin:0;}
+body.is-mobile .ovn-mobile-note-title {display:block;flex:0 0 auto;min-height:0;max-width:100%;font-size:24px;font-weight:600;line-height:1.25;white-space:normal;overflow-wrap:anywhere;padding:8px 16px;margin:0;}
 body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls > :is(.modal-close-button,.modal-header-button) {top:0;}
 
 /* The two destinations are one compact navigation group; close stays right. */
@@ -3085,24 +3086,24 @@ body.is-mobile .ovn-mobile-primary-navigation {justify-content:flex-start;gap:8p
 body.is-mobile .ovn-mobile-primary-navigation > .vn-mobile-view-name {display:none;}
 
 /* 0.1.299: a dedicated close row above the complete note toolbar. */
-body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {box-sizing:border-box;padding-top:44px!important;}
+body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {box-sizing:border-box;padding-top:44px;}
 body.is-mobile .ovn-mobile-note-in-modal > .ovn-mobile-note-toolbar {padding-inline-end:8px;}
-body.is-mobile .ovn-mobile-note-title {font-size:var(--ovn-mobile-note-title-size,max(26px,calc(var(--font-text-size,16px) * 1.4)))!important;}
+body.is-mobile .ovn-mobile-note-title {font-size:var(--ovn-mobile-note-title-size,max(26px,calc(var(--font-text-size,16px) * 1.4)));}
 body.is-mobile .ovn-mobile-note-managed .metadata-properties-title {font-size:var(--ovn-mobile-properties-title-size,clamp(14px,calc(var(--font-text-size,16px) * .9),18px));line-height:1.3;}
 body.is-mobile .ovn-root .ovn-header .ovn-section-title {font-size:var(--vn-vtn-mobile-heading-size,24px);line-height:1.2;}
 
 /* 0.1.300: give the title breathing room; lighten only the backdrop's RGB. */
-body.is-mobile .ovn-mobile-note-title {padding-top:var(--ovn-mobile-note-title-gap,28px)!important;}
+body.is-mobile .ovn-mobile-note-title {padding-top:var(--ovn-mobile-note-title-gap,28px);}
 body.is-mobile .modal-container.ovn-native-modal-entry > .modal-bg.ovn-mobile-note-backdrop {background-color:var(--ovn-mobile-note-backdrop-color)!important;}
 
 /* The native tab manager may mark its portaled leaf inactive after resize.
    Visibility inside this modal belongs to the modal, without changing focus. */
-body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-host > .lms-modal-editor-embedded-leaf {display:flex!important;}
+body.is-mobile .modal.lms-modal-editor-window .lms-modal-editor-host > .lms-modal-editor-embedded-leaf {display:flex;}
 
 /* 0.1.302: the fixed filename opens the native rename dialog on demand. */
 .lms-modal-editor-title[aria-haspopup="dialog"] {cursor:text;}
 .lms-modal-editor-title[aria-haspopup="dialog"]:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
-body.is-mobile .ovn-mobile-note-title {padding-bottom:var(--ovn-mobile-note-title-bottom-gap,4px)!important;}
+body.is-mobile .ovn-mobile-note-title {padding-bottom:var(--ovn-mobile-note-title-bottom-gap,4px);}
 
 /* 0.1.305: mobile collections and note cards are separate full-height steps. */
 body.is-mobile .ovn-root.ovn-mobile-staged :is(.ovn-nav-pane,.ovn-cards-pane) {flex:1 1 0;min-height:0;max-height:none;}
@@ -3146,9 +3147,9 @@ body.is-mobile .ovn-root .ovn-current-container-title {font-size:calc(var(--font
 body.is-mobile :is(.ovn-mobile-back,.ovn-mobile-modal-back,.ovn-mobile-note-button) {border:1px solid var(--background-modifier-border);border-radius:var(--radius-s,4px);background:var(--background-secondary);box-shadow:none;}
 body.is-mobile .ovn-mobile-note-toolbar {justify-content:flex-end;gap:8px;padding:8px;min-height:60px;flex-wrap:nowrap;}
 body.is-mobile .ovn-mobile-note-toolbar > :is(.ovn-mobile-back,.ovn-mobile-modal-back) {position:static!important;flex:0 0 44px;}
-body.is-mobile .ovn-mobile-note-managed > .ovn-mobile-primary-navigation {display:none!important;}
-body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {padding-top:0!important;}
-body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {display:none!important;}
+body.is-mobile .ovn-mobile-note-managed > .ovn-mobile-primary-navigation {display:none;}
+body.is-mobile .modal.lms-modal-editor-window.ovn-mobile-title-under-controls .lms-modal-editor-host {padding-top:0;}
+body.is-mobile .lms-modal-editor-window .vn-modal-note-navigation {display:none;}
 body.is-mobile .ovn-mobile-note-managed .metadata-container {--metadata-input-height:32px;margin-block:6px 20px!important;}
 body.is-mobile .ovn-mobile-note-managed .metadata-properties-heading {min-height:28px;margin-block:4px 8px;padding:0;}
 body.is-mobile .ovn-mobile-note-managed .metadata-properties-title {font-size:16px;}
@@ -3235,7 +3236,7 @@ body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > 
   display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;
   font-size:clamp(13px,calc(var(--font-ui-medium) - 2px),16px);line-height:1.2;font-weight:400;
   height:auto;min-height:30px;padding:4px 9px;white-space:nowrap;
-  border:1px solid var(--background-modifier-border);border-radius:6px!important;
+  border:1px solid var(--background-modifier-border);border-radius:6px;
   background:var(--background-secondary);color:var(--text-muted);box-shadow:none;
   transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease;
 }
@@ -3255,8 +3256,8 @@ body.is-mobile .ovn-root .ovn-card-display-controls .ovn-card-display-button {fl
 .ovn-root .ovn-cards-pane[data-card-display-mode="compact"] :is(.ovn-card-excerpt,.ovn-weblink-domain,.ovn-card-details),
 .ovn-root .ovn-cards-pane[data-card-display-mode="text"] .ovn-card-details {display:none!important;}
 body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="text"] .ovn-card-excerpt,
-body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-excerpt {display:block!important;}
-body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-origins {display:flex!important;}
+body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-excerpt {display:block;}
+body.is-mobile .ovn-root .ovn-cards-pane[data-card-display-mode="full"] .ovn-card-origins {display:flex;}
 body.is-mobile .ovn-root .ovn-cards-pane:not([data-card-display-mode="compact"]) .ovn-card-title {margin-bottom:6px;}
 
 .ovn-name-new-value{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.ovn-name-new-value input{min-width:100px;flex:1;width:100%}.ovn-name-new-value button{min-height:30px;height:auto;white-space:normal}
@@ -3472,18 +3473,18 @@ body.is-mobile .modal.lms-modal-editor-window {
   background:var(--background-primary,#fff)!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;
 }
-body.is-mobile .modal-container:has(> .modal.lms-modal-editor-window) {
+body.is-mobile .modal-container.ovn-note-modal-container {
   background:var(--background-primary,#fff)!important;
 }
-body.is-mobile .modal-container:has(> .modal.lms-modal-editor-window) > .modal-bg {
+body.is-mobile .modal-container.ovn-note-modal-container > .modal-bg {
   visibility:hidden!important;
 }
 
 /* Native scrollers already supply 12px top and 16px side gutters. Preserve
    the initial title/properties positions while allowing the title to scroll. */
 body.is-mobile .ovn-mobile-note-title.ovn-mobile-note-title-in-content {
-  padding-inline:0!important;
-  padding-top:max(0px,calc(var(--ovn-mobile-note-title-gap,28px) - 12px))!important;
+  padding-inline:0;
+  padding-top:max(0px,calc(var(--ovn-mobile-note-title-gap,28px) - 12px));
   margin-bottom:12px;
 }
 body.is-mobile .ovn-mobile-note-title-in-content::after {left:0;right:0;}
@@ -3504,8 +3505,8 @@ body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > 
 .ovn-root .ovn-container.is-selected:not(.is-node) {
  font-weight:500;
  --ovn-selected-collection-accent:var(--ovn-navigation-active-accent);
- border-color:var(--ovn-selected-collection-accent)!important;
- background:var(--background-primary)!important;
+ border-color:var(--ovn-selected-collection-accent);
+ background:var(--background-primary);
 }
 
 /* The active group stays recognizable with a medium text weight. Hover on
@@ -3532,7 +3533,7 @@ body.is-mobile .ovn-root .ovn-container-branch:not(.is-expanded) > .ovn-containe
 }
 body.theme-light .ovn-root .ovn-container-branch.is-expanded {--ovn-open-group-background:#e6eaee;}
 .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
- background:var(--ovn-open-group-background)!important;
+ background:var(--ovn-open-group-background);
  font-weight:500;
 }
 .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node > :is(.ovn-container-name,.ovn-container-icon,.ovn-container-chevron) {

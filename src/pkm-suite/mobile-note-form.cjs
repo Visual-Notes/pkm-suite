@@ -26,7 +26,9 @@ function startMobileForm(modal){
 function mobileNoteForm(modal,{heading,footerContent,error,onBack,locale='de'}){
  const uiText=(key,values)=>translate(locale,key,values);
  const el=modal.modalEl,body=modal.contentEl,doc=el.ownerDocument;
- if(!doc.body.classList.contains('is-mobile')){
+ const mobile=doc.body.classList.contains('is-mobile');
+ modal.containerEl.classList.toggle('pkm-mobile-note-form-container',mobile);
+ if(!mobile){
   el.classList.remove('pkm-mobile-note-form');body.classList.remove('pkm-mobile-note-form-body');return null;
  }
  const header=doc.createElement('div');header.className='pkm-mobile-note-form-header';

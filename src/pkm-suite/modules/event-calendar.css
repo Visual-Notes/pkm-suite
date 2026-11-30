@@ -1608,7 +1608,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .tk-note-empty {color:var(--text-muted);}
 .tk-attach-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
 .tk-attach-hint {font-size:var(--font-ui-smaller);color:var(--text-muted);}
-.tk-hidden-file-input {display:none!important;}
+.tk-hidden-file-input {display:none;}
 
 
 @media (max-width:750px){
@@ -1751,13 +1751,13 @@ Hidden also means not focusable, clickable, or read by screen readers */
    added in dayCellDidMount/dayHeaderDidMount and reliably survive updates. */
 .tk-root .tk-calendar [role="cell"].tk-weekend-day,
 .tk-root .tk-calendar .tk-weekend-header {
-  background-color:rgba(127,127,127,.09) !important;
+  background-color:rgba(127,127,127,.09);
 }
 .tk-root .tk-calendar .tk-main-day-number {
-  font-size:17px !important;
-  font-weight:550 !important;
-  line-height:1.25 !important;
-  padding:6px 9px !important;
+  font-size:17px;
+  font-weight:550;
+  line-height:1.25;
+  padding:6px 9px;
 }
 .tk-root .tk-calendar .tk-main-week-cell > [role="presentation"]:first-child {
   justify-content:flex-end;
@@ -1886,7 +1886,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
 /* Event Calendar 0.1.10 – explicit #999 event outlines, as requested. */
 .tk-root .tk-calendar .tk-event,
 .tk-root .tk-calendar .fc-daygrid-event.tk-event {
-  border:1px solid #999999 !important;
+  border:1px solid #999999;
 }
 
 /* Center time/title groups within each row of the "+ weitere" dialog. */
@@ -1908,14 +1908,14 @@ Hidden also means not focusable, clickable, or read by screen readers */
   position:absolute;z-index:3;left:110px;right:2px;top:2px;bottom:2px;
   display:flex;align-items:center;justify-content:flex-end;
   padding:0 12px 0 0;margin:0;min-height:0;height:auto;width:auto;
-  border:none !important; border-radius:0 6px 6px 0 !important;
-  background:transparent !important;box-shadow:none !important;
+  border:none; border-radius:0 6px 6px 0;
+  background:transparent;box-shadow:none;
   outline-offset:-2px;appearance:none;cursor:pointer;
 }
 .ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit:hover {
-  opacity:1 !important;background:transparent !important;box-shadow:none !important;
+  opacity:1;background:transparent;box-shadow:none;
 }
-.ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit:active {background:transparent !important;}
+.ec-event-edit-modal .tk-time-wrap .tk-time-picker-hit:active {background:transparent;}
 .ec-event-edit-modal .tk-time-clock-icon {
   width:19px;height:19px;stroke:var(--text-muted);fill:none;
   stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
@@ -1963,15 +1963,15 @@ Hidden also means not focusable, clickable, or read by screen readers */
   position:absolute;z-index:3;top:2px;right:2px;bottom:2px;
   height:auto;width:auto;min-height:0;margin:0;
   display:flex;justify-content:flex-end;align-items:center;
-  border:0!important;border-radius:0 6px 6px 0!important;
+  border:0;border-radius:0 6px 6px 0;
   padding:0 10px 0 0;
-  background:transparent!important;box-shadow:none!important;
+  background:transparent;box-shadow:none;
   appearance:none;cursor:pointer;
 }
 .ec-event-edit-modal .tk-picker-wrap .tk-time-picker-hit {left:min(110px,36%);}
 .ec-event-edit-modal .tk-picker-wrap .tk-date-picker-hit {left:min(164px,46%);}
 .ec-event-edit-modal .tk-picker-wrap .tk-picker-hit:hover,
-.ec-event-edit-modal .tk-picker-wrap .tk-picker-hit:active {background:transparent!important;box-shadow:none!important;opacity:1!important;}
+.ec-event-edit-modal .tk-picker-wrap .tk-picker-hit:active {background:transparent;box-shadow:none;opacity:1;}
 .ec-event-edit-modal .tk-picker-wrap .tk-picker-icon {
   width:19px;height:19px;flex:0 0 19px;
   stroke:var(--text-muted);fill:none;stroke-width:1.8;
@@ -1998,7 +1998,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
 /* Obsidian appends tooltip overlays outside the plugin's modal. The plugin
    gives them this class only while the pointer is over its own interface. */
 .tooltip.ec-tooltip-suppressed,
-[role="tooltip"].ec-tooltip-suppressed {display:none!important;}
+[role="tooltip"].ec-tooltip-suppressed {display:none;}
 
 
 /* 0.1.12: requested precise mini-month palette and uniform controls. */
@@ -2007,14 +2007,14 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .tk-mini-calendar .tk-mini-day.has-event.is-selected,
 .tk-mini-calendar .tk-mini-day.has-event.is-today,
 .tk-mini-calendar .tk-mini-day.has-event.is-weekend:not(.is-selected):not(.is-today):not(.is-range),
-.tk-mini-calendar .tk-mini-day.has-event:hover {background-color:#e0e0e0 !important;}
+.tk-mini-calendar .tk-mini-day.has-event:hover {background-color:#e0e0e0;}
 .tk-mini-calendar .tk-mini-week,
 .tk-mini-calendar .tk-mini-week:hover {
-  background-color:#f0f0f0 !important;
+  background-color:#f0f0f0;
 }
 .tk-mini-calendar .tk-mini-nav {
   display:flex;align-items:center;justify-content:center;
-  border:1px solid #cccccc !important;
+  border:1px solid #cccccc;
   border-radius:5px; padding:0;
   line-height:1;box-shadow:none;
 }
@@ -2024,8 +2024,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
   stroke-linecap:round;stroke-linejoin:round;pointer-events:none;
 }
 /* Consistent subtle outlines on previous/next, Today, view selector and New. */
-.tk-root .tk-navigation .tk-button {border:1px solid #cccccc !important;}
-.tk-root .tk-navigation .tk-button:hover {border-color:#cccccc !important;}
+.tk-root .tk-navigation .tk-button {border:1px solid #cccccc;}
+.tk-root .tk-navigation .tk-button:hover {border-color:#cccccc;}
 
 /* Native date field includes an unwanted leading inset (macOS Chromium).
    Keep the editable date segments at the left edge without touching the
@@ -2043,18 +2043,18 @@ Hidden also means not focusable, clickable, or read by screen readers */
 /* 0.1.12: a restrained, lighter primary action in the event editor.
    Scope to Save only: Edit/Install and Obsidian-global buttons stay themed. */
 .ec-event-edit-modal .tk-form-actions button.tk-save-button {
-  background-color:#d6e8fb !important;
-  border:1px solid #9bbfe4 !important;
-  color:#164977 !important;
-  box-shadow:none !important;
+  background-color:#d6e8fb;
+  border:1px solid #9bbfe4;
+  color:#164977;
+  box-shadow:none;
   border-radius:var(--button-radius, 8px);
 }
 .ec-event-edit-modal .tk-form-actions button.tk-save-button:hover:not(:disabled) {
-  background-color:#c4dcf6 !important;
-  border-color:#8bb7df !important;
+  background-color:#c4dcf6;
+  border-color:#8bb7df;
 }
 .ec-event-edit-modal .tk-form-actions button.tk-save-button:active:not(:disabled) {
-  background-color:#b4d1f1 !important;
+  background-color:#b4d1f1;
 }
 .ec-event-edit-modal .tk-form-actions button.tk-save-button:disabled {opacity:.55;cursor:default;}
 
@@ -2073,8 +2073,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
   padding-left:10px !important;
   border-radius:8px !important;
 }
-.ec-event-edit-modal .tk-picker-wrap .tk-time-picker-hit {left:74px !important;}
-.ec-event-edit-modal .tk-picker-wrap .tk-date-picker-hit {left:132px !important;}
+.ec-event-edit-modal .tk-picker-wrap .tk-time-picker-hit {left:74px;}
+.ec-event-edit-modal .tk-picker-wrap .tk-date-picker-hit {left:132px;}
 
 
 /* 0.1.14 – individual view buttons and distinct New action. */
@@ -2145,7 +2145,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
    event itself rather than the FC positioned wrapper so drag/resize remain intact. */
 .tk-root .tk-calendar .tk-month-event,
 .tk-root .tk-calendar .tk-week-event {
-  margin: 1px 5px !important;
+  margin: 1px 5px;
   box-sizing: border-box;
 }
 
@@ -2239,12 +2239,12 @@ Hidden also means not focusable, clickable, or read by screen readers */
   padding:0;
   border:0;
   border-radius:0;
-  background:transparent !important;
-  background-color:transparent !important;
+  background:transparent;
+  background-color:transparent;
   box-shadow:none;
   text-align:center;
   font-size:11px;
-  font-weight:300 !important;
+  font-weight:300;
   color:var(--text-muted);
 }
 .tk-mini-calendar .tk-mini-week:focus-visible {
@@ -2282,8 +2282,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
 /* A viewport below 1600 px cannot comfortably fit the mini month and 7 main
    columns. Hide only the mini month and reclaim the entire horizontal space. */
 @media (max-width:1599px){
-  .tk-root .tk-calendar-layout .tk-mini-calendar {display:none !important;}
-  .tk-root .tk-calendar-layout {gap:0 !important;}
+  .tk-root .tk-calendar-layout .tk-mini-calendar {display:none;}
+  .tk-root .tk-calendar-layout {gap:0;}
 }
 
 
@@ -2314,7 +2314,7 @@ body.is-mobile .ec-event-edit-modal button,
 body.is-mobile .ec-note-modal button,
 body.is-mobile .ec-day-events-modal button { min-height: 44px; white-space: normal; }
 body.is-mobile .tk-form-actions,body.is-mobile .tk-attach-row { flex-wrap: wrap; }
-body.is-mobile .ec-event-edit-modal .tk-picker-wrap .tk-picker-hit { left: auto !important; right: 0; min-width: 44px; }
+body.is-mobile .ec-event-edit-modal .tk-picker-wrap .tk-picker-hit { left: auto; right: 0; min-width: 44px; }
 body.is-mobile .ec-note-modal .tk-note-title,body.is-mobile .ec-day-events-modal h2 { overflow-wrap: anywhere; }
 
 /* 0.1.27: One mobile scroll surface includes the heading and the whole grid.
@@ -2353,7 +2353,7 @@ body.is-mobile .ec-calendar-modal .ec-calendar-resize {display:none;}
 
 /* 0.1.29: FullCalendar 7 generates CSS names; mark today through its actual
    render hooks and use an inset outline without changing the grid geometry. */
-.tk-root .tk-calendar .tk-today-day {outline:2px solid var(--interactive-accent,#2862bc)!important;outline-offset:-2px;}
+.tk-root .tk-calendar .tk-today-day {outline:2px solid var(--interactive-accent,#2862bc);outline-offset:-2px;}
 
 /* Suite: safe mobile calendar bounds and compact navigation/month grid. */
 body.is-mobile .modal-container.ec-calendar-host {padding:0!important;}
@@ -2388,7 +2388,7 @@ body.is-mobile .ec-calendar-modal .tk-root {padding:4px 2px 12px;}
 .tk-mini-calendar .tk-mini-label:first-child {width:42px;}
 /* Today in the month grid is identified by the existing accent outline only. */
 .tk-main-calendar-wrap.tk-has-week-gutter > .tk-calendar {--fc-classic-today:transparent;--fc-today-bg-color:transparent;}
-.tk-root .tk-main-calendar-wrap.tk-has-week-gutter .tk-calendar [role="cell"].tk-today-day {background-color:transparent!important;}
+.tk-root .tk-main-calendar-wrap.tk-has-week-gutter .tk-calendar [role="cell"].tk-today-day {background-color:transparent;}
 
 /* Mobile calendar: fixed primary actions, one fluid period-navigation row,
    and the same 40px period band as the mobile collection title. */
@@ -2436,10 +2436,10 @@ body.is-mobile .modal.ec-calendar-modal {
   background:var(--background-primary,#fff)!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;
 }
-body.is-mobile .modal-container:has(> .modal.ec-calendar-modal) {
+body.is-mobile .modal-container.ec-calendar-container {
   background:var(--background-primary,#fff)!important;
 }
-body.is-mobile .modal-container:has(> .modal.ec-calendar-modal) > .modal-bg {
+body.is-mobile .modal-container.ec-calendar-container > .modal-bg {
   visibility:hidden!important;
 }
 
@@ -2488,13 +2488,13 @@ body.is-mobile .ec-event-edit-modal .tk-checkbox {min-height:44px;}
 body.is-mobile .ec-event-edit-modal .tk-checkbox > input[type="checkbox"] {
   --checkbox-size:22px;flex:0 0 22px;width:22px;min-width:22px;height:22px;min-height:22px;margin:0;
 }
-body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal) {
+body.is-mobile .modal-container.ec-event-edit-container {
   background:var(--background-primary,#fff)!important;opacity:1!important;
   box-shadow:none!important;filter:none!important;backdrop-filter:none!important;
 }
-body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal) > .modal-bg {visibility:hidden!important;}
-body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::before,
-body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::after {display:none!important;}
+body.is-mobile .modal-container.ec-event-edit-container > .modal-bg {visibility:hidden!important;}
+body.is-mobile .modal-container.ec-event-edit-container::before,
+body.is-mobile .modal-container.ec-event-edit-container::after {display:none!important;}
 
 /* In a landscape month tab, the native header and Suite toolbar belong to
    the same scroll area as the full grid. A modal still scrolls its own body. */
@@ -2509,12 +2509,12 @@ body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::after {displa
     height: max(480px, calc(100dvh - 180px));
     overflow: visible;
   }
-  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"]:has(> .tk-mobile-calendar[data-calendar-view="dayGridMonth"]) {
+  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"].tk-month-calendar-view {
     justify-content: flex-start;
     overflow: hidden auto;
     overscroll-behavior-y: contain;
   }
-  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"]:has(> .tk-mobile-calendar[data-calendar-view="dayGridMonth"]) > .view-header {
+  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"].tk-month-calendar-view > .view-header {
     flex-shrink: 0;
   }
   body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"] > .view-content.tk-mobile-calendar[data-calendar-view="dayGridMonth"] {

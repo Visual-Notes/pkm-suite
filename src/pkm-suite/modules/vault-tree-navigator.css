@@ -1,9 +1,9 @@
 /* Vault Tree Navigator 0.1.95
    All selectors are restricted to the plugin's own ItemView. */
 
-.vtn-view-content {
-  padding: 0 !important;
-  overflow: hidden !important;
+.workspace-leaf-content[data-type="vault-tree-navigator-view"] > .view-content.vtn-view-content {
+  padding: 0;
+  overflow: hidden;
 }
 
 /* VTN 0.1.92: native Obsidian theme color tokens throughout the view.
@@ -322,15 +322,15 @@
 /* 0.1.5: screen-reader names that do not trigger Obsidian hover tooltips.
    Also applies to the ribbon icon outside of the plugin's ItemView. */
 .vtn-sr-only {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Match the 42px framed toolbar buttons in Visual Navigator exactly. */
@@ -699,7 +699,7 @@
   font-size: var(--font-ui-small, 13px);
   line-height: 1.35;
   opacity: .93;
-  pointer-events: none !important;
+  pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   contain: layout style paint;
@@ -1108,10 +1108,10 @@ body.is-mobile .vtn-root .vtn-title-row .vtn-heading {font-size:var(--vn-vtn-mob
 body.is-mobile .vtn-root :is(.vtn-pinned-title,.vtn-folder-section-title) {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
 
 /* 0.1.127: one local mobile footer; native controls stay intact as fallbacks. */
-.vtn-mobile-footer,.vtn-mobile-views-button {display:none!important;}
+.vtn-mobile-footer,.vtn-mobile-views-button {display:none;}
 body.is-mobile .vtn-root {position:relative;}
 body.is-mobile .vtn-root.vtn-has-mobile-footer > .vtn-footer {display:none;}
-body.is-mobile .vtn-mobile-footer {display:flex!important;flex:0 0 48px;min-height:48px;max-height:48px;align-items:center;gap:4px;padding:2px 8px;box-sizing:border-box;border-top:1px solid var(--background-modifier-border);background:var(--background-primary);}
+body.is-mobile .vtn-mobile-footer {display:flex;flex:0 0 48px;min-height:48px;max-height:48px;align-items:center;gap:4px;padding:2px 8px;box-sizing:border-box;border-top:1px solid var(--background-modifier-border);background:var(--background-primary);}
 body.is-mobile .vtn-mobile-footer button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;min-height:44px;padding:6px 8px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--text-muted);font-size:16px;cursor:pointer;}
 body.is-mobile .vtn-mobile-footer button:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
 body.is-mobile .vtn-mobile-footer button:focus-visible {outline:2px solid var(--interactive-accent);outline-offset:-2px;}
@@ -1121,7 +1121,7 @@ body.is-mobile .vtn-mobile-footer .vtn-mobile-vault-button {flex:1 1 auto;min-wi
 body.is-mobile .vtn-mobile-vault-label {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
 body.is-mobile .vtn-mobile-vault-chevron {display:flex;flex:0 0 auto;}
 body.is-mobile .vtn-mobile-trash-count {font-size:13px;font-variant-numeric:tabular-nums;}
-body.is-mobile .vtn-mobile-views-button {display:inline-flex!important;align-items:center;justify-content:center;}
+body.is-mobile .vtn-mobile-views-button {display:inline-flex;align-items:center;justify-content:center;}
 body.is-mobile .workspace-drawer.vtn-mobile-footer-active .workspace-drawer-header,
 body.is-mobile .workspace-drawer.vtn-mobile-footer-active .workspace-drawer-tab-select {display:none!important;}
 body.is-mobile .vtn-has-mobile-footer .vtn-trash-body {padding:10px;}

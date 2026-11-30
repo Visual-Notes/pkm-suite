@@ -30,7 +30,7 @@ body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-edito
 body.pkm-suite-font-profile:not(.is-mobile) :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-source-view.mod-cm6 :is(.cm-editor,.cm-content),
 body.pkm-suite-font-profile:not(.is-mobile) :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) .markdown-preview-view,
 body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed :is(.markdown-preview-view,.cm-editor,.cm-content) {font-size:var(--pkm-note)!important;}
-body.pkm-suite-font-profile .ovn-mobile-note-managed {--font-text-size:var(--pkm-note)!important;--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
+body.pkm-suite-font-profile .ovn-mobile-note-managed {--font-text-size:var(--pkm-note);--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
 body.pkm-suite-font-profile .markdown-rendered,body.pkm-suite-font-profile .markdown-source-view {--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
 body.pkm-suite-font-profile .inline-title,body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-title {font-size:var(--pkm-title)!important;}
 body:not(.is-mobile) .workspace-leaf-content[data-type="markdown"] .inline-title {
@@ -69,7 +69,7 @@ body.pkm-suite-font-profile .cmgr-modal :is(.cmgr-selection-summary-pane,.cmgr-s
 body.pkm-suite-font-profile .cmgr-modal .cmgr-footer button {font-size:var(--pkm-ui);}
 
 /* The native readable-line-width option decides whether this limit applies. */
-body.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px)!important;}
+body.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px);}
 body.is-mobile.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px)!important;}
 body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
 body.is-mobile.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
@@ -171,10 +171,10 @@ body.is-mobile .pkm-mobile-note-form-footer button {min-height:44px;font:inherit
 body.is-mobile .pkm-mobile-note-form-footer [role="alert"] {margin:0 0 8px;max-height:80px;overflow:auto;overflow-wrap:anywhere;}
 body.is-mobile .pkm-mobile-note-form-footer [role="alert"]:empty,
 body.is-mobile .pkm-mobile-note-form-footer [role="alert"][hidden] {display:none!important;}
-body.is-mobile .modal-container:has(> .pkm-mobile-note-form) {background:var(--background-primary,#fff)!important;opacity:1!important;filter:none!important;backdrop-filter:none!important;box-shadow:none!important;}
-body.is-mobile .modal-container:has(> .pkm-mobile-note-form) > .modal-bg {visibility:hidden!important;}
-body.is-mobile .modal-container:has(> .pkm-mobile-note-form)::before,
-body.is-mobile .modal-container:has(> .pkm-mobile-note-form)::after {display:none!important;}
+body.is-mobile .modal-container.pkm-mobile-note-form-container {background:var(--background-primary,#fff)!important;opacity:1!important;filter:none!important;backdrop-filter:none!important;box-shadow:none!important;}
+body.is-mobile .modal-container.pkm-mobile-note-form-container > .modal-bg {visibility:hidden!important;}
+body.is-mobile .modal-container.pkm-mobile-note-form-container::before,
+body.is-mobile .modal-container.pkm-mobile-note-form-container::after {display:none!important;}
 
 /* Same phone form spacing and footer for notes and appointments. Only the
    body scrolls; visualViewport sizing keeps actions above the keyboard. */

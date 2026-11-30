@@ -12522,6 +12522,7 @@ class VnNativeEditorModal extends Modal {
   onOpen() {
     this.closed = false;
     this.modalEl.addClass('lms-modal-editor-window');
+    this.containerEl.addClass('ovn-note-modal-container');
     vnModalStageEntrance(this);
     vnLightenMobileNoteBackdrop(this);
     applyNoteBackdrop(this,this.plugin.store.data.noteBackdrop,{allowMobile:true});
@@ -13210,6 +13211,7 @@ class VnAttachmentModal extends Modal {
   onOpen() {
     this.closed = false;
     this.modalEl.addClass('lms-modal-editor-window');
+    this.containerEl.addClass('ovn-note-modal-container');
     this.modalEl.addClass('ovn-attachment-modal-window');
     vnModalStageEntrance(this);
     applyNoteBackdrop(this,this.plugin.store.data.noteBackdrop,{allowMobile:true});

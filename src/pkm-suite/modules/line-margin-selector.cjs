@@ -3462,6 +3462,7 @@ class LmsNoteInformationModal extends Modal {
   }
   onOpen() {
     this.modalEl.addClass('lms-note-info-modal');
+    this.containerEl.addClass('lms-note-info-container');
     this.setTitle(uiText("ui.note-information"));
     const file = this.app.vault.getAbstractFileByPath(this.notePath);
     const content = this.contentEl;

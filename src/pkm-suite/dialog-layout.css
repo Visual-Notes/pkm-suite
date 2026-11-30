@@ -2,9 +2,9 @@
    their own navigation. The native title, close control and handlers survive. */
 .modal.pkm-dialog-layout {position:relative;display:flex;flex-direction:column;overflow:hidden;padding:0!important;max-height:calc(100dvh - 24px);box-sizing:border-box;}
 .modal.pkm-dialog-layout .pkm-dialog-header {flex:0 0 auto;min-height:68px;margin:0;padding:20px 76px 18px 24px;box-sizing:border-box;border-bottom:1px solid var(--background-modifier-border);}
-.modal.pkm-dialog-layout .pkm-dialog-title {margin:0!important;font-size:max(22px,calc(var(--pkm-heading,var(--font-ui-large,20px))*1.08))!important;line-height:1.3!important;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
-.modal.pkm-dialog-layout .pkm-dialog-source-title {display:none!important;}
-.modal.pkm-dialog-layout .pkm-dialog-close {position:absolute;top:10px!important;right:12px!important;width:44px!important;height:44px!important;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;font-size:28px;line-height:1;z-index:5;}
+.modal.pkm-dialog-layout .pkm-dialog-title {margin:0;font-size:max(22px,calc(var(--pkm-heading,var(--font-ui-large,20px))*1.08));line-height:1.3;font-weight:600;white-space:normal;overflow-wrap:anywhere;}
+.modal.pkm-dialog-layout .pkm-dialog-source-title {display:none;}
+.modal.pkm-dialog-layout .pkm-dialog-close {position:absolute;top:10px;right:12px;width:44px;height:44px;min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center;margin:0;padding:0;font-size:28px;line-height:1;z-index:5;}
 .modal.pkm-dialog-layout .pkm-dialog-close svg {width:30px;height:30px;}
 .modal.pkm-dialog-layout .pkm-dialog-content {display:flex;flex:1 1 auto;flex-direction:column;min-width:0;min-height:0;max-height:none;margin:0;padding:0;overflow:hidden;}
 .modal.pkm-dialog-layout .pkm-dialog-body {flex:1 1 auto;min-width:0;min-height:0;overflow:auto;padding:20px 24px;box-sizing:border-box;overscroll-behavior:contain;}
@@ -34,7 +34,7 @@
 .modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button) svg.lucide-x{width:30px!important;height:30px!important;}
 
 /* Explanatory catalog help uses the same small text as the top description. */
-.modal.pkm-dialog-layout .pkm-dialog-messages > .cmgr-catalog-help{font-size:var(--font-ui-smaller)!important;}
+.modal.pkm-dialog-layout .pkm-dialog-messages > .cmgr-catalog-help{font-size:var(--font-ui-smaller);}
 
 /* The category draft footer contains current change status above actions. */
 .modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-messages{display:flex;flex-direction:column;gap:8px;}

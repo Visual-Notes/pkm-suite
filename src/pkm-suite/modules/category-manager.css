@@ -242,10 +242,10 @@
 .cmgr-bases-scroll::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 /* sr-only retains accessibility without Obsidian's intrusive aria-label tooltip. */
 .cmgr-sr-only {
-  position: absolute !important; width: 1px !important; height: 1px !important;
-  padding: 0 !important; margin: -1px !important; overflow: hidden !important;
-  clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important;
-  border: 0 !important;
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap;
+  border: 0;
 }
 
 /* Feste, pro Ansicht einstellbare Spalten – unabhängig von Zeilenanzahl. */
@@ -1045,5 +1045,5 @@ body.is-mobile .cmgr-category-workspace .cmgr-action-label {display:none;}
 
 /* Keep the mobile catalog focused on its lists and current save status. */
 body.is-mobile .cmgr-catalog-modal :is(.cmgr-catalog-description,.cmgr-catalog-help){display:none!important;}
-body.is-mobile .cmgr-catalog-modal .pkm-dialog-messages > .cmgr-catalog-help + .cmgr-catalog-save-status{margin-top:0!important;}
-body.is-mobile .cmgr-catalog-modal .cmgr-catalog-save-status{font-size:var(--font-ui-small)!important;}
+body.is-mobile .cmgr-catalog-modal .pkm-dialog-messages > .cmgr-catalog-help + .cmgr-catalog-save-status{margin-top:0;}
+body.is-mobile .cmgr-catalog-modal .cmgr-catalog-save-status{font-size:var(--font-ui-small);}
