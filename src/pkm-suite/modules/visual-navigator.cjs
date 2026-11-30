@@ -11792,10 +11792,7 @@ function vnModalStabilizeWorkspace(modal) {
   const plugin = modal.plugin;
   if (plugin?.store?.data?.noteCardOpenMode === 'modal' &&
       typeof plugin.applyWorkspaceWidths === 'function') {
-    if (plugin.suiteDesktopLayout?.timer != null) {
-      clearTimeout(plugin.suiteDesktopLayout.timer);
-      plugin.suiteDesktopLayout.timer = null;
-    }
+    plugin.suiteDesktopLayout?.cancelScheduled();
     try { plugin.applyWorkspaceWidths(); }
     catch (error) { console.warn('[Visual Navigator] Modal layout stabilization:', error); }
   }

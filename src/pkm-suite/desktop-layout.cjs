@@ -10,12 +10,9 @@ function leaves(node){return Array.isArray(node?.children)?node.children.flatMap
 function column(root,leaf){const seen=new Set();for(let n=leaf;n&&!seen.has(n);n=n.parent){if(n.parent===root)return n;seen.add(n);}return null;}
 function plan(width,{files=true,mode='auto',filesWidth=250,navWidth=340,editor=false}={}){
  const w=Math.max(0,Number(width)||0);
- // CSS-clamp equivalent: Files prefer one sixth of the working area.
- // Collections follow the same progress between their own bounds.
- const progress=clamp((w/6-250)/(320-250),0,1);
- // User-specified lower and upper bounds: Files 250–320, Collections 340–430.
- // Font settings affect typography only, never these pixel targets.
- let f=files?(mode==='manual'?clamp(filesWidth,160,500):250+(320-250)*progress):0;
+ // Both columns grow over the same interval of available workspace widths.
+ const progress=clamp((w-1500)/(1920-1500),0,1);
+ let f=files?(mode==='manual'?clamp(filesWidth,160,500):250+(350-250)*progress):0;
  let n=mode==='manual'?clamp(navWidth,220,540):340+(430-340)*progress;
  // Reserve real content space; requested widths yield gracefully in narrow
  // windows and return when the same window grows again.
@@ -24,17 +21,28 @@ function plan(width,{files=true,mode='auto',filesWidth=250,navWidth=340,editor=f
  return{files:Math.round(f),collections:Math.round(n)};
 }
 class DesktopLayout{
- constructor(suite){this.suite=suite;this.styles=new Map();this.timer=null;this.observer=null;this.last=null;this.pendingRepair=null;this.dragCleanup=null;}
+ constructor(suite){this.suite=suite;this.styles=new Map();this.frame=null;this.observer=null;this.last=null;this.pendingRepair=null;this.dragCleanup=null;}
  get vn(){return this.suite.getModule('visual-navigator');}
  get data(){return this.vn?.store?.data;}
  get manualWidths(){
   const data=this.data||{},shared=data.desktopManualWidths;
   return {filesWidth:clamp(Number.isFinite(shared?.filesWidth)?shared.filesWidth:(data.filesWidth??250),160,500),navWidth:clamp(Number.isFinite(shared?.navWidth)?shared.navWidth:(data.navWidth??340),220,540)};
  }
- schedule(){if(this.suite.stopping)return;clearTimeout(this.timer);this.timer=setTimeout(()=>{this.timer=null;this.apply();},90);}
+ schedule(){
+  if(this.suite.stopping||this.frame)return;
+  const win=this.suite.app.workspace?.rootSplit?.containerEl?.ownerDocument?.defaultView;
+  if(!win)return;
+  const id=win.requestAnimationFrame(()=>{this.frame=null;this.apply();});
+  this.frame={win,id};
+ }
+ cancelScheduled(){
+  if(!this.frame)return;
+  this.frame.win.cancelAnimationFrame(this.frame.id);
+  this.frame=null;
+ }
  set(node,properties){if(!node?.style)return;let before=this.styles.get(node);if(!before){before=new Map();this.styles.set(node,before);}for(const [p,v]of Object.entries(properties)){if(!before.has(p))before.set(p,[node.style.getPropertyValue(p),node.style.getPropertyPriority(p)]);if(node.style.getPropertyValue(p)!==v)node.style.setProperty(p,v);}}
  restore(node){const before=this.styles.get(node);if(!before)return;for(const [p,[v,priority]]of before){if(v)node.style.setProperty(p,v,priority);else node.style.removeProperty(p);}this.styles.delete(node);}
- reset(){clearTimeout(this.timer);this.timer=null;this.observer?.disconnect();this.observer=null;this.observed=null;this.dragCleanup?.();for(const node of [...this.styles.keys()])this.restore(node);this.last=null;this.weightState=null;this.failedRepair=null;}
+ reset(){this.cancelScheduled();this.observer?.disconnect();this.observer=null;this.observed=null;this.dragCleanup?.();for(const node of [...this.styles.keys()])this.restore(node);this.last=null;this.weightState=null;this.failedRepair=null;}
  rightEditor(root,nav){const group=column(root,nav);if(!group||root.direction==='horizontal')return null;return(root.children||[]).slice(root.children.indexOf(group)+1).find(c=>leaves(c).some(l=>EDITORS.has(type(l))&&!l.getViewState?.()?.pinned));}
  async repairTabs(nav){
   const ws=this.suite.app.workspace,root=ws.rootSplit;
