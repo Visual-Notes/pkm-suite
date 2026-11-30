@@ -1716,7 +1716,7 @@ class NoteEditor extends Modal {
     // Auch die Property-Buttons verwenden nun denselben Modal-Editor.
     this.modalEl.addClass('cmgr-note-editor-modal');
     if (this.fromBases) this.modalEl.addClass('cmgr-bases-note-modal');
-    this.setTitle(uiText("ui.edit-categories"));
+    this.setTitle(uiText("ui.assign-categories"));
     if (this.fromBases) this._stopDragging = enableCmgrModalDrag(this.modalEl);
     this.render();
   }

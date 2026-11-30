@@ -12642,8 +12642,12 @@ class VnNativeEditorModal extends Modal {
     });
 
     const actions = toolbar.createDiv({ cls: 'lms-modal-editor-actions' });
-    const properties=actions.createEl('button',{text:'CAT/SUB',cls:'ovn-note-properties'});properties.type='button';properties.setAttribute('aria-label','CAT/SUB');properties.addEventListener('click',()=>this.plugin.editNoteProperties(this.file));
-    if (!vnIsMobile()) {
+    let properties;
+    if (vnIsMobile()) {
+      properties = actions.createEl('button', { text: 'CAT/SUB', cls: 'ovn-note-properties' });
+      properties.type = 'button';
+      properties.addEventListener('click', () => this.plugin.editNoteProperties(this.file));
+    } else {
       const openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
       openTab.setAttribute('type', 'button');
       openTab.setAttribute('aria-label', uiText("ui.open-note-in-an-obsidian-tab"));
@@ -12711,7 +12715,7 @@ class VnNativeEditorModal extends Modal {
     this.messageEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-message', text: uiText("ui.opening-the-editor") });
     this.hostEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-host' });
     this.toc = new ModalToc({locale:getLanguage?.(),app:this.app,host:this.hostEl,portal:vnModalEntrancePortal(this),actions,getView:()=>this.leaf?.view,getFile:()=>this.file,setIcon});
-    actions.insertBefore(this.toc.button,properties.nextSibling);
+    actions.insertBefore(this.toc.button, properties ? properties.nextSibling : actions.firstChild);
     this.installLmsOverlayBridge();
     this.mountTask = this.mountNativeEditor();
   }
