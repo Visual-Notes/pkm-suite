@@ -33,9 +33,6 @@ body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed :is(.markdown-pre
 body.pkm-suite-font-profile .ovn-mobile-note-managed {--font-text-size:var(--pkm-note);--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
 body.pkm-suite-font-profile .markdown-rendered,body.pkm-suite-font-profile .markdown-source-view {--table-text-size:var(--pkm-table);--table-header-size:var(--pkm-table);}
 body.pkm-suite-font-profile .inline-title,body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-title {font-size:var(--pkm-title)!important;}
-body:not(.is-mobile) .workspace-leaf-content[data-type="markdown"] .inline-title {
-  margin-block-end: max(1em, var(--inline-title-margin-bottom, 0px));
-}
 body.pkm-suite-font-profile .metadata-container,
 body.is-mobile.pkm-suite-font-profile .ovn-mobile-note-managed .metadata-container {--metadata-input-font-size:var(--pkm-properties);font-size:var(--pkm-properties)!important;}
 body.pkm-suite-font-profile .metadata-container :is(.metadata-property,.metadata-property-key-input,.metadata-property-value,.multi-select-container,.multi-select-pill-content,.metadata-add-button),
