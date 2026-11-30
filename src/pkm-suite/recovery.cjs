@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const {validateRoot,IDS,clone}=require('./storage.cjs');
 const {hash}=require('./shared-state.cjs');
 const {translate}=require('./localization.cjs');
@@ -12,8 +13,8 @@ class SettingsBackups{
    if(!await s.adapter.exists(this.dir))await s.adapter.mkdir(this.dir);
    const createdAt=new Date().toISOString(),path=this.dir+'/settings-'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.json';
    const text=JSON.stringify({schemaVersion:1,kind:'suite-settings-backup',createdAt,root},null,2);
-   if(await s.adapter.exists(path))throw Error('Sicherungsname bereits vorhanden. Keine Datei überschrieben.');
-   await s.adapter.write(path,text);if(await s.adapter.read(path)!==text)throw Error('Die Einstellungssicherung konnte nicht vollständig geprüft werden.');
+   if(await s.adapter.exists(path))throw Error(uiText("ui.backup-name-already-exists-no-file-overwritten"));
+   await s.adapter.write(path,text);if(await s.adapter.read(path)!==text)throw Error(uiText("ui.the-hiring-assurance-could-not-be-fully-checked"));
    return{path,createdAt};
   };
   const pending=s.queue.catch(()=>{}).then(job);s.queue=pending;return pending;
@@ -33,7 +34,7 @@ class NameRecovery{
   const roots=[],seen=new Set();
   const add=(root,source,date='')=>{try{validateRoot(root,s.validators);}catch{return;}if(mode(root)!=='names-v1'&&(!this.settings||mode(s.data)==='names-v1'))return;const text=JSON.stringify(root);if(seen.has(text))return;seen.add(text);roots.push({root:clone(root),source,date});};
   if(this.settings)for(const backup of await new SettingsBackups(s).list())add(backup.root,backup.source,backup.date);
-  else add(s.data,'Noch auf diesem Gerät geladen');
+  else add(s.data,uiText("ui.still-loaded-on-this-device"));
   if(typeof s.adapter.list==='function'){
    const listing=await s.adapter.list(s.base);
    for(const path of listing.files.filter(p=>p.startsWith(s.base+'/')&&/^sync-conflict-\d+-[a-z0-9]+\.json$/.test(p.slice(s.base.length+1))).sort().reverse()){

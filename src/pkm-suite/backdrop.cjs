@@ -1,7 +1,8 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const finite=(n,fallback)=>typeof n==='number'&&Number.isFinite(n)?Math.max(0,Math.min(100,n)):fallback;
 function normalizeNoteBackdrop(raw){return{enabled:raw?.enabled===true,brightness:finite(raw?.brightness,0),opacity:finite(raw?.opacity,50)};}
-function changeNoteBackdrop(raw,key,value){const next=normalizeNoteBackdrop(raw);if(key==='enabled'){if(typeof value!=='boolean')throw Error('Ungültige Hintergrundauswahl.');}else if(!['brightness','opacity'].includes(key)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>100)throw Error('Hintergrundwert außerhalb des gültigen Bereichs.');next[key]=value;return next;}
+function changeNoteBackdrop(raw,key,value){const next=normalizeNoteBackdrop(raw);if(key==='enabled'){if(typeof value!=='boolean')throw Error(uiText("ui.invalid-background-selection"));}else if(!['brightness','opacity'].includes(key)||typeof value!=='number'||!Number.isFinite(value)||value<0||value>100)throw Error(uiText("ui.background-value-outside-the-valid-range"));next[key]=value;return next;}
 function noteBackdropColor(raw){const c=normalizeNoteBackdrop(raw),tone=Math.round(c.brightness*255/100);return`rgba(${tone}, ${tone}, ${tone}, ${c.opacity/100})`;}
 const managers=new WeakMap();
 function ownerDocument(modal){return modal.modalEl?.ownerDocument||modal.ownerDocument;}

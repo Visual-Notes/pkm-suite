@@ -45,12 +45,12 @@ let lmsStructuredBlockClipboardText = null;
 // Read or write the clipboard only in response to an explicit shortcut.
 async function lmsShortcutClipboardWrite(text) {
   const clipboard = globalThis.navigator?.clipboard;
-  if (!clipboard?.writeText) throw new Error('Zwischenablage nicht verfügbar');
+  if (!clipboard?.writeText) throw new Error(uiText("ui.intermediate-storage-not-available-2"));
   await clipboard.writeText(text);
 }
 async function lmsShortcutClipboardRead() {
   const clipboard = globalThis.navigator?.clipboard;
-  if (!clipboard?.readText) throw new Error('Zwischenablage nicht verfügbar');
+  if (!clipboard?.readText) throw new Error(uiText("ui.intermediate-storage-not-available-2"));
   return clipboard.readText();
 }
 
@@ -1597,7 +1597,7 @@ async function lmsWebMetadata(url) {
   const response = await requestUrl({url, headers:{'Accept':'text/html,application/xhtml+xml'}});
   const type = String(response.headers?.['content-type'] || response.headers?.['Content-Type'] || '').toLowerCase();
   if (response.status < 200 || response.status >= 300 || response.text.length > 2_000_000 ||
-      (type && !type.includes('html'))) throw new Error('Keine geeignete HTML-Seite abrufbar.');
+      (type && !type.includes('html'))) throw new Error(uiText("ui.no-suitable-html-page-can-be-accessed"));
   const document = new DOMParser().parseFromString(response.text, 'text/html');
   const meta = (...keys) => {
     for (const key of keys) {
@@ -1629,18 +1629,18 @@ function lmsWebImageExtension(bytes, mime) {
 }
 async function lmsWebSaveThumbnail(app, sourceFile, remoteUrl) {
   const url = lmsWebUrl(remoteUrl);
-  if (!url) throw new Error('Ungültige Bildadresse.');
+  if (!url) throw new Error(uiText("ui.invalid-image-address"));
   const response = await requestUrl({url, headers:{'Accept':'image/png,image/jpeg,image/webp,image/gif'}});
   if (response.status < 200 || response.status >= 300 ||
       response.arrayBuffer.byteLength < 12 || response.arrayBuffer.byteLength > LMS_WEB_IMAGE_LIMIT)
-    throw new Error('Das Vorschaubild ist nicht verfügbar oder größer als 6 MB.');
+    throw new Error(uiText("ui.the-thumbnail-image-is-not-available-or-larger-than"));
   const bytes = new Uint8Array(response.arrayBuffer);
   const ext = lmsWebImageExtension(bytes);
-  if (!ext) throw new Error('Das Vorschaubild hat kein unterstütztes, sicheres Bildformat.');
+  if (!ext) throw new Error(uiText("ui.the-preview-image-does-not-have-a-supported-secure"));
   // Obsidian chooses the actual attachment folder for THIS note, including
   // folder-relative or vault-global settings.
   const target = await app.fileManager.getAvailablePathForAttachment(`lms-web-preview.${ext}`, sourceFile.path);
-  if (app.vault.getAbstractFileByPath(target)) throw new Error('Vorschaubild-Ziel bereits vorhanden.');
+  if (app.vault.getAbstractFileByPath(target)) throw new Error(uiText("ui.preview-image-target-already-exists"));
   const file = await app.vault.createBinary(target, response.arrayBuffer);
   return {file, markdown:'!' + app.fileManager.generateMarkdownLink(file, sourceFile.path)};
 }
@@ -2393,13 +2393,13 @@ async function lmsImportExternalImagesForGrid(app, cmView, files, destination, a
   const note = lmsFileForEditor(app, cmView);
   if (!note || app.vault.getAbstractFileByPath(note.path) !== note ||
       cmView.state.readOnly || !lmsGridExternalImageFiles({types:['Files'],files}))
-    throw new Error('Keine gültige Notiz oder Bilddateien für den Import.');
+    throw new Error(uiText("ui.no-valid-note-or-image-files-for-import"));
   const notePath = note.path;
   if (lmsGridExternalImportLocks.has(notePath))
-    throw new Error('Für diese Notiz läuft bereits ein Bildimport.');
+    throw new Error(uiText("ui.for-this-note-an-image-import-is-already-running"));
   const oldDoc = cmView.state.doc;
   if (!lmsGridItems(cmView, destination.marker))
-    throw new Error('Das Bildraster ist nicht mehr verfügbar.');
+    throw new Error(uiText("ui.the-image-grid-is-no-longer-available"));
   lmsGridExternalImportLocks.add(notePath);
   const created = [];
   let committed = false;
@@ -2407,29 +2407,29 @@ async function lmsImportExternalImagesForGrid(app, cmView, files, destination, a
     const markdown = [];
     for (const dropped of files) {
       const name = lmsSafeDroppedName(dropped.name)?.replace(/\?/g, '_');
-      if (!name || !LMS_GRID_EXTERNAL_IMAGE_EXT.test(name)) throw new Error('Nur Bilddateien können eingefügt werden.');
+      if (!name || !LMS_GRID_EXTERNAL_IMAGE_EXT.test(name)) throw new Error(uiText("ui.only-image-files-can-be-inserted"));
       const path = await app.fileManager.getAvailablePathForAttachment(name, notePath);
       if (!path || app.vault.getAbstractFileByPath(path))
-        throw new Error('Der Zielpfad für den Anhang ist bereits belegt.');
+        throw new Error(uiText("ui.the-destination-path-for-the-attachment-is-already-occupied"));
       const bytes = await dropped.arrayBuffer();
-      if (!bytes?.byteLength) throw new Error(`Die Bilddatei „${name}“ ist leer oder nicht lesbar.`);
+      if (!bytes?.byteLength) throw new Error(uiText("ui.the-image-file-is-empty-or-unreadable", [name]));
       // Abort before creating a file if the user's editor changed meanwhile.
       if (cmView.state.doc !== oldDoc || lmsFileForEditor(app, cmView) !== note ||
           app.vault.getAbstractFileByPath(notePath) !== note || cmView.state.readOnly)
-        throw new Error('Die Notiz wurde während des Imports verändert.');
+        throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
       const saved = await app.vault.createBinary(path, bytes);
       created.push(saved);
       const image = '!' + app.fileManager.generateMarkdownLink(saved, notePath);
       if (!lmsGridImageSource(image))
-        throw new Error(`Der Bildverweis für „${name}“ konnte nicht als Rasterbild erkannt werden.`);
+        throw new Error(uiText("ui.the-image-reference-for-could-not-be-recognized-as", [name]));
       markdown.push(image);
     }
     if (cmView.state.doc !== oldDoc || lmsFileForEditor(app, cmView) !== note ||
         app.vault.getAbstractFileByPath(notePath) !== note || cmView.state.readOnly)
-      throw new Error('Die Notiz wurde während des Imports verändert.');
+      throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
     const change = lmsGridExternalInsertChange(cmView, destination.marker,
       destination.slot, markdown);
-    if (!change) throw new Error('Das Bildraster wurde während des Imports verändert.');
+    if (!change) throw new Error(uiText("ui.the-image-grid-was-changed-during-the-import"));
     // apply() uses the existing guarded LMS CodeMirror change path.
     apply(change);
     committed = true;
@@ -2865,7 +2865,7 @@ async function lmsTrashOtherNotesAudit(app, noteFile, targets) {
       }
     }catch(_){uncertain=true;}
   }
-  return {safe:!uncertain,reason:uncertain?'Andere Notizen oder Canvas-Verweise sind nicht vollständig prüfbar.':'',
+  return {safe:!uncertain,reason:uncertain?uiText("ui.other-notes-or-canvas-references-are-not-fully-verifiable"):'',
     usage,sources,signature:signature.sort().join('\n')};
 }
 async function lmsTrashAssetPreview(app, file, storedText) {
@@ -2874,7 +2874,7 @@ async function lmsTrashAssetPreview(app, file, storedText) {
   const links=lmsTrashCachedLinks(cache,storedText,true);
   const cover=lmsTrashStoredCover(storedText);
   if(!cache || links.uncertain || cover.uncertain) {
-    result.warnings.push('Der Linkindex oder die Cover-Eigenschaft dieser Notiz ist nicht vollständig prüfbar. Anhänge werden vorsichtshalber nicht gelöscht.');
+    result.warnings.push(uiText("ui.the-link-index-or-the-cover-property-of-this"));
     return result;
   }
   const found=new Map();
@@ -2899,7 +2899,7 @@ async function lmsTrashAssetPreview(app, file, storedText) {
   for(const dest of targets){
     if(audit.usage.has(dest.path)){
       const sources=[...(audit.sources.get(dest.path)||[])].slice(0,3);
-      result.retained.push({path:dest.path,reason:'Weitere Verwendung erkannt'+(sources.length?': '+sources.join(', '):'')});
+      result.retained.push({path:dest.path,reason:uiText("ui.also-used-elsewhere")+(sources.length?': '+sources.join(', '):'')});
     }
     else result.assets.push({path:dest.path,file:dest,stamp:lmsTrashFileStamp(dest)});
   }
@@ -2908,13 +2908,13 @@ async function lmsTrashAssetPreview(app, file, storedText) {
 async function lmsTrashValidateNote(app,file,originatingEditor,expectedPath) {
   if(!(file instanceof TFile) || file.extension.toLowerCase()!=='md' ||
      !app?.vault || typeof app.fileManager?.trashFile!=='function' || typeof app.vault.read!=='function')
-    throw new Error('Diese Notiz kann nicht sicher in den Papierkorb verschoben werden.');
+    throw new Error(uiText("ui.this-note-cannot-be-safely-moved-to-the-trash"));
   if(file.path!==expectedPath || app.vault.getAbstractFileByPath(expectedPath)!==file ||
      lmsFileForEditor(app,originatingEditor)!==file)
-    throw new Error('Die geöffnete Notiz hat sich geändert. Bitte neu beginnen.');
+    throw new Error(uiText("ui.the-open-note-has-changed-please-start-again"));
   const text=await app.vault.read(file);
   const leaves=app.workspace?.getLeavesOfType?.('markdown');
-  if(!Array.isArray(leaves))throw new Error('Geöffnete Editoransichten konnten nicht geprüft werden.');
+  if(!Array.isArray(leaves))throw new Error(uiText("ui.opened-editor-views-could-not-be-checked"));
   let matched=false;
   for(const leaf of leaves){
     if(leaf?.view?.file!==file)continue;
@@ -2922,24 +2922,24 @@ async function lmsTrashValidateNote(app,file,originatingEditor,expectedPath) {
     if(cm===originatingEditor||leaf.view.contentEl?.contains?.(originatingEditor.dom))matched=true;
     const buffer=typeof editor?.getValue==='function' ? editor.getValue():cm?.state?.doc?.toString?.();
     if(typeof buffer!=='string'||buffer!==text)
-      throw new Error('Ungespeicherte Änderungen: Bitte erst speichern und erneut versuchen.');
+      throw new Error(uiText("ui.unsaved-changes-please-save-first-and-try-again-2"));
   }
   if(!matched || app.vault.getAbstractFileByPath(expectedPath)!==file ||
      lmsFileForEditor(app,originatingEditor)!==file || await app.vault.read(file)!==text)
-    throw new Error('Die Notiz wurde während der Prüfung verändert. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-note-was-changed-during-the-exam-please-start"));
   return text;
 }
 async function lmsTrashCurrentNoteSafely(app,file,originatingEditor,expectedPath,preview) {
   const text=await lmsTrashValidateNote(app,file,originatingEditor,expectedPath);
   if(!preview || text!==preview.sourceText)
-    throw new Error('Der Notizinhalt hat sich seit der Vorschau geändert. Bitte erneut öffnen.');
+    throw new Error(uiText("ui.the-contents-of-the-note-have-changed-since-the"));
   const fresh=await lmsTrashAssetPreview(app,file,text);
   const compact=p=>JSON.stringify([p.assets.map(a=>[a.path,a.stamp]),
     p.retained.map(x=>[x.path,x.reason]),p.warnings,p.signature]);
   if(compact(fresh)!==compact(preview))
-    throw new Error('Verknüpfungen oder Anhänge haben sich geändert. Bitte die Vorschau erneut öffnen.');
+    throw new Error(uiText("ui.linkages-or-attachments-have-changed-please-reopen-the-preview"));
   if(await lmsTrashValidateNote(app,file,originatingEditor,expectedPath)!==text)
-    throw new Error('Der Inhalt wurde während der Abschlussprüfung verändert. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-content-was-changed-during-the-final-exam-please"));
   const deletionMode=preview.deletionMode||nativeDeletion(app).mode;
   // First trash the note. If this fails, absolutely no attachment is touched.
   await deleteUserFile(app,file,deletionMode);
@@ -2950,12 +2950,12 @@ async function lmsTrashCurrentNoteSafely(app,file,originatingEditor,expectedPath
   let audit;
   try {audit=await lmsTrashOtherNotesAudit(app,file,fresh.assets.map(a=>a.file));}
   catch(error) {
-    outcome.warnings.push('Die Nachprüfung der Verknüpfungen ist fehlgeschlagen. Anhänge bleiben erhalten: '+(error?.message||error));
+    outcome.warnings.push(uiText("ui.the-verification-of-the-links-has-failed-2")+(error?.message||error));
     for(const asset of fresh.assets)outcome.retained.push({path:asset.path,reason:uiText("ui.failure-of-verification")});
     return outcome;
   }
   if(!audit.safe || audit.signature!==fresh.signature){
-    outcome.warnings.push('Nach dem Löschen hat sich der Linkindex verändert. Anhänge bleiben erhalten.');
+    outcome.warnings.push(uiText("ui.after-deletion-the-link-index-has-changed"));
     for(const asset of fresh.assets)outcome.retained.push({path:asset.path,reason:uiText("ui.verification-not-clear")});
     return outcome;
   }
@@ -3081,10 +3081,10 @@ class LmsNoteTagsModal extends Modal {
       for (const key of this.branchKeys()) this.collapsed.add(key);
       this.renderTree();
     });
-    this.treeHost = this.contentEl.createDiv({ cls: 'lms-tags-tree', attr: { role: 'group', 'aria-label': 'Hierarchische Tags' } });
+    this.treeHost = this.contentEl.createDiv({ cls: 'lms-tags-tree', attr: { role: 'group', 'aria-label': uiText('editor.tagHierarchy') } });
     const newWrap = this.contentEl.createDiv({ cls: 'lms-tags-new' });
     this.newInput = newWrap.createEl('input', {
-      type: 'text', attr: { placeholder: uiText("ui.new-tag-e-g-photography-digital"), 'aria-label': 'Neuen Tag eingeben' }
+      type: 'text', attr: { placeholder: uiText("ui.new-tag-e-g-photography-digital"), 'aria-label': uiText("ui.enter-a-new-day") }
     });
     this.addButton = newWrap.createEl('button', { text: uiText("ui.add-tag"), cls: 'mod-cta' });
     this.addButton.addEventListener('click', () => this.addCustomTag());
@@ -3143,7 +3143,7 @@ class LmsNoteTagsModal extends Modal {
     if (!this.selected.size) chips.createSpan({ cls: 'lms-tags-muted', text: uiText("ui.no-tags-assigned-yet") });
     for (const [key, tag] of [...this.selected].sort((a,b) => a[1].localeCompare(b[1], 'de'))) {
       const chip = chips.createEl('button', { cls: 'lms-tags-chip', text: `${tag} ×`,
-        attr: { 'aria-label': `Tag ${tag} entfernen`, title: uiText("ui.remove-tag") } });
+        attr: { 'aria-label': uiText("ui.remove-tag-2", [tag]), title: uiText("ui.remove-tag") } });
       chip.addEventListener('click', () => this.toggleTag(key, tag));
       chip.disabled = this.busy;
     }
@@ -3171,7 +3171,7 @@ class LmsNoteTagsModal extends Modal {
       const expanded = Boolean(query) || !this.collapsed.has(node.key);
       if (hasChildren) {
         const disclosure = row.createEl('button', { cls: 'lms-tags-disclosure',
-          text: expanded ? '▾' : '▸', attr: { 'aria-label': `${node.path} ${expanded ? 'einklappen' : 'aufklappen'}`, 'aria-expanded': String(expanded) } });
+          text: expanded ? '▾' : '▸', attr: { 'aria-label': uiText(expanded ? 'editor.collapseTag' : 'editor.expandTag', {path: node.path}), 'aria-expanded': String(expanded) } });
         disclosure.addEventListener('click', () => {
           if (expanded) this.collapsed.add(node.key); else this.collapsed.delete(node.key);
           this.renderTree();
@@ -3225,11 +3225,11 @@ class LmsNoteTagsModal extends Modal {
     this.render();
     try {
       if (this.app.vault.getAbstractFileByPath(this.file.path) !== this.file) {
-        throw new Error('Die Notiz ist nicht mehr verfügbar.');
+        throw new Error(uiText("ui.the-note-is-no-longer-available-3"));
       }
       await this.app.fileManager.processFrontMatter(this.file, frontmatter => {
         const current = lmsTagsFromProperty(frontmatter.tags);
-        if (!current.valid) throw new Error('Die tags-Eigenschaft wurde zwischenzeitlich geändert und kann nicht sicher bearbeitet werden.');
+        if (!current.valid) throw new Error(uiText("ui.the-tags-property-has-been-changed-in-the-meantime"));
         const merged = new Map(current.tags.map(tag => [tag.toLocaleLowerCase(), tag]));
         for (const key of removed) merged.delete(key);
         for (const [key, tag] of added) if (!merged.has(key)) merged.set(key, tag);
@@ -3409,13 +3409,13 @@ class LmsWebCardModal extends Modal {
         const at=this.lineNumber;
         if (at<1 || at>doc.lines || !(this.app.vault.getAbstractFileByPath(this.noteFile.path) instanceof TFile) ||
             lmsFileForEditor(this.app,this.cmView)?.path !== this.noteFile.path)
-          throw new Error('Die ursprüngliche Notiz ist nicht mehr in diesem Editor geöffnet.');
+          throw new Error(uiText("ui.the-original-note-is-no-longer-open-in-this"));
         const current=this.existing
           ? lmsWebCardData(this.cmView,at) : lmsWebStandaloneLink(doc.line(at).text);
         const originalNow=this.existing
           ? current && doc.sliceString(doc.line(current.info.first).from,doc.line(current.info.last).to)
           : doc.line(at).text;
-        if (originalNow !== this.snapshot) throw new Error('Der Link wurde inzwischen verändert. Bitte erneut öffnen.');
+        if (originalNow !== this.snapshot) throw new Error(uiText("ui.the-link-has-since-been-changed-please-reopen"));
         let image=this.existing?.image || '';
         if (!image && this.remoteImage && this.includeImage) {
           try {
@@ -3436,9 +3436,9 @@ class LmsWebCardModal extends Modal {
           : at<=after.lines ? after.line(at).text : null;
         if (afterText !== this.snapshot ||
             lmsFileForEditor(this.app,this.cmView)?.path !== this.noteFile.path)
-          throw new Error('Die Notiz hat sich während des Ladens geändert; keine Karte eingefügt.');
+          throw new Error(uiText("ui.the-note-has-changed-during-loading-no-card-inserted"));
         const replacement=lmsWebCardMarkdown(this.details,image);
-        if (!replacement) throw new Error('Ungültige Webadresse.');
+        if (!replacement) throw new Error(uiText("ui.invalid-web-address"));
         const from=after.line(at).from;
         const to=this.existing ? after.line(latest.info.last).to : after.line(at).to;
         const change={from,to,insert:replacement};
@@ -3481,7 +3481,7 @@ class LmsNoteInformationModal extends Modal {
       const pathLine = pathRow.createDiv({ cls: 'lms-note-info-path-line' });
       pathLine.createDiv({ cls: 'lms-note-info-value', text: file.path });
       const copy = pathLine.createEl('button', {
-        cls: 'lms-note-info-copy', text: uiText("ui.copy-path"), attr: { type: 'button', 'aria-label': 'Notizpfad kopieren' }
+        cls: 'lms-note-info-copy', text: uiText("ui.copy-path"), attr: { type: 'button', 'aria-label': uiText("ui.copy-note-path") }
       });
       copy.addEventListener('click', async () => {
         try {
@@ -3499,7 +3499,7 @@ class LmsNoteInformationModal extends Modal {
             : uiText("ui.obsidian-s-link-information-is-not-yet") });
         }
       } catch (_) {
-        field(uiText("ui.recognised-annexes"), 'Noch nicht ermittelbar');
+        field(uiText("ui.recognised-annexes"), uiText("ui.not-available-yet"));
         details.createEl('p', { cls: 'lms-note-info-hint', text: uiText("ui.could-not-check-attachments-right-now") });
       }
     }
@@ -3544,9 +3544,9 @@ function lmsAddImageCoverMenuItem(app,menu,note,image,currentNote=()=>note) {
   const notePath=note.path,imagePath=file.path;
   menu.addItem(item=>item.setTitle(uiText("ui.use-as-note-cover-image")).setIcon('image-plus').onClick(async()=>{
     try {
-      if(getNavigator()!==navigator)throw Error('Die Vorschaufunktion ist nicht mehr aktiv.');
+      if(getNavigator()!==navigator)throw Error(uiText("ui.the-preview-function-is-no-longer-active"));
       if(currentNote()!==note||app.vault.getAbstractFileByPath(notePath)!==note||lmsImageMetadataSource(app,note,image)?.file!==file)
-        throw Error('Notiz oder Bild hat sich seit dem Öffnen des Menüs geändert. Bitte erneut auswählen.');
+        throw Error(uiText("ui.note-or-image-has-changed-since-opening-the-menu"));
       await navigator.setNoteCoverFromImage(notePath,imagePath);
       new Notice(uiText("ui.cover-image-set-for-this-note"));
     }catch(error){new Notice(uiText("ui.preview-image-could-not-be-specified")+error.message,8000);}
@@ -3564,7 +3564,7 @@ function lmsReadingGridSource(app,note,gallery,owner) {
     const data=lmsGridItems(view,line);if(data&&data.images.length===targets.length&&data.images.every((item,index)=>normalize(lmsGridImageSource(item).target)===targets[index]))matches.push(line);
   }
   if(matches.length!==1)return null;
-  const apply=async change=>{await app.vault.process(note,current=>{if(current!==raw||native.file!==note||native.getMode?.()!=='preview'||native.dirty||!gallery.isConnected||owner?.readingCoverDisposed)throw Error('Die Notiz wurde inzwischen verändert. Bitte erneut öffnen.');return current.slice(0,change.from)+change.insert+current.slice(change.to);});};apply.persisted=true;
+  const apply=async change=>{await app.vault.process(note,current=>{if(current!==raw||native.file!==note||native.getMode?.()!=='preview'||native.dirty||!gallery.isConnected||owner?.readingCoverDisposed)throw Error(uiText("ui.the-note-changed-open-it-again"));return current.slice(0,change.from)+change.insert+current.slice(change.to);});};apply.persisted=true;
   return{view,marker:matches[0],apply};
 }
 
@@ -3638,7 +3638,7 @@ function lmsReadingImageGridContext(app,note,element,context,owner,event) {
     if(matches.length!==1)return null;source={kind:'standalone',line:matches[0]};
   }
   const current=()=>!owner?.readingCoverDisposed&&root.isConnected&&element.isConnected&&note.path===path&&app.vault.getAbstractFileByPath(path)===note&&native.file===note&&native.getMode?.()==='preview'&&!native.dirty&&native.getViewData?.()===raw;
-  return{view,source,current,destination:(target,x,y)=>lmsGridDragDestination(view,target,x,y,markerAt),apply:async change=>{if(!current())throw Error('Die Notiz wurde inzwischen verändert.');await app.vault.process(note,text=>{if(text!==raw||!current())throw Error('Die Notiz wurde inzwischen verändert.');return view.state.update({changes:change.changes||change}).state.doc.toString();});}};
+  return{view,source,current,destination:(target,x,y)=>lmsGridDragDestination(view,target,x,y,markerAt),apply:async change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));await app.vault.process(note,text=>{if(text!==raw||!current())throw Error(uiText("ui.the-note-has-since-been-changed"));return view.state.update({changes:change.changes||change}).state.doc.toString();});}};
 }
 
 function lmsInstallReadingCoverMenu(app,element,context,owner) {
@@ -3726,24 +3726,24 @@ async function lmsRenameImageFromInformation(app,note,source,expectedNotePath,ex
   const file=source?.file;
   if(!(note instanceof TFile)||!(file instanceof TFile)||note.path!==expectedNotePath||file.path!==expectedImagePath||
      app.vault.getAbstractFileByPath(expectedNotePath)!==note||app.vault.getAbstractFileByPath(expectedImagePath)!==file||
-     typeof app.fileManager?.promptForFileRename!=='function')throw Error('Notiz oder Bild ist nicht mehr unverändert verfügbar. Bitte Bildinformationen erneut öffnen.');
+     typeof app.fileManager?.promptForFileRename!=='function')throw Error(uiText("ui.note-or-image-is-no-longer-available-unchanged-please"));
   const views=[];app.workspace?.iterateAllLeaves?.(leaf=>{if(leaf.view?.file===note&&(leaf.view.dirty||leaf.view.savePromise))views.push(leaf.view);});
-  if(views.length>1)throw Error('Die Notiz hat mehrere ungespeicherte Ansichten. Bitte zuerst speichern.');
+  if(views.length>1)throw Error(uiText("ui.the-note-has-several-unstored-views-please-save-first"));
   if(views.length)await views[0].save();
-  if(note.path!==expectedNotePath||file.path!==expectedImagePath||app.vault.getAbstractFileByPath(expectedImagePath)!==file)throw Error('Bild oder Notiz wurde inzwischen verändert.');
+  if(note.path!==expectedNotePath||file.path!==expectedImagePath||app.vault.getAbstractFileByPath(expectedImagePath)!==file)throw Error(uiText("ui.image-or-note-has-since-been-changed"));
   await app.fileManager.promptForFileRename(file);
 }
 async function lmsGridImageTrashPreview(app,note,file,after) {
   const blocked=reason=>({allowed:false,reason});
-  if(!(file instanceof TFile)||!lmsTrashLocalAssetOwnership(app,note.path,file.path))return blocked('Die Datei ist dieser Notiz nicht eindeutig als eigener Anhang zugeordnet.');
-  const cover=lmsTrashStoredCover(after);if(cover.uncertain)return blocked('Die Notizverweise sind nicht vollständig prüfbar.');
+  if(!(file instanceof TFile)||!lmsTrashLocalAssetOwnership(app,note.path,file.path))return blocked(uiText("ui.the-file-is-not-uniquely-associated-with-this-note"));
+  const cover=lmsTrashStoredCover(after);if(cover.uncertain)return blocked(uiText("ui.note-references-are-not-fully-verifiable"));
   for(const raw of [...lmsTrashReferenceTokens(after),...(cover.value?[cover.value]:[])]){
     const resolved=lmsTrashResolveLink(app,note,raw),target=lmsTrashTargetFromLink(raw);
-    if(resolved===file||(!resolved&&target?.split('/').pop()?.normalize('NFC').toLocaleLowerCase()===file.name.normalize('NFC').toLocaleLowerCase()))return blocked('Das Bild wird an anderer Stelle dieser Notiz noch verwendet.');
+    if(resolved===file||(!resolved&&target?.split('/').pop()?.normalize('NFC').toLocaleLowerCase()===file.name.normalize('NFC').toLocaleLowerCase()))return blocked(uiText("ui.the-image-is-still-used-elsewhere-in-this-note"));
   }
   const audit=await lmsTrashOtherNotesAudit(app,note,[file]);
   if(!audit.safe)return blocked(audit.reason);
-  if(audit.usage.has(file.path))return blocked('Die Bilddatei wird noch in einer anderen Notiz oder einem Canvas verwendet.');
+  if(audit.usage.has(file.path))return blocked(uiText("ui.the-image-file-is-still-used-in-another-note"));
   return{allowed:true,reason:'',stamp:lmsTrashFileStamp(file),signature:audit.signature,path:file.path};
 }
 class LmsGridRemoveImageModal extends Modal {
@@ -3769,20 +3769,20 @@ class LmsGridRemoveImageModal extends Modal {
   async apply(){
     if(this.busy)return;this.busy=true;this.confirm.disabled=true;let removed=false;
     try{
-      if(!this.unchanged())throw Error('Die Notiz wurde inzwischen verändert. Bitte das Menü erneut öffnen.');
-      const initial=await this.initialDisk;if(initial.error)throw initial.error;const current=await this.app.vault.read(this.note);if(current!==initial.text&&current!==this.sourceDoc.toString())throw Error('Die gespeicherte Notiz wurde inzwischen verändert. Bitte erneut öffnen.');
+      if(!this.unchanged())throw Error(uiText("ui.the-note-changed-open-the-menu-again"));
+      const initial=await this.initialDisk;if(initial.error)throw initial.error;const current=await this.app.vault.read(this.note);if(current!==initial.text&&current!==this.sourceDoc.toString())throw Error(uiText("ui.the-saved-note-has-since-been-changed-please-open"));
       const physical=this.trash.checked,file=this.source?.file,preview=this.preview;
-      if(physical){await this.owner?.suiteAssertCurrent?.();const fresh=await lmsGridImageTrashPreview(this.app,this.note,file,this.after);if(!preview?.allowed||!fresh.allowed||fresh.path!==preview.path||fresh.stamp!==preview.stamp||fresh.signature!==preview.signature)throw Error('Bilddatei oder Verweise wurden inzwischen verändert. Bitte erneut prüfen.');}
-      if(!this.unchanged())throw Error('Die Notiz wurde inzwischen verändert.');
+      if(physical){await this.owner?.suiteAssertCurrent?.();const fresh=await lmsGridImageTrashPreview(this.app,this.note,file,this.after);if(!preview?.allowed||!fresh.allowed||fresh.path!==preview.path||fresh.stamp!==preview.stamp||fresh.signature!==preview.signature)throw Error(uiText("ui.image-file-or-references-have-since-been-changed-please"));}
+      if(!this.unchanged())throw Error(uiText("ui.the-note-has-since-been-changed"));
       await this.applyChange(this.change);removed=true;
       if(physical){
         const leaves=[];this.app.workspace.iterateAllLeaves(leaf=>{if(leaf.view?.file===this.note)leaves.push(leaf.view);});
-        if(leaves.length!==1||(this.persisted?(leaves[0].getMode?.()!=='preview'||leaves[0].dirty):leaves[0].editor?.getValue?.()!==this.after))throw Error('Die Notiz kann nicht eindeutig gespeichert werden; die Bilddatei bleibt erhalten.');
+        if(leaves.length!==1||(this.persisted?(leaves[0].getMode?.()!=='preview'||leaves[0].dirty):leaves[0].editor?.getValue?.()!==this.after))throw Error(uiText("ui.the-note-cannot-be-stored-clearly-the-image-file"));
         if(!this.persisted)await leaves[0].save();
-        if(await this.app.vault.read(this.note)!==this.after)throw Error('Die Notiz ist nicht unverändert gespeichert; die Bilddatei bleibt erhalten.');
+        if(await this.app.vault.read(this.note)!==this.after)throw Error(uiText("ui.the-note-is-not-stored-unchanged-the-image-file"));
         await this.owner?.suiteAssertCurrent?.();const fresh=await lmsGridImageTrashPreview(this.app,this.note,file,this.after);
-        if(!this.active||this.owner?._loaded===false||this.app.vault.getAbstractFileByPath(preview.path)!==file||file.path!==preview.path||!fresh.allowed||fresh.stamp!==preview.stamp||fresh.signature!==preview.signature)throw Error('Datei oder Verweise wurden geändert; die Bilddatei bleibt erhalten.');
-        if(this.note.path!==this.notePath||this.app.vault.getAbstractFileByPath(this.notePath)!==this.note||(!this.persisted&&leaves[0].editor?.getValue?.()!==this.after)||await this.app.vault.read(this.note)!==this.after)throw Error('Die Notiz wurde erneut verändert; die Bilddatei bleibt erhalten.');
+        if(!this.active||this.owner?._loaded===false||this.app.vault.getAbstractFileByPath(preview.path)!==file||file.path!==preview.path||!fresh.allowed||fresh.stamp!==preview.stamp||fresh.signature!==preview.signature)throw Error(uiText("ui.file-or-references-have-been-changed-the-image-file"));
+        if(this.note.path!==this.notePath||this.app.vault.getAbstractFileByPath(this.notePath)!==this.note||(!this.persisted&&leaves[0].editor?.getValue?.()!==this.after)||await this.app.vault.read(this.note)!==this.after)throw Error(uiText("ui.the-note-has-been-changed-again-the-image-file"));
         await deleteUserFile(this.app,file,this.deletion.mode);
       }
       this.close();new Notice(physical?uiText("ui.removed-image-from-raster-and-deleted-image"):uiText("ui.image-removed-from-grid-the-image-file"));
@@ -4024,10 +4024,10 @@ class LmsNoteImageLightbox extends Modal {
     this.closeButton.addClass('lms-lightbox-close');this.closeButton.setAttribute('aria-label',uiText("ui.close-image-viewer"));this.closeButton.setAttribute('title',uiText("ui.close-esc"));this.closeButton.setAttribute('role','button');this.closeButton.tabIndex=0;
     this.closeKeyHandler=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();this.close();}};this.closeButton.addEventListener('keydown',this.closeKeyHandler);
     if(this.plugin){this.plugin.lightboxes ||= new Set();this.plugin.lightboxes.add(this);}
-    this.prev = this.contentEl.createEl('button', { cls:'lms-image-lightbox-prev', attr:{'aria-label':'Vorheriges Bild'} });
+    this.prev = this.contentEl.createEl('button', { cls:'lms-image-lightbox-prev', attr:{'aria-label':uiText("ui.previous-image")} });
     // Die Bildfläche behält ihre Geometrie auch dann, wenn die Bilder unterschiedliche Formate besitzen.
     this.stageEl = this.contentEl.createDiv({ cls:'lms-image-lightbox-stage' });
-    this.next = this.contentEl.createEl('button', { cls:'lms-image-lightbox-next', attr:{'aria-label':'Nächstes Bild'} });
+    this.next = this.contentEl.createEl('button', { cls:'lms-image-lightbox-next', attr:{'aria-label':uiText("ui.next-picture")} });
     // 0.19.39: Unlike font glyphs ‹/›, symmetrical SVG viewBoxes have an
     // invariant geometric center across macOS fonts, themes and UI zoom.
     const chevron = (button, direction) => {
@@ -4408,20 +4408,20 @@ async function lmsCleanupDeletedBlockAssets(app,note,cm,expectedText,candidates)
   const retain = message => new Notice(uiText("ui.pkm-suite-attachments-preserved", {0: (message)}),8000);
   try {
     if(lmsFileForEditor(app,cm)!==note || cm.state.doc.toString()!==expectedText ||
-       app.vault.getAbstractFileByPath(note.path)!==note) return retain('Notiz/Editor hat sich verändert.');
+       app.vault.getAbstractFileByPath(note.path)!==note) return retain(uiText("ui.note-editor-has-changed"));
     const leaves=app.workspace?.getLeavesOfType?.('markdown');
-    if(!Array.isArray(leaves)) return retain('Editoransichten konnten nicht geprüft werden.');
+    if(!Array.isArray(leaves)) return retain(uiText("ui.editor-views-could-not-be-checked"));
     const matching=leaves.filter(leaf=>leaf.view?.file===note);
     if(matching.length!==1 || matching[0].view.editor?.cm!==cm ||
        typeof matching[0].view.save!=='function')
-      return retain('Notiz ist mehrfach geöffnet oder nicht eindeutig zugeordnet.');
+      return retain(uiText("ui.note-is-open-multiple-times-or-not-clearly-assigned"));
     await matching[0].view.save();
     if(cm.state.doc.toString()!==expectedText ||
-       await app.vault.read(note)!==expectedText) return retain('Speicherung wurde nicht bestätigt.');
+       await app.vault.read(note)!==expectedText) return retain(uiText("ui.storage-was-not-confirmed"));
     // Check all remaining references in THIS note, including YAML cover.
     const selfLinks=lmsTrashReferenceTokens(expectedText);
     const cover=lmsTrashStoredCover(expectedText);
-    if(cover.uncertain) return retain('Die Cover-Eigenschaft kann nicht sicher geprüft werden.');
+    if(cover.uncertain) return retain(uiText("ui.the-cover-property-cannot-be-safely-checked"));
     if(cover.value)selfLinks.push(cover.value);
     const owned=[];
     for(const candidate of candidates){
@@ -4442,7 +4442,7 @@ async function lmsCleanupDeletedBlockAssets(app,note,cm,expectedText,candidates)
     if(!audit.safe)return retain(audit.reason);
     // Recheck source and editor after a potentially long vault-wide scan.
     if(cm.state.doc.toString()!==expectedText || await app.vault.read(note)!==expectedText ||
-       lmsFileForEditor(app,cm)!==note) return retain('Notiz wurde während der Prüfung geändert.');
+       lmsFileForEditor(app,cm)!==note) return retain(uiText("ui.note-was-changed-during-the-exam"));
     let trashed=0,shared=0;
     for(const row of owned){
       if(audit.usage.has(row.path)){shared++;continue;}
@@ -4453,11 +4453,11 @@ async function lmsCleanupDeletedBlockAssets(app,note,cm,expectedText,candidates)
       await app.vault.trash(current,false);
       trashed++;
     }
-    if(trashed)new Notice(uiText("ui.pkm-suite-moved-unused-file-to-the", {0: (trashed), 1: (trashed===1?'':'en')}),6500);
-    if(shared)retain(`${shared} Datei${shared===1?' wird':'en werden'} in anderen Notizen verwendet.`);
+    if(trashed)new Notice(uiText("ui.pkm-suite-moved-unused-file-to-the", {0: (trashed), 1: (trashed===1?'':uiText('grammar.pluralSuffix.en'))}),6500);
+    if(shared)retain(uiText("ui.file-used-in-other-notes", [shared, shared===1?' wird':'en werden']));
   } catch(error){
     console.warn('[LMS] Anhangbereinigung nach Blocklöschung abgebrochen',error);
-    retain('Sicherheitsprüfung oder Papierkorb-Vorgang fehlgeschlagen.');
+    retain(uiText("ui.security-check-or-trash-operation-failed"));
   }
 }
 
@@ -4534,13 +4534,13 @@ function lmsExternalFileDropOwner(app,info,editor) {
 async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
   const notePath=note.path, originalDoc=cm.state.doc;
   if (lmsUnsupportedFileDropLocks.has(notePath))
-    throw new Error('Ein Dateiimport für diese Notiz läuft bereits.');
+    throw new Error(uiText("ui.a-file-import-is-already-running-for"));
   // Check the entire insertion plan BEFORE reading any external data.
   const changeFor=(doc,markdown)=>typeof offset==='object' && offset?.beforeLine != null
     ? lmsExternalBlockInsertChange(doc,offset.beforeLine,markdown)
     : lmsExternalDropInsertChange(doc,offset,markdown);
   if (!changeFor(originalDoc,'test'))
-    throw new Error('Hier ist kein eigenständiger Dateiblock möglich.');
+    throw new Error(uiText("ui.no-independent-file-block-is-possible-here"));
   lmsUnsupportedFileDropLocks.add(notePath);
   const created=[];
   let committed=false;
@@ -4551,18 +4551,18 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
     const markdown=[];
     for (const f of files) {
       const filename=lmsSafeDroppedName(f.name);
-      if (!filename) throw new Error('Ungültiger Dateiname.');
+      if (!filename) throw new Error(uiText("ui.invalid-file-name"));
       const bytes=await f.arrayBuffer();
       if (!(bytes instanceof ArrayBuffer) || bytes.byteLength === 0)
-        throw new Error(`Datei „${filename}“ ist leer oder nicht lesbar.`);
-      if (!originalSourceValid()) throw new Error('Die Notiz wurde während des Imports verändert.');
+        throw new Error(uiText("ui.file-is-empty-or-unreadable", [filename]));
+      if (!originalSourceValid()) throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
       const path=await app.fileManager.getAvailablePathForAttachment(filename,notePath);
       if (!path || !lmsFileWikiLink(`[[${path}]]`,false) ||
           path.split('/').some(part=>!part || part==='.' || part==='..') ||
           app.vault.getAbstractFileByPath(path) ||
           await app.vault.adapter.exists(path))
-        throw new Error('Der vorgesehene Dateipfad ist bereits belegt.');
-      if (!originalSourceValid()) throw new Error('Die Notiz wurde während des Imports verändert.');
+        throw new Error(uiText("ui.the-intended-file-path-is-already-occupied"));
+      if (!originalSourceValid()) throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
       const saved=await app.vault.createBinary(path,bytes);
       created.push({file:saved,path});
       const extension=filename.match(/\.([^.]+)$/)?.[1]?.toLowerCase() || '';
@@ -4580,7 +4580,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
         markdown.push(lmsFileCardMarkdown({target:path,filePath:path}));
       }
     }
-    if (!originalSourceValid()) throw new Error('Die Notiz wurde während des Imports verändert.');
+    if (!originalSourceValid()) throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
     // 0.19.150: A single image dropped from Finder/Yoink outside an existing
     // grid creates a native, portable LMS image grid. Honor the configured
     // DEFAULT FOR NEW GRIDS (not the legacy fallback for old grids). Other
@@ -4594,7 +4594,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
       insertedMarkdown=lmsGridMarkdown([markdown[0]],cols);
     }
     const change=changeFor(cm.state.doc,insertedMarkdown);
-    if (!change) throw new Error('Einfügeposition nicht mehr verfügbar.');
+    if (!change) throw new Error(uiText("ui.insertion-position-no-longer-available"));
     cm.dispatch({changes:{from:change.from,to:change.to,insert:change.insert},
       selection:{anchor:change.lmsExternalBlock
         ? change.from+change.insert.length : lmsFileDropCaret(cm.state.doc,change)},
@@ -5844,7 +5844,7 @@ function lmsCalloutInsertAfterChange(view, lineNumber, targetBlock, type) {
   const beforeSeparator = before.length && !before.endsWith('\n\n')
     ? (before.endsWith('\n') ? '\n' : '\n\n') : '';
   const afterSeparator = after.startsWith('\n') ? '\n' : '\n\n';
-  const title = type === 'INFO' ? 'Info' : type === 'WARNING' ? 'Achtung' : 'Notiz';
+  const title = type === 'INFO' ? 'Info' : type === 'WARNING' ? 'Achtung' : uiText("ui.note");
   const content = `> [!${type}] ${title}\n> `;
   return {
     from: at, to: at, insert: beforeSeparator + content + afterSeparator,
@@ -5893,11 +5893,11 @@ function openLmsCodeblockLanguageDialog(app, onConfirm, options = {}) {
     const content = modal.contentEl;
     content.empty();
     const choices = [
-      ['', 'Ohne Sprachangabe'],
+      ['', uiText("ui.no-language-specified")],
       ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
       ['python', 'Python'], ['html', 'HTML'], ['css', 'CSS'],
       ['json', 'JSON'], ['bash', 'Bash'], ['sql', 'SQL'],
-      ['yaml', 'YAML'], ['markdown', 'Markdown'], ['other', 'Andere …']
+      ['yaml', 'YAML'], ['markdown', 'Markdown'], ['other', uiText("ui.other-2")]
     ];
     let selected = choices.some(([value]) => value === initialLanguage)
       ? initialLanguage : 'other';
@@ -7984,9 +7984,11 @@ function syncCalloutTrailingEmptyVisuals(view) {
     // Marker-only ordinary callouts are not source-editable in Live Preview.
     // Show a visual invitation, but do not insert Markdown before a user click.
     // The marker->DOM match is validated by lmsCalloutPairs above.
-    el.classList.toggle('lms-callout-empty-editor',
-      (info.type === 'INFO' || info.type === 'WARNING' || info.type === 'NOTE') &&
-      info.first === info.last);
+    const showPrompt = (info.type === 'INFO' || info.type === 'WARNING' || info.type === 'NOTE') &&
+      info.first === info.last;
+    el.classList.toggle('lms-callout-empty-editor', showPrompt);
+    if (showPrompt) el.setAttribute('data-pkm-empty-callout-prompt', uiText('editor.emptyCalloutPrompt'));
+    else el.removeAttribute('data-pkm-empty-callout-prompt');
     const contentEl = el.querySelector('.callout-content');
     const onlyQuoted = calloutOnlyQuotedEmptyLines(view, info);
     if (onlyQuoted.length) {
@@ -8041,6 +8043,7 @@ function clearCalloutTrailingEmptyVisuals(view) {
   if (!root) return;
   for (const el of root.querySelectorAll('.callout.lms-callout-empty-editor')) {
     el.classList.remove('lms-callout-empty-editor');
+    el.removeAttribute('data-pkm-empty-callout-prompt');
   }
   for (const el of root.querySelectorAll('.callout.lms-callout-only-empties')) {
     el.classList.remove('lms-callout-only-empties');
@@ -12186,7 +12189,7 @@ const editorExtension = [
     else{const line=this.lmsStandaloneImageLine(event);if(line==null)return null;source={kind:'standalone',line};}
     const doc=this.view.state.doc,note=lmsPluginApp&&lmsFileForEditor(lmsPluginApp,this.view),path=note?.path;if(!note)return null;
     const current=()=>!this.lmsViewDestroyed&&this.isLivePreview()&&!this.view.state.readOnly&&this.view.state.doc===doc&&note.path===path&&lmsFileForEditor(lmsPluginApp,this.view)===note&&lmsPluginApp.vault.getAbstractFileByPath(path)===note;
-    return{view:this.view,source,current,destination:(target,x,y)=>lmsGridDragDestination(this.view,target,x,y),apply:change=>{if(!current())throw Error('Die Notiz wurde inzwischen verändert.');this.lmsGalleryApply(change,'input.lms-image-grid-drag');}};
+    return{view:this.view,source,current,destination:(target,x,y)=>lmsGridDragDestination(this.view,target,x,y),apply:change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));this.lmsGalleryApply(change,'input.lms-image-grid-drag');}};
   }
 
   onStandaloneImageDragStart(event) {
@@ -15282,7 +15285,7 @@ const editorExtension = [
       // daraus ermittelten Blöcke. Sie verändert keine Auswahl- oder Dokumentlogik.
       console.log('[LMS 0.18.36] applyCallout ranges:', ranges.map(r => [...r]));
       console.log('[LMS 0.18.36] applyCallout blocks:', selectedBlocks.map(b => ({ first: b.first, last: b.last, kind: b.kind, callout: Boolean(b.callout) })));
-      const markerTitle = type === 'INFO' ? 'Info' : type === 'WARNING' ? 'Achtung' : 'Notiz';
+      const markerTitle = type === 'INFO' ? 'Info' : type === 'WARNING' ? 'Achtung' : uiText("ui.note");
 
       // Die Callout-Aktion arbeitet ausschließlich mit der bereits aufgelösten
       // LMS-Blockliste. Dadurch kann ein späterer Zeilenbereich nicht mehr
@@ -15894,7 +15897,7 @@ const editorExtension = [
       scrollIntoView: false,
       userEvent: 'input.remove-extra-blank-lines'
     });
-    new Notice(uiText("ui.extra-blank-lines-removed", {0: (removed), 1: (removed === 1 ? '' : 'n')}));
+    new Notice(uiText("ui.extra-blank-lines-removed", {0: (removed), 1: (removed === 1 ? '' : uiText('grammar.pluralSuffix.n'))}));
   }
 
   changeCodeblockLanguage(ranges, language) {
@@ -17993,7 +17996,7 @@ class LineMarginSettingTab extends PluginSettingTab {
     if(typeof this.plugin.suiteNoteBackdrop==='function')new Setting(containerEl).setName(uiText("ui.dim-behind-the-image-viewer")).setDesc(uiText("ui.uses-the-backdrop-from-pkm-suite-windows"));
     else {
     const customRow=new Setting(containerEl).setName(uiText("ui.customize-the-image-viewer-backdrop")).setDesc(uiText("ui.these-controls-affect-the-area-outside-the"));customRow.settingEl.dataset.lightboxControl='customBackground';customRow.addToggle(t=>t.setValue(lightbox.customBackground).setDisabled(lightbox.mode==='window').onChange(async value=>{await saveLightbox('customBackground',value);this.display();}));
-    for(const [key,label,desc]of [['brightness',uiText("ui.background-brightness-behind-the-window"),uiText("ui.0-black-100-white")],['opacity',uiText("ui.background-opacity-behind-the-window"),'0 % = durchsichtig, 100 % = undurchsichtig.']]){const row=new Setting(containerEl).setName(uiText("ui.figure-view")+label).setDesc(lightbox[key]+' % · '+desc);row.settingEl.dataset.lightboxControl=key;row.addSlider(d=>d.setLimits(0,100,1).setValue(lightbox[key]).setDisabled(lightbox.mode==='window'||!lightbox.customBackground).setDynamicTooltip().onChange(async value=>{await saveLightbox(key,value);row.setDesc(value+' % · '+desc);}));}
+    for(const [key,label,desc]of [['brightness',uiText("ui.background-brightness-behind-the-window"),uiText("ui.0-black-100-white")],['opacity',uiText("ui.background-opacity-behind-the-window"),uiText("windows.backdropOpacityScale")]]){const row=new Setting(containerEl).setName(uiText("ui.figure-view")+label).setDesc(lightbox[key]+' % · '+desc);row.settingEl.dataset.lightboxControl=key;row.addSlider(d=>d.setLimits(0,100,1).setValue(lightbox[key]).setDisabled(lightbox.mode==='window'||!lightbox.customBackground).setDynamicTooltip().onChange(async value=>{await saveLightbox(key,value);row.setDesc(value+' % · '+desc);}));}
 
     }
 
@@ -18710,7 +18713,7 @@ class LmsYoutubePosterController {
     button.setAttribute('title',uiText("ui.play-youtube-video"));
     const img=document.createElement('img');
     img.className='lms-youtube-poster-image';
-    img.alt='YouTube-Vorschaubild';
+    img.alt=uiText("ui.youtube-preview-image");
     img.decoding='async';
     img.loading='eager';
     img.draggable=false;
@@ -19345,7 +19348,7 @@ class LmsYoutubeDiagnosticModal extends Modal {
     this.contentEl.createEl('p', {text:
       uiText("ui.the-suite-captures-technical-information-while-the")});
     const textarea=this.contentEl.createEl('textarea', {
-      attr:{readonly:'',spellcheck:'false','aria-label':'YouTube-Diagnosebericht'}
+      attr:{readonly:'',spellcheck:'false','aria-label':uiText('editor.youtubeDiagnosticReport')}
     });
     textarea.value=this.controller?.diagnosticReport() || 'Kein aktiver Größen-Controller';
     textarea.style.width='100%';

@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const nested=require('./nested-dialog.cjs');
 // Only suite-owned Modal instances receive the marker. Native Obsidian dialogs
 // and media/editor windows keep their existing sizing and lifecycle.
@@ -10,7 +11,7 @@ const CLASSES=Object.freeze({
 });
 const LIMITS=Object.freeze({maxWidthPx:{min:400,max:3000,step:50},widthPercent:{min:50,max:96,step:1}});
 function normalize(raw){return Object.fromEntries(Object.entries(CLASSES).map(([key,defaults])=>[key,Object.fromEntries(Object.entries(LIMITS).map(([field,limit])=>{const value=raw?.[key]?.[field],fallback=field==='maxWidthPx'?defaults.maxWidthPx:96;return[field,typeof value==='number'&&Number.isFinite(value)?Math.min(limit.max,Math.max(limit.min,value)):fallback]}))]));}
-function change(raw,key,field,value){const limit=LIMITS[field];if(!Object.hasOwn(CLASSES,key)||!limit||typeof value!=='number'||!Number.isFinite(value)||value<limit.min||value>limit.max)throw Error('Ungültige Dialogbreite.');const base=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},entry=base[key]&&typeof base[key]==='object'&&!Array.isArray(base[key])?base[key]:{};return {...base,[key]:{...entry,[field]:value}};}
+function change(raw,key,field,value){const limit=LIMITS[field];if(!Object.hasOwn(CLASSES,key)||!limit||typeof value!=='number'||!Number.isFinite(value)||value<limit.min||value>limit.max)throw Error(uiText("ui.invalidity-of-the-dialog"));const base=raw&&typeof raw==='object'&&!Array.isArray(raw)?raw:{},entry=base[key]&&typeof base[key]==='object'&&!Array.isArray(base[key])?base[key]:{};return {...base,[key]:{...entry,[field]:value}};}
 const SPECIAL=['lms-modal-editor-window','lms-image-lightbox-modal','ec-calendar-modal'];
 const WIDE=['cmgr-catalog-modal','cmgr-audit-modal','cmgr-backup-modal','cmgr-bases-note-modal'];
 const MANAGEMENT=['ovn-folder-scan-results','ovn-asset-inspection-modal','ovn-batch-physical-modal','ovn-notes-trash-modal','cmgr-bulk-modal','cmgr-rename-modal','cmgr-delete-modal','pkm-name-migration-modal','vtn-bookmark-import-modal','pkm-suite-sync-modal','pkm-shared-changes-modal','pkm-suite-legacy-resolution','pkm-suite-name-recovery','pkm-suite-current-migration','pkm-suite-compact-settings'];

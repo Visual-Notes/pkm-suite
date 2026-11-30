@@ -98,7 +98,7 @@ function vnVtnResolveEditorLeaf(workspace, preferredLeaf = null, create = true) 
   const existing = vnVtnFindRightEditor(workspace, navigatorLeaf, preferredLeaf);
   if (existing || !create) return existing;
   if (typeof workspace.createLeafBySplit !== 'function')
-    throw new Error('Die Obsidian-API zur rechten Editor-Teilung ist nicht verfügbar.');
+    throw new Error(uiText("ui.the-obsidian-api-for-right-editor-division-is-not"));
   return workspace.createLeafBySplit(navigatorLeaf, 'vertical', false);
 }
 
@@ -120,11 +120,11 @@ function vnVtnIsBaseFile(file) {
 }
 async function vnVtnOpenBasePopout(app, file, suggestedSize = null) {
   if (!vnVtnIsBaseFile(file) || app.vault.getAbstractFileByPath(file.path) !== file)
-    throw new Error('Die Base-Datei ist nicht mehr vorhanden.');
+    throw new Error(uiText("ui.the-base-file-no-longer-exists"));
   const workspace = app.workspace;
   if (typeof workspace.openPopoutLeaf !== 'function' ||
       typeof workspace.iterateAllLeaves !== 'function')
-    throw new Error('Pop-out-Fenster sind in dieser Obsidian-Umgebung nicht verfügbar.');
+    throw new Error(uiText("ui.pop-out-windows-are-not-available-in-this-obsidian"));
   const mainDoc = workspace.rootSplit?.containerEl?.ownerDocument ||
     workspace.containerEl?.ownerDocument;
   let existing = null;
@@ -142,7 +142,7 @@ async function vnVtnOpenBasePopout(app, file, suggestedSize = null) {
   const size = suggestedSize && Number.isInteger(suggestedSize.width) &&
     Number.isInteger(suggestedSize.height) && suggestedSize.width > 0 && suggestedSize.height > 0 ? {size: {width: suggestedSize.width, height: suggestedSize.height}} : undefined;
   const leaf = workspace.openPopoutLeaf(size);
-  if (!leaf) throw new Error('Das Pop-out-Fenster konnte nicht erzeugt werden.');
+  if (!leaf) throw new Error(uiText("ui.the-pop-out-window-could-not-be-created"));
   try { await leaf.openFile(file, { active: true }); }
   catch (error) { try { leaf.detach?.(); } catch (_) {} throw error; }
   if (typeof workspace.revealLeaf === 'function') await workspace.revealLeaf(leaf);
@@ -323,7 +323,7 @@ function compactCardDragImage(doc, title) {
     if (ctx.roundRect) ctx.fill(); else ctx.fillRect(0, 0, 230, 40);
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#ffffff';
-    let label = String(title || 'Notiz verschieben');
+    let label = String(title || uiText("ui.move-note"));
     while (ctx.measureText(label).width > 202 && label.length > 4) label = label.slice(0, -2) + '…';
     ctx.fillText(label, 14, 25);
     canvas.className = 'ovn-drag-image';
@@ -908,8 +908,8 @@ function ovnRestoreCompactCategoryState(conditions, catalog) {
   const valuesOf=rule=>rule ? [...(rule.values||[])] : [];
   if(catalog.identityMode==='names-v1'){
     const rules=(conditions||[]).filter(r=>['CAT','SUB'].includes(r.property));if(rules.some(r=>normalizeFilterOperator(r.operator)!=='contains')||rules.filter(r=>r.property==='CAT').length>1||rules.filter(r=>r.property==='SUB').length>1)return null;
-    const cats=new Set(rules.filter(r=>r.property==='CAT').flatMap(valuesOf)),subs=new Map(),all=catalog.categories.flatMap(c=>c.subs.map(sub=>({...sub,cat:c.name}))).concat((catalog.unassignedSubs||[]).map(sub=>({...sub,cat:'Weitere SUB-Werte'})));
-    for(const name of rules.filter(r=>r.property==='SUB').flatMap(valuesOf)){const sub=all.find(s=>s.name.toLocaleLowerCase('de')===name.toLocaleLowerCase('de'))||{id:'name-sub:'+name.toLocaleLowerCase('de'),name,cat:'Weitere SUB-Werte'};subs.set(sub.id,sub);}return{cats,subs,upgraded:false};
+    const cats=new Set(rules.filter(r=>r.property==='CAT').flatMap(valuesOf)),subs=new Map(),all=catalog.categories.flatMap(c=>c.subs.map(sub=>({...sub,cat:c.name}))).concat((catalog.unassignedSubs||[]).map(sub=>({...sub,cat:uiText("ui.more-sub-values")})));
+    for(const name of rules.filter(r=>r.property==='SUB').flatMap(valuesOf)){const sub=all.find(s=>s.name.toLocaleLowerCase('de')===name.toLocaleLowerCase('de'))||{id:'name-sub:'+name.toLocaleLowerCase('de'),name,cat:uiText("ui.more-sub-values")};subs.set(sub.id,sub);}return{cats,subs,upgraded:false};
   }
   const rules=(conditions || []).filter(r=>r.property==='CAT'||r.property==='SUB');
   const catRules=rules.filter(r=>r.property==='CAT');
@@ -1311,12 +1311,12 @@ function normalizeNewNoteTemplatePath(path) {
 async function vnReadNewNoteTemplate(vault, configuredPath) {
   const path = normalizeNewNoteTemplatePath(configuredPath);
   if (configuredPath === null || configuredPath === undefined) return '';
-  if (!path) throw new Error('Der gespeicherte Vorlagenpfad ist ungültig. Bitte in den VN-Einstellungen eine Vorlage auswählen.');
+  if (!path) throw new Error(uiText("ui.the-stored-template-path-is-invalid-please-select-a"));
   const file = vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md')
-    throw new Error(`Die Standardvorlage „${path}“ wurde nicht gefunden. Bitte unter PKM Suite → Voreinstellungen eine andere Vorlage wählen.`);
+    throw new Error(uiText("ui.the-default-template-was-not-found-please-select-a", [path]));
   try { return await readNoteTemplate(vault,file); }
-  catch (_) { throw new Error(`Die Standardvorlage „${path}“ konnte nicht gelesen werden. Es wurde keine Notiz angelegt.`); }
+  catch (_) { throw new Error(uiText("ui.the-standard-template-could-not-be-read-no-note", [path])); }
 }
 
 // Usable minimum values for MANUAL widths; intentionally independent from
@@ -1526,7 +1526,7 @@ class NavigationStore {
           .map(x=>({collectionId:x.collectionId, path:x.path, index:Number.isInteger(x.index)&&x.index>=-1?x.index:0}));
         if (!links.length) continue;
         trash.push({ id: entry.id, type: 'links', deletedAt: Number.isFinite(entry.deletedAt) ? entry.deletedAt : 0,
-          label: String(entry.label || 'Notizverknüpfungen'), links });
+          label: String(entry.label || uiText("ui.note-links-2")), links });
       } else continue;
       usedTrashIds.add(entry.id);
     }
@@ -1757,12 +1757,12 @@ class NavigationStore {
     return this.depth(parentId) + this.subtreeHeight(id) <= MAX_DEPTH;
   }
   add(kind, name, parentId = null) {
-    if (!['node', 'collection'].includes(kind)) throw new Error('Ungültiger Navigationstyp');
+    if (!['node', 'collection'].includes(kind)) throw new Error(uiText("ui.invalid-navigation-type"));
     if (parentId !== null && (!this.get(parentId) || this.get(parentId).kind !== 'node' || this.depth(parentId) >= MAX_DEPTH || (kind === 'node' && this.depth(parentId) >= MAX_DEPTH - 1))) {
-      throw new Error('An dieser Stelle ist kein Untercontainer möglich.');
+      throw new Error(uiText("ui.no-undercontainer-is-possible-at-this-point"));
     }
     const item = { id: makeId(), name: name.trim(), kind, parentId, color: null, source: { kind: 'manual', paths: [], folders: [], propertyFilters: [], poolMode: 'sources' }, sort: normalizeSort(), cardOrder: [] };
-    if (!item.name) throw new Error('Name der Gruppe oder Sammlung fehlt.');
+    if (!item.name) throw new Error(uiText("ui.name-of-the-group-or-collection-is-missing"));
     this.data.containers.push(item);
     if (parentId && !this.data.expanded.includes(parentId)) this.data.expanded.push(parentId);
     this.data.selectedId = item.id;
@@ -2340,11 +2340,11 @@ function listPropertyState(frontmatter, property) {
 }
 function normalizeRequestedPropertyValues(value) {
   const incoming = Array.isArray(value) ? value : [value];
-  if (incoming.length < 1 || incoming.length > 100) throw new Error('Bitte 1 bis 100 Eigenschaftswerte auswählen.');
+  if (incoming.length < 1 || incoming.length > 100) throw new Error(uiText("ui.please-select-1-to-100-property-values"));
   const unique = [];
   for (const entry of incoming) {
     if (typeof entry !== 'string' || !entry.trim() || entry.length > 200 || /[\r\n\x00-\x1F]/.test(entry))
-      throw new Error('Ungültiger Eigenschaftswert (max. 200 Zeichen, keine Steuerzeichen).');
+      throw new Error(uiText("ui.invalid-property-value-max-200-characters-no-control-characters"));
     const exact = entry.trim();
     if (!unique.includes(exact)) unique.push(exact);
   }
@@ -2354,7 +2354,7 @@ function nextPropertyValues(before, operation, requested) {
   const values = normalizeRequestedPropertyValues(requested);
   if (operation === 'add') return [...before, ...values.filter(value => !before.includes(value))];
   if (operation === 'remove') return before.filter(item => !values.includes(item));
-  throw new Error('Unbekannte Eigenschaftsoperation');
+  throw new Error(uiText("ui.unknown-property-operation"));
 }
 function exactArrayEqual(a, b) { return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v,i) => v === b[i]); }
 function parseNoteFrontmatter(text) {
@@ -2364,14 +2364,14 @@ function parseNoteFrontmatter(text) {
   if (!match) return {};
   const parsed = parseYaml(match[1]);
   if (parsed == null) return {};
-  if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('YAML-Frontmatter ist kein Eigenschaftenobjekt.');
+  if (typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(uiText("ui.yaml-frontmatter-is-not-a-property-object"));
   return parsed;
 }
 async function previewPropertyChange(app, notePaths, property, operation, value) {
   // Compatibility-only legacy path: never bypass the central CM hierarchy.
-  if (vnIsManagedCategoryField(property)) throw new Error('CAT/SUB werden im Kategorienbereich bearbeitet.');
-  if (!validPropertyName(property)) throw new Error('Ungültiger Eigenschaftsname.');
-  if (!['add','remove'].includes(operation)) throw new Error('Ungültige Operation.');
+  if (vnIsManagedCategoryField(property)) throw new Error(uiText("ui.cat-sub-are-edited-in-the-category-area"));
+  if (!validPropertyName(property)) throw new Error(uiText("ui.invalid-property-name"));
+  if (!['add','remove'].includes(operation)) throw new Error(uiText("ui.invalid-operation"));
   const values = normalizeRequestedPropertyValues(value);
   const rows = [];
   for (const path of uniquePaths(notePaths)) {
@@ -2435,7 +2435,7 @@ async function collectVaultPropertySuggestions(app, paths, configuredFields = []
 class PropertyPreviewConflict extends Error {}
 async function applyPropertyPreview(app, preview) {
   // Recheck at commit: a proposal may predate the CM-only ownership rule.
-  if (vnIsManagedCategoryField(preview?.property)) throw new Error('CAT/SUB werden im Kategorienbereich bearbeitet.');
+  if (vnIsManagedCategoryField(preview?.property)) throw new Error(uiText("ui.cat-sub-are-edited-in-the-category-area"));
   const result = { changed: 0, unchanged: 0, skipped: 0, errors: [] };
   for (const row of preview.rows) {
     if (row.status !== 'change') {
@@ -2445,16 +2445,16 @@ async function applyPropertyPreview(app, preview) {
     }
     const file = app.vault.getAbstractFileByPath(row.path);
     if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md') {
-      result.skipped++; result.errors.push(`${row.path}: Notiz nicht mehr vorhanden.`); continue;
+      result.skipped++; result.errors.push(uiText("ui.note-no-longer-available-4", [row.path])); continue;
     }
     try {
       await app.fileManager.processFrontMatter(file, (frontmatter) => {
         const live = listPropertyState(frontmatter, preview.property);
         if (live.error || live.exists !== row.exists || !exactArrayEqual(live.values, row.before)) {
-          throw new PropertyPreviewConflict('Eigenschaft wurde nach der Vorschau geändert; nicht überschrieben.');
+          throw new PropertyPreviewConflict(uiText("ui.property-was-changed-after-preview-not-overwritten"));
         }
         const next = nextPropertyValues(live.values, preview.operation, preview.values || preview.value);
-        if (!exactArrayEqual(next, row.after)) throw new PropertyPreviewConflict('Vorschau ist nicht mehr aktuell.');
+        if (!exactArrayEqual(next, row.after)) throw new PropertyPreviewConflict(uiText("ui.preview-is-no-longer-current"));
         // No deletes/format conversions: an empty List is still a native List.
         frontmatter[preview.property] = next;
       });
@@ -2470,10 +2470,10 @@ async function applyPropertyPreview(app, preview) {
 // never select values implicitly or write anything while rendering.
 function displayPropertyValue(raw) {
   if (raw === null || raw === undefined || raw === '') return '(leer)';
-  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? '(ungültiges Datum)' : raw.toISOString().slice(0, 10);
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? uiText("ui.invalid-date") : raw.toISOString().slice(0, 10);
   if (typeof raw === 'string' || typeof raw === 'number' || typeof raw === 'boolean') return String(raw);
   try { return JSON.stringify(raw) ?? String(raw); }
-  catch (_) { return '(Wert nicht darstellbar)'; }
+  catch (_) { return uiText("ui.value-not-displayable"); }
 }
 
 // 0.1.42: Standalone, draft-based property editing for exactly one Markdown note.
@@ -2484,14 +2484,14 @@ function strictFrontmatterFromText(text) {
   if (/^---[ \t]*\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.test(raw)) return {};
   if (/^---[ \t]*(?:\r?\n|$)/.test(raw) &&
       !/^(?:\uFEFF)?---[ \t]*\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.test(String(text))) {
-    throw new Error('Der YAML-Header ist nicht abgeschlossen. Die Notiz bleibt unverändert.');
+    throw new Error(uiText("ui.the-yaml-header-is-not-complete-the-note-remains"));
   }
   return parseNoteFrontmatter(text);
 }
 function typedPropertySnapshot(frontmatter, field) {
   const matches = Object.keys(frontmatter || {}).filter(key => key.toLocaleLowerCase('de') === field.toLocaleLowerCase('de'));
   if (matches.length > 1 || (matches.length === 1 && matches[0] !== field))
-    throw new PropertyPreviewConflict(`Feldname ${field}: Abweichende Groß-/Kleinschreibung oder doppelte Felder.`);
+    throw new PropertyPreviewConflict(uiText("ui.field-name-different-upper-case-or-double-field", [field]));
   if (!matches.length) return { exists: false, kind: 'missing', values: [] };
   const raw = Object.getOwnPropertyDescriptor(frontmatter, field)?.value;
   if (typeof raw === 'string') return { exists: true, kind: 'text-scalar', values: [raw] };
@@ -2535,18 +2535,18 @@ async function applySingleNotePropertyDraft(app, path, original, rows) {
   const changes = singleNoteDiff(original, rows);
   if (!changes.length) return { changed: 0 };
   const file = app.vault.getAbstractFileByPath(path);
-  if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md') throw new Error('Die Notiz ist nicht mehr vorhanden.');
+  if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md') throw new Error(uiText("ui.the-note-is-no-longer-available-2"));
   // Check current disk state before processFrontMatter, AND again inside its
   // mutation callback (covers asynchronous changes between read and write).
   const fresh = strictFrontmatterFromText(await app.vault.read(file));
   for (const item of changes) {
     if (!strictSnapshotEqual(item.before, typedPropertySnapshot(fresh, item.field)))
-      throw new PropertyPreviewConflict(`Konflikt bei ${item.field}: Eigenschaft seit Öffnen verändert. Bitte neu öffnen.`);
+      throw new PropertyPreviewConflict(uiText("ui.conflict-in-property-changed-since-opening", [item.field]));
   }
   await app.fileManager.processFrontMatter(file, (frontmatter) => {
     for (const item of changes) {
       if (!strictSnapshotEqual(item.before, typedPropertySnapshot(frontmatter, item.field)))
-        throw new PropertyPreviewConflict(`Konflikt bei ${item.field}: Eigenschaft wurde während des Speicherns verändert.`);
+        throw new PropertyPreviewConflict(uiText("ui.conflict-in-property-changed-during-saving", [item.field]));
     }
     for (const item of changes) {
       if (item.afterExists) frontmatter[item.field] = [...item.after];
@@ -2622,36 +2622,36 @@ function vnCategoryAccess(modal, paths) {
 // 0.1.43 – Independent batch edit plan using the same YAML text-list contract
 // as the shared property model. Never normalize existing persisted values.
 function normalizeBatchEdits(edits) {
-  if (!Array.isArray(edits) || !edits.length) throw new Error('Keine Änderungen ausgewählt.');
+  if (!Array.isArray(edits) || !edits.length) throw new Error(uiText("ui.no-changes-selected"));
   if (edits.some(e => vnIsManagedCategoryField(e?.field)))
-    throw new Error('CAT/SUB werden im Kategorienbereich bearbeitet.');
-  if (edits.length > 100) throw new Error('Zu viele Eigenschaften in einem Vorgang.');
+    throw new Error(uiText("ui.cat-sub-are-edited-in-the-category-area"));
+  if (edits.length > 100) throw new Error(uiText("ui.too-many-properties-in-one-operation"));
   const seen = new Set();
   return edits.map(edit => {
     const field = edit.field;
     if (!validPropertyName(field) || (!edit.deleteField && ['tags','aliases','cssclasses'].includes(field.toLocaleLowerCase('de'))))
-      throw new Error(`Ungültige Wertänderung für Eigenschaft: ${field}`);
+      throw new Error(uiText("ui.invalid-change-of-value-for-property", [field]));
     const lower = field.toLocaleLowerCase('de');
-    if (seen.has(lower)) throw new Error(`Doppelte Eigenschaftsaktion: ${field}`);
+    if (seen.has(lower)) throw new Error(uiText("ui.dual-feature-action", [field]));
     seen.add(lower);
     if (edit.deleteField) return {field, deleteField:true, adds:[], removes:[], ensure:false};
     // Choices already present in the vault must retain their exact value.
     // Newly typed values are validated/trimmed when created by the picker.
     const adds = edit.adds?.length ? [...new Set(edit.adds)] : [];
     if (adds.some(value => typeof value !== 'string' || !value.trim() || value.length > 200 || /[\r\n\x00-\x1F]/.test(value)))
-      throw new Error(`Ungültige hinzuzufügende Werte für ${field}.`);
+      throw new Error(uiText("ui.invalid-values-to-be-added-for", [field]));
     // Existing values are matched EXACTLY, including leading/trailing spaces.
     const removes = edit.removes?.length ? [...new Set(edit.removes)] : [];
-    if (removes.some(value => typeof value !== 'string')) throw new Error(`Ungültige vorhandene Werte für ${field}.`);
-    if (adds.some(value => removes.includes(value))) throw new Error(`Widersprüchliche Werte für ${field}.`);
-    if (!adds.length && !removes.length && !edit.ensure) throw new Error(`Leere Eigenschaftsaktion: ${field}.`);
+    if (removes.some(value => typeof value !== 'string')) throw new Error(uiText("ui.invalid-existing-values-for", [field]));
+    if (adds.some(value => removes.includes(value))) throw new Error(uiText("ui.contradictory-values-for", [field]));
+    if (!adds.length && !removes.length && !edit.ensure) throw new Error(uiText("ui.empty-property-action", [field]));
     return {field, adds, removes, deleteField:false, ensure: Boolean(edit.ensure)};
   });
 }
 function planBatchNotePropertyEdits(frontmatter, edits) {
   // Defensive guard even if this helper is called without normalizeBatchEdits.
   if (!Array.isArray(edits) || edits.some(edit => vnIsManagedCategoryField(edit?.field)))
-    throw new Error('CAT/SUB werden im Kategorienbereich bearbeitet.');
+    throw new Error(uiText("ui.cat-sub-are-edited-in-the-category-area"));
   const changes = [];
   for (const edit of edits) {
     const before = typedPropertySnapshot(frontmatter, edit.field);
@@ -2663,7 +2663,7 @@ function planBatchNotePropertyEdits(frontmatter, edits) {
       // Ensuring a property's existence must not alter an already existing
       // null/number/date/boolean/complex YAML value. Value edits stay blocked.
       if (edit.ensure && !edit.adds.length && !edit.removes.length) continue;
-      throw new PropertyPreviewConflict(`${edit.field}: bestehender Wert ist kein Textwert oder keine Textliste. Nur die ganze Eigenschaft kann hier entfernt werden.`);
+      throw new PropertyPreviewConflict(uiText("ui.existing-value-is-not-a-text-value-or-a", [edit.field]));
     }
     if (!before.exists && !edit.adds.length && !edit.ensure) continue;
     const after = [...before.values.filter(value => !edit.removes.includes(value))];
@@ -2697,7 +2697,7 @@ async function applyBatchNotePropertyPreview(app, proposal) {
   // An old or forged preview must not bypass managed-field restrictions.
   if (proposal?.edits?.some(edit => vnIsManagedCategoryField(edit?.field)) ||
       proposal?.rows?.some(row => row?.changes?.some(change => vnIsManagedCategoryField(change?.field))))
-    throw new Error('CAT/SUB werden im Kategorienbereich bearbeitet.');
+    throw new Error(uiText("ui.cat-sub-are-edited-in-the-category-area"));
   const result={changed:0,unchanged:0,skipped:0,errors:[]};
   for (const row of proposal.rows) {
     if (row.status !== 'change') {
@@ -2707,19 +2707,19 @@ async function applyBatchNotePropertyPreview(app, proposal) {
     }
     const file = app.vault.getAbstractFileByPath(row.path);
     if (!(file instanceof TFile) || file.extension.toLowerCase()!=='md') {
-      result.skipped++;result.errors.push(`${row.path}: Notiz nicht mehr vorhanden.`);continue;
+      result.skipped++;result.errors.push(uiText("ui.note-no-longer-available-4", [row.path]));continue;
     }
     try {
       const liveBefore = strictFrontmatterFromText(await app.vault.read(file));
       for (const change of row.changes) {
         if (!strictSnapshotEqual(change.before,typedPropertySnapshot(liveBefore,change.field)))
-          throw new PropertyPreviewConflict(`${change.field}: seit der Vorschau verändert.`);
+          throw new PropertyPreviewConflict(uiText("ui.changed-since-the-preview", [change.field]));
       }
       await app.fileManager.processFrontMatter(file, frontmatter => {
         // Verify ALL fields before writing ANY within this file.
         for (const change of row.changes) {
           if (!strictSnapshotEqual(change.before,typedPropertySnapshot(frontmatter,change.field)))
-            throw new PropertyPreviewConflict(`${change.field}: während des Speicherns verändert.`);
+            throw new PropertyPreviewConflict(uiText("ui.changed-during-storage", [change.field]));
         }
         for (const change of row.changes) {
           if (change.afterExists) frontmatter[change.field]=[...change.after];
@@ -3182,8 +3182,8 @@ class MultiNotePropertiesModal extends Modal {
           for(const action of item.changes){
             const before=action.before.exists
               ? (action.before.kind==='other'?displayPropertyValue(action.before.raw):action.before.values.join(' · '))
-              : '(Eigenschaft fehlt)';
-            const after=action.afterExists?(action.after.length?action.after.join(' · '):'(leere Liste)'):'(Eigenschaft entfernt)';
+              : uiText("ui.property-missing");
+            const after=action.afterExists?(action.after.length?action.after.join(' · '):uiText("ui.empty-list")):uiText("ui.property-removed");
             line.append(el('small','',`${action.field}: ${before} → ${after}`));
           }
           this.details.append(line);
@@ -3228,7 +3228,7 @@ class MultiNotePropertiesModal extends Modal {
           if(JSON.stringify(next)!==JSON.stringify(this.plugin.store.data.propertyFields)){
             this.plugin.store.data.propertyFields=next;
             try{await this.plugin.persist();}
-            catch(error){result.errors.push(`Feldvorschläge konnten nicht in VN-Einstellungen gespeichert werden: ${error.message}`);}
+            catch(error){result.errors.push(uiText("ui.field-proposals-could-not-be-stored-in-un-settings", [error.message]));}
           }
         }
       }
@@ -3239,10 +3239,10 @@ class MultiNotePropertiesModal extends Modal {
       // Values displayed in the chips must reflect the new on-disk state.
       for(const row of this.rows){row.adds.clear();row.removes.clear();row.ensure=false;row.deleteField=false;}
       try{await this.refreshNoteStates();await this.categorySession?.load();this.renderCategorySelection();this.renderRows();this.renderFieldArea();}
-      catch(error){failures.push(`Gespeicherte Eigenschaften konnten nicht neu geladen werden: ${error.message}`);}
+      catch(error){failures.push(uiText("ui.saved-properties-could-not-be-reloaded", [error.message]));}
       this.details.replaceChildren();this.showSkipped(excluded);
       for(const failure of failures)this.details.append(el('div','ovn-property-warning',failure));
-      const message=`${result.changed} geändert · ${result.unchanged} bereits passend · ${result.skipped} übersprungen.`;
+      const message=uiText("ui.changed-already-matched-skipped", [result.changed, result.unchanged, result.skipped]);
       this.operationStatus.textContent=failures.length
         ? uiText("ui.partially-completed-failed-files-have-not-been", {0: (message)})
         : uiText("ui.completed", {0: (message)});
@@ -3580,7 +3580,7 @@ class TextPrompt extends Modal {
 }
 
 class ConfirmDialog extends Modal {
-  constructor(app, title, message, onConfirm, confirmLabel = 'Gruppe oder Sammlung löschen') {
+  constructor(app, title, message, onConfirm, confirmLabel = uiText("ui.delete-group-or-collection")) {
     super(app);
     this.confirmLabel = confirmLabel;
     this.titleText = title;
@@ -3620,8 +3620,8 @@ class TrashModal extends Modal {
         const info=el('div','ovn-trash-info');
         info.append(el('strong','',entry.type==='container' ? (entry.containers.find(x => x.container.id === entry.rootId)?.container.kind === 'node' ? uiText("ui.group") : uiText("ui.collection")) + entry.label : uiText("ui.note-link")+entry.label));
         const details=entry.type==='container'
-          ? `${entry.containers.length} Navigationselement${entry.containers.length === 1 ? '' : 'e'} einschließlich der untergeordneten Elemente`
-          : `${entry.links.length} Verknüpfung${entry.links.length===1?'':'en'} · ${[...new Set(entry.links.map(x=>this.plugin.store.get(x.collectionId)?.name||'Sammlung nicht vorhanden'))].join(', ')}`;
+          ? uiText("ui.navigation-element-including-the-subordinate-elements", [entry.containers.length, entry.containers.length === 1 ? '' : 'e'])
+          : uiText("ui.link", [entry.links.length, entry.links.length===1?'':uiText('grammar.pluralSuffix.en'), [...new Set(entry.links.map(x=>this.plugin.store.get(x.collectionId)?.name||uiText("ui.collection-not-available")))].join(', ')]);
         info.append(el('small','',details));
         const date=entry.deletedAt ? new Date(entry.deletedAt).toLocaleString('de-AT') : '';
         if (date) info.append(el('small','ovn-trash-time',date));
@@ -3674,7 +3674,7 @@ class NotePicker extends Modal {
     this.contentEl.append(el('h3','',uiText("ui.linking-existing-notes")));
     this.contentEl.append(el('p','ovn-source-hint',uiText("ui.open-folders-or-search-throughout-the-vault")));
     const tabs=el('div','ovn-picker-tabs');this.tabButtons=new Map();
-    for(const [linked,label]of [[false,'Notizen auswählen'],[true,'Verknüpfungen verwalten']]){
+    for(const [linked,label]of [[false,uiText("ui.select-notes")],[true,uiText("ui.managing-links")]]){
       const button=el('button','',label);button.type='button';button.onclick=()=>{if(this.sourceSaving)return;this.linked=linked;this.render();};tabs.append(button);this.tabButtons.set(linked,button);
     }
     this.search=el('input','ovn-picker-search');this.search.type='search';this.search.placeholder=uiText("ui.search-for-titles-or-paths-across-the");this.search.setAttribute('aria-label',uiText("ui.search-notes"));
@@ -3702,7 +3702,7 @@ class NotePicker extends Modal {
       for(const path of collection.source.paths.filter(path=>!q||path.toLocaleLowerCase('de').includes(q))){
         const row=el('div','ovn-picker-row');const label=el('span','ovn-picker-file');label.append(el('strong','',path.split('/').pop().replace(/\.md$/i,'')),el('small','ovn-suggestion-path',path));
         const remove=el('button','',uiText("ui.removal"));remove.type='button';remove.setAttribute('aria-label',uiText("ui.remove-linkage")+path);remove.disabled=this.sourceSaving;
-        remove.onclick=async()=>{if(await vnSaveCollectionSource(this,store=>{if(!store.removeNotes(this.collectionId,[path]))throw Error('Verknüpfung ist nicht mehr vorhanden.');})){this.selected.delete(path);this.render();}};
+        remove.onclick=async()=>{if(await vnSaveCollectionSource(this,store=>{if(!store.removeNotes(this.collectionId,[path]))throw Error(uiText("ui.linkage-no-longer-exists"));})){this.selected.delete(path);this.render();}};
         row.append(label,remove);this.list.append(row);
       }
       if(!this.list.children.length)this.list.append(el('p','',uiText("ui.no-suitable-individual-links")));
@@ -3735,9 +3735,9 @@ class NotePicker extends Modal {
     const paths=[...this.selected];this.save.disabled=true;
     const ok=await vnSaveCollectionSource(this,store=>{
       const collection=store.get(this.collectionId);
-      if(collectionFolderSources(collection).length||collectionPropertyFilters(collection).length||collectionPoolMode(collection)==='vault')throw Error('Die Sammlung verwendet inzwischen eine dynamische Quelle.');
-      for(const path of paths){const file=this.app.vault.getAbstractFileByPath(path);if(!(file instanceof TFile)||file.extension.toLowerCase()!=='md')throw Error('Notiz nicht mehr vorhanden: '+path);}
-      for(const path of paths)if(!collection.source.paths.includes(path)&&!store.addNote(this.collectionId,path))throw Error('Verknüpfung nicht möglich: '+path);
+      if(collectionFolderSources(collection).length||collectionPropertyFilters(collection).length||collectionPoolMode(collection)==='vault')throw Error(uiText("ui.the-collection-now-uses-a-dynamic-source"));
+      for(const path of paths){const file=this.app.vault.getAbstractFileByPath(path);if(!(file instanceof TFile)||file.extension.toLowerCase()!=='md')throw Error(uiText("ui.note-no-longer-available")+path);}
+      for(const path of paths)if(!collection.source.paths.includes(path)&&!store.addNote(this.collectionId,path))throw Error(uiText("ui.connection-not-possible")+path);
     });
     if(ok){this.selected.clear();this.render();new Notice(uiText("ui.selected-notes-linked"));}else this.save.disabled=false;
   }
@@ -3826,8 +3826,8 @@ class MissingLinksModal extends Modal {
         remove.type = 'button';
         remove.addEventListener('click', () => {
           new MissingLinkConfirmModal(this.app,
-            'Verknüpfung entfernen?',
-            `Soll die gespeicherte Verknüpfung „${ref.path}“ aus „${ref.collectionName}“ entfernt werden? Die Notizdatei bleibt unverändert.`,
+            uiText("ui.remove-linkage-2"),
+            uiText("ui.should-the-stored-link-be-removed-from", [ref.path, ref.collectionName]),
             () => {
               if (this.plugin.store.removeNote(ref.collectionId, ref.path)) this.plugin.commit();
               this.render();
@@ -3845,8 +3845,8 @@ class MissingLinksModal extends Modal {
       clear.type = 'button';
       clear.addEventListener('click', () => {
         new MissingLinkConfirmModal(this.app,
-          'Alle fehlenden Verknüpfungen entfernen?',
-          `${missing.length} derzeit nicht auflösbare Verknüpfungen aus dieser Gruppe oder Sammlung und ihren untergeordneten Elementen in den VN-Papierkorb verschieben? Es werden keine Notizen gelöscht.`,
+          uiText("ui.remove-all-missing-links"),
+          uiText("ui.move-currently-unresolvable-links-from-this-group-or-collection", [missing.length]),
           () => {
             // Re-evaluate at confirmation time: never delete a recovered link.
             const stale = this.plugin.store.missingLinks(this.containerId, (p) => this.isValidPath(p));
@@ -4073,7 +4073,7 @@ async function vnNoteTrashOtherNotesAudit(app, noteFile, targets) {
       }
     }catch(_){uncertain=true;}
   }
-  return {safe:!uncertain,reason:uncertain?'Andere Notizen oder Canvas-Verweise sind nicht vollständig prüfbar.':'',
+  return {safe:!uncertain,reason:uncertain?uiText("ui.other-notes-or-canvas-references-are-not-fully-verifiable"):'',
     usage,sources,signature:signature.sort().join('\n')};
 }
 async function vnNoteTrashAssetPreview(app, file, storedText) {
@@ -4082,7 +4082,7 @@ async function vnNoteTrashAssetPreview(app, file, storedText) {
   const links=vnNoteTrashCachedLinks(cache,storedText,true);
   const cover=vnNoteTrashStoredCover(storedText);
   if(!cache || links.uncertain || cover.uncertain) {
-    result.warnings.push('Der Linkindex oder die Cover-Eigenschaft dieser Notiz ist nicht vollständig prüfbar. Anhänge werden vorsichtshalber nicht gelöscht.');
+    result.warnings.push(uiText("ui.the-link-index-or-the-cover-property-of-this"));
     return result;
   }
   const found=new Map();
@@ -4107,7 +4107,7 @@ async function vnNoteTrashAssetPreview(app, file, storedText) {
   for(const dest of targets){
     if(audit.usage.has(dest.path)){
       const sources=[...(audit.sources.get(dest.path)||[])].slice(0,3);
-      result.retained.push({path:dest.path,reason:'Weitere Verwendung erkannt'+(sources.length?': '+sources.join(', '):'')});
+      result.retained.push({path:dest.path,reason:uiText("ui.also-used-elsewhere")+(sources.length?': '+sources.join(', '):'')});
     }
     else result.assets.push({path:dest.path,file:dest,stamp:vnNoteTrashFileStamp(dest)});
   }
@@ -4117,36 +4117,36 @@ async function vnNoteTrashAssetPreview(app, file, storedText) {
 async function vnNoteTrashValidateNote(app,file,expectedPath) {
   if(!(file instanceof TFile) || file.extension.toLowerCase()!=='md' ||
      !app?.vault || typeof app.fileManager?.trashFile!=='function' || typeof app.vault.read!=='function')
-    throw new Error('Diese Notiz kann nicht sicher in den Papierkorb verschoben werden.');
+    throw new Error(uiText("ui.this-note-cannot-be-safely-moved-to-the-trash"));
   if(file.path!==expectedPath || app.vault.getAbstractFileByPath(expectedPath)!==file)
-    throw new Error('Die Notiz hat sich geändert oder ist nicht mehr vorhanden. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-note-has-changed-or-is-no-longer-there"));
   const text=await app.vault.read(file);
   const leaves=app.workspace?.getLeavesOfType?.('markdown');
   if(!Array.isArray(leaves))
-    throw new Error('Die geöffneten Editoransichten können nicht geprüft werden.');
+    throw new Error(uiText("ui.the-open-editor-views-cannot-be-checked"));
   for(const leaf of leaves) {
     if(leaf?.view?.file!==file)continue;
     const editor=leaf.view.editor;
     if(typeof editor?.getValue!=='function'||editor.getValue()!==text)
-      throw new Error('Ungespeicherte Änderungen: Bitte zuerst speichern und erneut versuchen.');
+      throw new Error(uiText("ui.unsaved-changes-please-save-first-and-try-again"));
   }
   if(file.path!==expectedPath || app.vault.getAbstractFileByPath(expectedPath)!==file ||
      await app.vault.read(file)!==text)
-    throw new Error('Die Notiz wurde während der Prüfung verändert. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-note-was-changed-during-the-exam-please-start"));
   return text;
 }
 
 async function vnNoteTrashCurrentNoteSafely(app,file,expectedPath,preview,allowedAssets=null) {
   const text=await vnNoteTrashValidateNote(app,file,expectedPath);
   if(!preview || text!==preview.sourceText)
-    throw new Error('Der Notizinhalt hat sich seit der Vorschau geändert. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-content-of-the-note-has-changed-since-the"));
   const fresh=await vnNoteTrashAssetPreview(app,file,text);
   const compact=p=>JSON.stringify([p.assets.map(a=>[a.path,a.stamp]),
     p.retained.map(x=>[x.path,x.reason]),p.warnings,p.signature]);
   if(compact(fresh)!==compact(preview))
-    throw new Error('Verknüpfungen oder Anhänge haben sich geändert. Bitte die Vorschau erneut öffnen.');
+    throw new Error(uiText("ui.linkages-or-attachments-have-changed-please-reopen-the-preview"));
   if(await vnNoteTrashValidateNote(app,file,expectedPath)!==text)
-    throw new Error('Der Inhalt wurde während der Abschlussprüfung verändert. Bitte erneut beginnen.');
+    throw new Error(uiText("ui.the-content-was-changed-during-the-final-exam-please"));
   const deletionMode=preview.deletionMode||nativeDeletion(app).mode;
   // The note always goes first. Never touch assets after a failed note trash.
   await deleteUserFile(app,file,deletionMode);
@@ -4155,12 +4155,12 @@ async function vnNoteTrashCurrentNoteSafely(app,file,expectedPath,preview,allowe
   let audit;
   try {audit=await vnNoteTrashOtherNotesAudit(app,file,fresh.assets.map(a=>a.file));}
   catch(error) {
-    outcome.warnings.push('Die Nachprüfung der Verknüpfungen ist fehlgeschlagen: '+(error?.message||error));
+    outcome.warnings.push(uiText("ui.the-verification-of-the-links-has-failed")+(error?.message||error));
     for(const asset of fresh.assets)outcome.retained.push({path:asset.path,reason:uiText("ui.failure-of-verification")});
     return outcome;
   }
   if(!audit.safe || audit.signature!==fresh.signature){
-    outcome.warnings.push('Nach dem Verschieben der Notiz hat sich der Linkindex verändert. Anhänge bleiben erhalten.');
+    outcome.warnings.push(uiText("ui.after-moving-the-note-the-link-index-has-changed"));
     for(const asset of fresh.assets)outcome.retained.push({path:asset.path,reason:uiText("ui.verification-not-clear")});
     return outcome;
   }
@@ -4202,7 +4202,7 @@ class VnNoteTrashModal extends Modal {
     try {
       const file=this.app.vault.getAbstractFileByPath(this.expectedPath);
       if(!(file instanceof TFile)||file.extension.toLowerCase()!=='md')
-        throw new Error('Die ausgewählte Notiz existiert nicht mehr.');
+        throw new Error(uiText("ui.the-selected-note-no-longer-exists"));
       const text=await vnNoteTrashValidateNote(this.app,file,this.expectedPath);
       if(!this.contentEl.isConnected)return;
       const preview=await vnNoteTrashAssetPreview(this.app,file,text);
@@ -4248,7 +4248,7 @@ class VnNoteTrashModal extends Modal {
 }
 
 async function vnPrepareNotesTrash(app,paths){
-  if(!Array.isArray(paths)||!paths.length)throw new Error('Bitte zuerst Notizen auswählen.');
+  if(!Array.isArray(paths)||!paths.length)throw new Error(uiText("ui.please-select-notes-first"));
   const entries=[];
   for(const path of uniquePaths(paths)){
     const file=app.vault.getAbstractFileByPath(path),raw=await vnNoteTrashValidateNote(app,file,path);
@@ -4260,12 +4260,12 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
   const result={deleted:[],assets:[],retained:[],errors:[]};
   try{
     await assertCurrent();
-    if(!plan?.entries?.length)throw new Error('Keine bestätigte Notizauswahl.');
+    if(!plan?.entries?.length)throw new Error(uiText("ui.no-confirmed-note-selection"));
     // Validate the entire selection before moving its first file.
-    for(const entry of plan.entries)if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error('Notiz seit der Vorschau geändert: '+entry.path);
+    for(const entry of plan.entries)if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error(uiText("ui.note-changed-since-preview")+entry.path);
     for(const entry of plan.entries){
       await assertCurrent();
-      if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error('Notiz während des Löschens geändert: '+entry.path);
+      if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error(uiText("ui.note-changed-during-deletion-2")+entry.path);
       // Earlier deletions legitimately change the global reference index.
       // Recheck it, but never expand the originally approved asset selection.
       const fresh=await vnNoteTrashAssetPreview(app,entry.file,entry.raw);fresh.deletionMode=entry.preview.deletionMode;
@@ -4304,10 +4304,10 @@ class VnNotesTrashModal extends Modal{
 async function vnWeblinkTrashSnapshot(app, path) {
   const file=app.vault.getAbstractFileByPath(path);
   if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md')
-    throw new Error(`Weblink-Datei nicht gefunden: ${path}`);
+    throw new Error(uiText("ui.weblink-file-not-found", [path]));
   const text=await vnNoteTrashValidateNote(app,file,path);
   if (!vnParseWeblink(text))
-    throw new Error(`Keine unveränderte Weblink-Datei: ${path}`);
+    throw new Error(uiText("ui.no-unchanged-web-link-file", [path]));
   return {file,path,text,stamp:vnNoteTrashFileStamp(file)};
 }
 
@@ -4336,13 +4336,13 @@ class VnWeblinkTrashModal extends Modal {
     this.contentEl.append(summary,details,error,footer);
     try {
       if(!this.paths.length)
-        throw new Error('Bitte mindestens einen Weblink auswählen.');
-      if(nativeDeletion(this.app).mode!==this.deletion.mode)throw Error('Die Löschmethode wurde geändert. Bitte erneut öffnen.');
+        throw new Error(uiText("ui.please-select-at-least-one-web-link"));
+      if(nativeDeletion(this.app).mode!==this.deletion.mode)throw Error(uiText("ui.the-deletion-method-has-been-changed-please-open-again"));
       const checked=[];
       for(const path of this.paths) checked.push(await vnWeblinkTrashSnapshot(this.app,path));
       if(!this.contentEl.isConnected)return;
       this.snapshots=checked;
-      summary.textContent=uiText("ui.web-link-files-to-delete-using-your", {0: (checked.length), 1: (checked.length===1?'':'en')});
+      summary.textContent=uiText("ui.web-link-files-to-delete-using-your", {0: (checked.length), 1: (checked.length===1?'':uiText('grammar.pluralSuffix.en'))});
       details.append(el('p','ovn-asset-hint',uiText("ui.this-removes-real-markdown-files-from-the")));
       const inventory=el('details','ovn-folder-scan-section');
       inventory.append(el('summary','',uiText("ui.show-files", {0: (checked.length)})));
@@ -4357,23 +4357,23 @@ class VnWeblinkTrashModal extends Modal {
       this.busy=true;confirm.disabled=true;cancel.disabled=true;error.textContent='';
       let completed=0;
       try {
-        if(nativeDeletion(this.app).mode!==this.deletion.mode)throw Error('Die Löschmethode wurde geändert. Bitte erneut öffnen.');
+        if(nativeDeletion(this.app).mode!==this.deletion.mode)throw Error(uiText("ui.the-deletion-method-has-been-changed-please-open-again"));
         // Validate the entire inventory again BEFORE the first destructive move.
         for(const snap of this.snapshots) {
           const fresh=await vnWeblinkTrashSnapshot(this.app,snap.path);
           if(fresh.file!==snap.file || fresh.text!==snap.text || fresh.stamp!==snap.stamp)
-            throw new Error(`Datei seit der Vorschau verändert: ${snap.path}`);
+            throw new Error(uiText("ui.file-changed-since-preview", [snap.path]));
         }
         for(const snap of this.snapshots) {
           // The current file may have changed while previous files were moved.
           const fresh=await vnWeblinkTrashSnapshot(this.app,snap.path);
           if(fresh.file!==snap.file || fresh.text!==snap.text || fresh.stamp!==snap.stamp)
-            throw new Error(`Datei vor dem Verschieben verändert: ${snap.path}`);
+            throw new Error(uiText("ui.file-changed-before-moving", [snap.path]));
           await deleteUserFile(this.app,snap.file,this.deletion.mode);
           completed++;
         }
         this.close();
-        new Notice(uiText("ui.web-link-files", {0: (completed), 1: (completed===1?'':'en'), 2: (this.deletion.completed)}),7000);
+        new Notice(uiText("ui.web-link-files", {0: (completed), 1: (completed===1?'':uiText('grammar.pluralSuffix.en')), 2: (this.deletion.completed)}),7000);
       }catch(err){
         const reason=err?.message||String(err);
         error.textContent=uiText("ui.moved-of", {0: (completed), 1: (this.snapshots.length), 2: (reason)});
@@ -4424,7 +4424,7 @@ class MissingLinkRepairPicker extends SuggestModal {
 function newNotePath(folderPath, name) {
   const base = String(name || '').trim();
   if (!base || /[\\/:*?"<>|\u0000-\u001f]/.test(base) || /^\.{1,2}$/.test(base) || base.endsWith('.')) {
-    throw new Error('Bitte einen gültigen Notiznamen ohne Pfad- oder Sonderzeichen eingeben.');
+    throw new Error(uiText("ui.please-enter-a-valid-notename-without-path-or-special"));
   }
   const filename = /\.md$/i.test(base) ? base : `${base}.md`;
   const folder = String(folderPath || '').replace(/^\/+|\/+$/g, '');
@@ -4499,7 +4499,7 @@ function vnSaveCollectionSource(modal,change){
     try{
       await plugin.suiteAssertCurrent?.();
       const data=plugin.store.data,collection=plugin.store.get(modal.collectionId);
-      if(!collection||collection.kind!=='collection')throw Error('Sammlung existiert nicht mehr.');
+      if(!collection||collection.kind!=='collection')throw Error(uiText("ui.the-collection-no-longer-exists"));
       const targets=[[data,'propertyFields'],[data,'trash'],[plugin.store,'lastTrashId'],[collection,'source'],[collection,'cardOrder']];
       slots=targets.map(([object,key])=>({object,key,before:JSON.stringify(object[key])}));
       try{change(plugin.store);}
@@ -4688,9 +4688,9 @@ class PropertyFilterModal extends Modal {
   }
   renderCategoryCreation(pane,tools,key) {
     if(!this.categoryDraft)return;
-    const placeholder=key==='CAT'?'Neue Hauptkategorie':'Neue Unterkategorie';
+    const placeholder=uiText(key === 'CAT' ? 'ui.new-main-category' : 'ui.new-subcategory');
     const button=el('button','cmgr-small-add',uiText("ui.new"));button.type='button';
-    button.setAttribute('aria-label',placeholder+uiText("ui.investments"));button.onclick=()=>{
+    button.setAttribute('aria-label',uiText(key === 'CAT' ? 'ui.creating-a-new-main-category' : 'ui.create-a-new-subcategory'));button.onclick=()=>{
       this.newCategoryOpen=this.newCategoryOpen===key?null:key;this.render();
       const input=this.contentEl.querySelector('.ovn-filter-new-category input');
       if(input){input.scrollIntoView({block:'nearest'});input.focus({preventScroll:true});}
@@ -4704,7 +4704,7 @@ class PropertyFilterModal extends Modal {
       try {
         const api=vnCategoryApi(this.app),value=api.addCategoryDraftValue(this.categoryDraft,key,input.value,[...this.cmCats]);
         if(key==='CAT')this.cmCats.add(value.name);
-        else this.cmSubs.set(value.id,{id:value.id,name:value.name,cat:this.cmCats.size===1?[...this.cmCats][0]:'Weitere SUB-Werte'});
+        else this.cmSubs.set(value.id,{id:value.id,name:value.name,cat:this.cmCats.size===1?[...this.cmCats][0]:uiText("ui.more-sub-values")});
         this.cmCatalog=api.categoryDraftCatalog(this.categoryDraft);delete this.newCategoryInputs[key];this.newCategoryOpen=null;
         this.syncCmChooser();this.render();
       }catch(error){this.error.textContent=error?.message||String(error);}
@@ -4790,10 +4790,10 @@ class PropertyFilterModal extends Modal {
   // An empty compact CAT/SUB selection means NO filter. It is a valid
   // selection and must remain saveable even if the previous query had values.
   // Removing it restores the ordinary manual/folder source pool.
-  async clearCategoryFilter(statusText = 'Filter entfernt.') {
+  async clearCategoryFilter(statusText = uiText("ui.filter-removed")) {
     this.savedStatus.textContent='';
     if(!await vnSaveCollectionSource(this,store=>{
-      if(collectionPropertyFilters(store.get(this.collectionId)).length&&!store.removePropertyFilter(this.collectionId))throw Error('Filter konnte nicht entfernt werden.');
+      if(collectionPropertyFilters(store.get(this.collectionId)).length&&!store.removePropertyFilter(this.collectionId))throw Error(uiText("ui.the-filter-could-not-be-removed"));
     }))return false;
     this.cmCats.clear();this.cmSubs.clear();this.conditions=[];
     this.poolMode='sources';this.render();
@@ -4827,10 +4827,10 @@ class PropertyFilterModal extends Modal {
         card.append(el('strong','ovn-filter-active-condition-heading',uiText("ui.condition", {0: (index+1)})));
         const operator=normalizeFilterOperator(rule.operator);
         if (operator !== 'no_properties') addDetail(card,uiText("ui.properties-2"),rule.property);
-        if (filterNeedsValues(operator)) { const shown=ovnFilterDisplayedValues(rule); addDetail(card,shown.length===1?uiText("ui.value"):uiText("ui.values"),shown.join(' oder ')); }
+        if (filterNeedsValues(operator)) { const shown=ovnFilterDisplayedValues(rule); addDetail(card,shown.length===1?uiText("ui.value"):uiText("ui.values"),shown.join(uiText("collections.filterOr"))); }
         addDetail(card,uiText("ui.conditions"),PROPERTY_OPERATOR_LABELS.find(([value])=>value===operator)?.[1] || operator);
         if (operator === 'not_contains' && rule.includeMissing)
-          addDetail(card,uiText("ui.missing-property"),'Ebenfalls einschließen');
+          addDetail(card,uiText("ui.missing-property"),uiText("ui.includes"));
         details.append(card);
       });
     }
@@ -4839,14 +4839,14 @@ class PropertyFilterModal extends Modal {
     if (hasSelectedValues) {
       const remove = el('button','ovn-filter-active-remove',uiText("ui.remove-the-filter"));
       remove.type='button';
-      remove.addEventListener('click',()=> new ConfirmDialog(this.app,'Filter entfernen?',
+      remove.addEventListener('click',()=> new ConfirmDialog(this.app,uiText("ui.remove-filter"),
         this.cmMode
           ? uiText("ui.remove-the-filter-from-the-collection-this", {0: (collection.name)})
           : uiText("ui.remove-the-filter-from-after-that-the", {0: (collection.name)}),
         async()=>{
           const compact=this.cmMode;
           if(await this.clearCategoryFilter()&&!compact)this.close();
-        },'Filter entfernen').open());
+        },uiText("ui.remove-filter-2")).open());
       top.append(remove);
     }
     panel.append(top,details);
@@ -5049,7 +5049,7 @@ class PropertyFilterModal extends Modal {
     if(this.cmMode && this.cmCatalog && !valid.length && !this.cmCats.size){
       // Empty CAT/SUB is a valid user action. Do not persist a synthetic
       // empty condition: it must mean the collection has no property filter.
-      await this.clearCategoryFilter('Filter aktualisiert.');
+      await this.clearCategoryFilter(uiText("ui.filter-updated"));
       return;
     }
     if(!valid.length){this.error.textContent=uiText("ui.complete-all-conditions-before-applying-the-filter");return;}
@@ -5058,7 +5058,7 @@ class PropertyFilterModal extends Modal {
       && collectionPoolMode(collection) === this.poolMode;
     if (!unchanged) {
       if(!await vnSaveCollectionSource(this,store=>{
-        if(!store.setPropertyQuery(this.collectionId,valid,this.poolMode))throw Error('Filter oder Datenbereich ist ungültig.');
+        if(!store.setPropertyQuery(this.collectionId,valid,this.poolMode))throw Error(uiText("ui.filter-or-data-area-is-invalid"));
         store.data.propertyFields=normalizePropertyFields([...valid.map(rule=>rule.property),...store.data.propertyFields]);
       }))return;
     }else if(!await vnSaveCollectionSource(this,()=>{}))return;
@@ -5203,7 +5203,7 @@ class FolderSourcesModal extends Modal {
         const input = el('input'); input.type = 'checkbox'; input.checked = source.recursive;
         input.addEventListener('change',async()=>{
           const checked=input.checked;
-          if(await vnSaveCollectionSource(this,store=>{if(!store.updateFolderSource(collection.id,source.path,checked))throw Error('Ordnerzuordnung konnte nicht geändert werden.');}))this.render();
+          if(await vnSaveCollectionSource(this,store=>{if(!store.updateFolderSource(collection.id,source.path,checked))throw Error(uiText("ui.folder-assignment-could-not-be-changed"));}))this.render();
           else input.checked=source.recursive;
         });
         scope.append(input, el('span','',uiText("ui.include-subfolders")));
@@ -5215,10 +5215,10 @@ class FolderSourcesModal extends Modal {
           uiText("ui.subfolder-excluded", {0: (excludedCount)})));
         const remove = el('button','',uiText("ui.removal")); remove.type='button';
         remove.addEventListener('click',()=>{
-          new ConfirmDialog(this.app,'Zuordnung entfernen',
+          new ConfirmDialog(this.app,uiText("ui.remove-assignment"),
             uiText("ui.remove-the-assignment-of-the-folder-to", {0: (source.path || uiText("ui.root-vault-label"))}),async()=>{
-              if(await vnSaveCollectionSource(this,store=>{if(!store.removeFolderSource(collection.id,source.path))throw Error('Ordnerzuordnung konnte nicht entfernt werden.');}))this.render();
-            },'Zuordnung entfernen').open();
+              if(await vnSaveCollectionSource(this,store=>{if(!store.removeFolderSource(collection.id,source.path))throw Error(uiText("ui.folder-assignment-could-not-be-removed"));}))this.render();
+            },uiText("ui.remove-assignment")).open();
         });
         // Keep each source readable on three distinct rows regardless of modal width.
         const actions = el('div','ovn-source-actions');
@@ -5307,7 +5307,7 @@ class FolderSourcesModal extends Modal {
       const folder = this.selectedFolder === '' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(this.selectedFolder);
       if (!(folder instanceof TFolder)) { error.textContent=uiText("ui.the-selected-folder-no-longer-exists"); return; }
       if(!await vnSaveCollectionSource(this,store=>{
-        if(!store.addFolderSource(collection.id,this.selectedFolder,this.recursive))throw Error('Ordner konnte nicht zugeordnet werden. Vault und einzelne Ordner können nicht gemeinsam zugeordnet werden. Prüfe auch, ob der Ordner bereits zugeordnet ist oder manuelle Verknüpfungen bestehen.');
+        if(!store.addFolderSource(collection.id,this.selectedFolder,this.recursive))throw Error(uiText("ui.folders-could-not-be-assigned-vault-and-individual-folders"));
       }))return;
       this.selectedFolder=null;
       this.render();
@@ -5626,7 +5626,7 @@ class NewNoteModal extends Modal {
       const folders = [root, ...this.app.vault.getAllLoadedFiles().filter(f => f instanceof TFolder && f !== root && f.parent)];
       for (const folder of folders) {
         const path = folder === root ? '' : folder.path;
-        if (!(path || 'Vault (Stammordner)').toLocaleLowerCase('de').includes(query)) continue;
+        if (!(path || uiText("ui.root-vault-label")).toLocaleLowerCase('de').includes(query)) continue;
         matches++;
         let current = folder;
         while (current instanceof TFolder) {
@@ -5723,7 +5723,7 @@ class NewNoteModal extends Modal {
       // Reading happens before the write: an unreadable/missing template must
       // never leave behind an apparently successful but empty note.
       if (this.app.vault.getAbstractFileByPath(path))
-        throw new Error('In diesem Ordner existiert bereits eine Notiz mit diesem Namen.');
+        throw new Error(uiText("ui.a-note-with-this-name-already-exists"));
       const file = await this.app.vault.create(path, content);
       if (collection && this.plugin.store.addNote(collection.id, file.path)) this.plugin.commit();
       this.close();
@@ -5741,7 +5741,7 @@ class NewNoteModal extends Modal {
       // Tab mode keeps its existing focused first-open semantics.
       if (this.plugin.store.data.noteCardOpenMode === 'modal') {
         if (!this.plugin.openNoteInModal(file, null, null, {newNote: true}))
-          throw new Error('Der integrierte Modal-Editor konnte nicht geöffnet werden.');
+          throw new Error(uiText("ui.the-integrated-modal-editor-could-not-be-opened"));
       } else {
         await this.plugin.openNote(file, true);
       }
@@ -5800,7 +5800,7 @@ class NewWeblinkModal extends NewNoteModal {
     urlLabel.append(this.urlInput, el('small','ovn-weblink-hint',uiText('collections.webLinkProtocolHint')));
     // Place URL above the existing native folder tree and preset control.
     const folderHeading = [...this.contentEl.children].find(child =>
-      child.classList?.contains('ovn-field-label') && child.textContent === 'Physischer Speicherort im Vault');
+      child.classList?.contains('vnt-note-folder-label'));
     if (folderHeading) this.contentEl.insertBefore(urlLabel,folderHeading);
     else this.contentEl.append(urlLabel);
     this.urlInput.addEventListener('keydown', event => {
@@ -5879,13 +5879,13 @@ function physicalNoteMovePath(sourcePath, folderPath) {
   if (typeof sourcePath !== 'string' || !sourcePath.toLowerCase().endsWith('.md') ||
       sourcePath.startsWith('/') || sourcePath.includes('\\') ||
       sourcePath.split('/').some(part => !part || part === '.' || part === '..'))
-    throw new Error('Ungültiger Notizpfad.');
+    throw new Error(uiText("ui.invalid-note-path"));
   if (typeof folderPath !== 'string' || folderPath.startsWith('/') ||
       folderPath.includes('\\') || (folderPath !== '' && folderPath.split('/').some(part => !part || part === '.' || part === '..')))
-    throw new Error('Ungültiger Zielordner.');
+    throw new Error(uiText("ui.invalid-destination-folder"));
   const filename = sourcePath.split('/').pop();
   const target = folderPath ? `${folderPath}/${filename}` : filename;
-  if (target === sourcePath) throw new Error('Die Notiz liegt bereits in diesem Ordner.');
+  if (target === sourcePath) throw new Error(uiText("ui.the-note-is-already-in-this-folder"));
   return target;
 }
 
@@ -6172,18 +6172,18 @@ class NoteInfoModal extends Modal {
       pathRow.append(pathLine);
       details.append(pathRow);
       const container = this.plugin.store.get(this.containerId);
-      field(uiText("ui.collection-virtual"), container ? virtualContainerPath(this.plugin.store, this.containerId) : 'Sammlung nicht mehr vorhanden');
+      field(uiText("ui.collection-virtual"), container ? virtualContainerPath(this.plugin.store, this.containerId) : uiText("ui.collection-no-longer-available"));
       if (container?.kind === 'collection') {
         const origins = matchingCardOrigins(container, file, this.app.metadataCache, vnCategoryApi(this.app));
         if (origins.folders.length) field(origins.folders.length === 1 ? uiText("ui.associated-folder") : uiText("ui.associated-folders"), origins.folders.map(path => path || uiText("ui.root-vault-location")).join(' · '));
-        if (origins.manual) field(uiText("ui.manual-assignment"), 'Manuell hinzugefügt');
+        if (origins.manual) field(uiText("ui.manual-assignment"), uiText("collections.originManual"));
         if (origins.propertyFilters.length) field(uiText("ui.property-interrogation"), cardOriginPropertyDescription(origins.propertyFilters));
         if (!origins.folders.length && !origins.manual && !origins.propertyFilters.length)
-          field(uiText("ui.origin-of-the-preview-card"), 'Derzeit nicht eindeutig ermittelbar');
+          field(uiText("ui.origin-of-the-preview-card"), uiText("ui.currently-not-clearly-determinable"));
       }
       try {
         const inventory = inspectNoteAssets(this.app, file);
-        field(uiText("ui.recognised-annexes"), inventory.cacheAvailable ? String(inventory.links.length) : 'Noch nicht ermittelbar');
+        field(uiText("ui.recognised-annexes"), inventory.cacheAvailable ? String(inventory.links.length) : uiText("ui.not-available-yet"));
         // A manually assigned cover is already part of inventory.links.
         // Identify it separately without counting the same attachment twice.
         if (inventory.cacheAvailable) {
@@ -6198,7 +6198,7 @@ class NoteInfoModal extends Modal {
               : uiText("ui.obsidian-s-link-information-is-not-yet")));
         }
       } catch (_) {
-        field(uiText("ui.recognised-annexes"), 'Noch nicht ermittelbar');
+        field(uiText("ui.recognised-annexes"), uiText("ui.not-available-yet"));
         details.append(el('p','ovn-note-info-hint',uiText("ui.could-not-check-attachments-right-now")));
       }
       this.contentEl.append(details);
@@ -6221,7 +6221,7 @@ function assetReferenceAnalysis(app, noteFile, inventory) {
   const paths = new Set(inventory.links.map(item => item.path));
   const users = new Map(inventory.links.map(item => [item.path,new Set()]));
   const unavailable = [];
-  if (!Array.isArray(notes)) return {available:false, complete:false, unavailable:['Notizindex nicht verfügbar'], users};
+  if (!Array.isArray(notes)) return {available:false, complete:false, unavailable:[uiText("ui.note-index-not-available")], users};
   for(const md of notes) {
     if(!(md instanceof TFile) || md.extension.toLowerCase() !== 'md')continue;
     let cache;
@@ -6365,10 +6365,10 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
         try {resolved=app.metadataCache.getFirstLinkpathDest(edit.resolution,noteFile.path);}catch(_){}
         if(resolved!==dest && !resolvedByRecovery(edit,entry,type,recovery,dest))edit=null;
       }
-      if(!edit || edit.old === edit.new){problems.push(`Linksyntax oder Quellposition nicht sicher: ${dest.path}`);continue;}
+      if(!edit || edit.old === edit.new){problems.push(uiText("ui.linksyntax-or-source-position-not-secure", [dest.path]));continue;}
       const key=`${edit.start}:${edit.end}`;
       if(seen.has(key)) {
-        if(seen.get(key).new!==edit.new)problems.push(`Widersprüchlicher Link: ${dest.path}`);
+        if(seen.get(key).new!==edit.new)problems.push(uiText("ui.contradictory-link", [dest.path]));
         continue;
       }
       edit.sourcePath=dest.path;
@@ -6376,22 +6376,22 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
       counts.set(dest.path,counts.get(dest.path)+1);
     }
   }
-  for(const row of assetRows)if(!counts.get(row.sourcePath))problems.push(`Keine überprüfbare Linkposition: ${row.sourcePath}`);
+  for(const row of assetRows)if(!counts.get(row.sourcePath))problems.push(uiText("ui.no-verifiable-link-position", [row.sourcePath]));
   const edits=[...seen.values()].sort((a,b)=>b.start-a.start);
-  for(let i=1;i<edits.length;i++)if(edits[i].end>edits[i-1].start)problems.push('Überlappende Linkstellen.');
+  for(let i=1;i<edits.length;i++)if(edits[i].end>edits[i-1].start)problems.push(uiText("ui.overlapping-links"));
   return {edits,counts,problems};
 }
 function applyAssetLinkEdits(text,edits) {
   let output=text;
   for(const item of edits) {
-    if(output.slice(item.start,item.end)!==item.old)throw new Error('Linkposition ist nicht mehr aktuell.');
+    if(output.slice(item.start,item.end)!==item.old)throw new Error(uiText("ui.link-position-is-no-longer-current"));
     output=output.slice(0,item.start)+item.new+output.slice(item.end);
   }
   return output;
 }
 async function assetSHA256(buffer) {
   const subtle=globalThis.crypto?.subtle;
-  if(!subtle || typeof subtle.digest!=='function')throw new Error('Sichere SHA-256-Prüfung ist in dieser Umgebung nicht verfügbar.');
+  if(!subtle || typeof subtle.digest!=='function')throw new Error(uiText("ui.secure-sha-256-testing-is-not-available-in-this"));
   const bytes=await subtle.digest('SHA-256',buffer);
   return [...new Uint8Array(bytes)].map(n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -6421,7 +6421,7 @@ function assetEditorGuard(app,notePath,text) {
   if(typeof editor?.getValue!=='function'||typeof editor?.offsetToPos!=='function'||
      typeof editor?.replaceRange!=='function'||typeof view?.save!=='function')
     return {view:null,issue:uiText("ui.the-opened-note-does-not-support-a-2")};
-  if(editor.getValue()!==text)return {view:null,issue:uiText("ui.the-note-contains-not-yet-saved-editor")};
+  if(editor.getValue()!==text)return {view:null,issue:uiText("ui.the-note-contains-not-yet-saved-editor"),retryAfterSave:true};
   return {view,issue:null};
 }
 // Allow Obsidian's debounced editor save to settle after renameFile. This is
@@ -6438,48 +6438,48 @@ async function waitForMovedNoteEditor(app,notePath,attempts=10) {
     last={text,issue:guard.issue};
     if(!guard.issue)return last;
     // Any issue other than a transient saved-text mismatch must NOT retry.
-    if(!guard.issue.startsWith('Die Notiz enthält noch nicht gespeicherte Editoränderungen.'))return last;
+    if(!guard.retryAfterSave)return last;
     if(i+1<attempts)await new Promise(resolve=>setTimeout(resolve,Math.min(130+i*70,400)));
   }
   return last;
 }
 async function prepareNoteAssetCopies(app,notePath,recovery=null,moveContext=false) {
   const note=app.vault.getAbstractFileByPath(notePath);
-  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error('Die Markdown-Notiz ist nicht mehr vorhanden.');
+  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(uiText("ui.the-markdown-note-is-no-longer-available"));
   const text=await app.vault.read(note);
   if(typeof app.fileManager?.getAvailablePathForAttachment!=='function')
-    throw new Error('Obsidians Anhangsordner-Auflösung ist nicht verfügbar.');
+    throw new Error(uiText("ui.obsidian-s-attachment-folder-resolution-is-not-available"));
   // getAvailablePathForAttachment is the canonical Obsidian attachment path.
   // getNewFileParent may follow a different rule (new notes vs attachments),
   // so do not plan with one helper and then reject it using the other.
   const nativePath=await app.fileManager.getAvailablePathForAttachment('vn-vtn-asset-check.png',note.path);
-  if(!assetPathIsSafe(nativePath))throw new Error('Obsidians Anhangsziel ist ungültig.');
+  if(!assetPathIsSafe(nativePath))throw new Error(uiText("ui.obsidian-s-attachment-target-is-invalid"));
   const nativeFolder=nativePath.includes('/')?nativePath.slice(0,nativePath.lastIndexOf('/')):'';
   const safeRecovery=recovery?.noteText===text ? recovery : null;
   const plan=planNoteAssetOrganization(app,note,undefined,null,safeRecovery,moveContext,text,nativeFolder);
   const blockers=[];
-  if(!plan.inventory.cacheAvailable)blockers.push('Die Metadaten der Notiz sind unvollständig.');
+  if(!plan.inventory.cacheAvailable)blockers.push(uiText("ui.the-metadata-of-the-note-is-incomplete"));
   // A demonstrably pre-existing broken link is not evidence that a DIFFERENT,
   // fully resolved attachment is unsafe to copy. This exception applies only
   // to an unchanged pre-move snapshot; manual organization stays strict.
   const preexistingBroken=moveContext&&safeRecovery&&plan.inventory.newlyUnresolved.length===0
     ? plan.inventory.previouslyUnresolved : [];
   if(plan.inventory.unresolved.length && (!preexistingBroken.length || plan.inventory.newlyUnresolved.length))
-    blockers.push(`${plan.inventory.unresolved.length} nicht auflösbare Referenz(en): ${plan.inventory.unresolved.slice(0,3).join(' · ')}.`);
+    blockers.push(uiText("ui.non-resolvable-reference-s", [plan.inventory.unresolved.length, plan.inventory.unresolved.slice(0,3).join(' · ')]));
   // Global index coverage is mandatory for trash, not for copying a known
   // physical source and rewriting verified link spans in THIS moved note.
   // The manual organizer preserves its existing strict full-index policy.
-  if(!plan.usage.complete&&!moveContext)blockers.push('Nicht alle Notizen sind im Verknüpfungsindex verfügbar.');
-  if(plan.targetFolder && !assetPathIsSafe(plan.targetFolder))blockers.push('Der Zielordner ist nicht sicher adressierbar.');
+  if(!plan.usage.complete&&!moveContext)blockers.push(uiText("ui.not-all-notes-are-available-in-the-link-index"));
+  if(plan.targetFolder && !assetPathIsSafe(plan.targetFolder))blockers.push(uiText("ui.the-destination-folder-cannot-be-reliably-addressed"));
   if(plan.targetFolder&&!app.vault.getAbstractFileByPath(plan.targetFolder)&&typeof app.vault.adapter?.exists==='function'&&await app.vault.adapter.exists(plan.targetFolder,false))
-    blockers.push('Ein Zielordner mit abweichender Groß-/Kleinschreibung oder ein nicht indexierter Pfad ist vorhanden.');
+    blockers.push(uiText("ui.a-destination-folder-with-a-different-upper-case-or"));
   const editorGuard=assetEditorGuard(app,note.path,text);
   const rows=plan.rows.map(row=>({...row, effective: row.operation==='keep'?'keep':row.operation==='unverified'?'skip':'copy'}));
   const copies=rows.filter(row=>row.effective==='copy');
   if(copies.length && editorGuard.issue)blockers.push(editorGuard.issue);
   for(const row of copies){
-    if(!assetPathIsSafe(row.sourcePath)||!assetPathIsSafe(row.targetPath)||row.targetPath===row.sourcePath)blockers.push(`Ungültiger Anhangspfad: ${row.sourcePath}`);
-    if(!await assetDestinationAvailable(app,row.targetPath))blockers.push(`Ziel existiert oder ist nicht sicher frei: ${row.targetPath}`);
+    if(!assetPathIsSafe(row.sourcePath)||!assetPathIsSafe(row.targetPath)||row.targetPath===row.sourcePath)blockers.push(uiText("ui.invalid-attachment-path", [row.sourcePath]));
+    if(!await assetDestinationAvailable(app,row.targetPath))blockers.push(uiText("ui.goal-exists-or-is-not-safely-free", [row.targetPath]));
   }
   const links=buildAssetLinkEdits(app,note,text,app.metadataCache.getFileCache(note),copies,safeRecovery);
   blockers.push(...links.problems);
@@ -6488,11 +6488,11 @@ async function prepareNoteAssetCopies(app,notePath,recovery=null,moveContext=fal
   const fingerprints=new Map();
   if(!blockers.length && copies.length)for(const row of copies){
     const original=app.vault.getAbstractFileByPath(row.sourcePath);
-    if(!(original instanceof TFile)||original.extension.toLowerCase()==='md') {blockers.push(`Quelle fehlt: ${row.sourcePath}`);break;}
-    if(!Number.isFinite(original.stat?.size)||original.stat.size>ASSET_COPY_LIMIT) {blockers.push(`Quelle zu groß oder ohne Größenangabe (maximal 64 MiB): ${row.sourcePath}`);break;}
+    if(!(original instanceof TFile)||original.extension.toLowerCase()==='md') {blockers.push(uiText("ui.source-missing", [row.sourcePath]));break;}
+    if(!Number.isFinite(original.stat?.size)||original.stat.size>ASSET_COPY_LIMIT) {blockers.push(uiText("ui.source-too-large-or-without-size-maximum-64-mib", [row.sourcePath]));break;}
     const before={size:original.stat.size,mtime:original.stat.mtime};
     const binary=await app.vault.readBinary(original);
-    if(binary.byteLength!==before.size || original.stat.size!==before.size || original.stat.mtime!==before.mtime) {blockers.push(`Quelle während der Prüfung verändert: ${row.sourcePath}`);break;}
+    if(binary.byteLength!==before.size || original.stat.size!==before.size || original.stat.mtime!==before.mtime) {blockers.push(uiText("ui.source-changed-during-testing", [row.sourcePath]));break;}
     const hash=await assetSHA256(binary);
     bytes.set(row.sourcePath,binary);
     originals.set(row.sourcePath,original);
@@ -6510,63 +6510,63 @@ async function applyNoteAssetCopies(app,preview) {
   const created=[];
   const result={success:false,created,error:null,linksChanged:false};
   try {
-    if(!preview || preview.blockers.length || !preview.copies.length)throw new Error('Keine freigegebene Anhangzuordnung vorhanden.');
+    if(!preview || preview.blockers.length || !preview.copies.length)throw new Error(uiText("ui.there-is-no-released-attachment-assignment"));
     // Exact fresh recheck; changes after preview always require a new preview.
     const fresh=await prepareNoteAssetCopies(app,preview.note.path,preview.recovery,preview.moveContext);
-    if(fresh.signature!==preview.signature)throw new Error('Notiz, Anhang, Verknüpfungsindex oder Ziel hat sich seit der Vorschau verändert. Bitte erneut prüfen.');
+    if(fresh.signature!==preview.signature)throw new Error(uiText("ui.note-attachment-link-index-or-destination-has-changed-since"));
     if(fresh.blockers.length)throw new Error(fresh.blockers.join(' '));
-    if(app.vault.getAbstractFileByPath(preview.note.path)!==preview.note)throw new Error('Die Notiz wurde ersetzt.');
+    if(app.vault.getAbstractFileByPath(preview.note.path)!==preview.note)throw new Error(uiText("ui.the-note-has-been-replaced"));
     const folder=preview.plan.targetFolder?app.vault.getAbstractFileByPath(preview.plan.targetFolder):app.vault.getRoot();
     if(!folder){
-      if(await app.vault.adapter.exists(preview.plan.targetFolder,false))throw new Error('Ordner für Anhänge inzwischen durch einen anderen Pfad belegt.');
+      if(await app.vault.adapter.exists(preview.plan.targetFolder,false))throw new Error(uiText("ui.folders-for-attachments-are-now-occupied-by-another-path"));
       await app.vault.createFolder(preview.plan.targetFolder);
-    }else if(!(folder instanceof TFolder))throw new Error('Das Ziel für Anhänge ist kein Ordner.');
+    }else if(!(folder instanceof TFolder))throw new Error(uiText("ui.the-goal-for-attachments-is-not-a-folder"));
     for(const row of fresh.copies){
-      if(app.vault.getAbstractFileByPath(row.sourcePath)!==preview.originals.get(row.sourcePath))throw new Error(`Quelle wurde ersetzt: ${row.sourcePath}`);
-      if(!await assetDestinationAvailable(app,row.targetPath))throw new Error(`Ziel nicht mehr frei: ${row.targetPath}`);
+      if(app.vault.getAbstractFileByPath(row.sourcePath)!==preview.originals.get(row.sourcePath))throw new Error(uiText("ui.source-has-been-replaced", [row.sourcePath]));
+      if(!await assetDestinationAvailable(app,row.targetPath))throw new Error(uiText("ui.no-longer-free", [row.targetPath]));
       // createBinary explicitly rejects a pre-existing target: never overwrite.
       const newFile=await app.vault.createBinary(row.targetPath,fresh.bytes.get(row.sourcePath));
       created.push(row.targetPath);
-      if(!(newFile instanceof TFile)||newFile.path!==row.targetPath)throw new Error(`Kopie konnte nicht überprüft werden: ${row.targetPath}`);
+      if(!(newFile instanceof TFile)||newFile.path!==row.targetPath)throw new Error(uiText("ui.copy-could-not-be-verified", [row.targetPath]));
       const check=await app.vault.readBinary(newFile);
-      if(await assetSHA256(check)!==fresh.fingerprints.get(row.sourcePath).split('/').pop())throw new Error(`Kopie stimmt nicht mit Quelle überein: ${row.targetPath}`);
+      if(await assetSHA256(check)!==fresh.fingerprints.get(row.sourcePath).split('/').pop())throw new Error(uiText("ui.copy-does-not-match-with-source", [row.targetPath]));
     }
     for(const row of fresh.copies){
       const original=app.vault.getAbstractFileByPath(row.sourcePath);
-      if(original!==preview.originals.get(row.sourcePath))throw new Error(`Quelle wurde ersetzt: ${row.sourcePath}`);
+      if(original!==preview.originals.get(row.sourcePath))throw new Error(uiText("ui.source-has-been-replaced", [row.sourcePath]));
       const current=await app.vault.readBinary(original);
       const verified=await assetSHA256(current);
-      if(verified!==fresh.fingerprints.get(row.sourcePath).split('/').pop())throw new Error(`Quelle wurde während der Kopieraktion verändert: ${row.sourcePath}`);
+      if(verified!==fresh.fingerprints.get(row.sourcePath).split('/').pop())throw new Error(uiText("ui.source-was-changed-during-the-copy-action", [row.sourcePath]));
     }
     const editorState=assetEditorGuard(app,preview.note.path,fresh.text);
     if(editorState.issue)throw new Error(editorState.issue);
-    if(editorState.view!==preview.editorView)throw new Error('Der Editorzustand wurde seit der Vorschau geändert.');
+    if(editorState.view!==preview.editorView)throw new Error(uiText("ui.the-editor-state-has-been-changed-since-the-preview"));
     if(editorState.view){
       // Guard every span against the live CodeMirror document; a direct
       // Vault.process call would race an open Editor's debounced save.
       const editor=editorState.view.editor;
       const expected=applyAssetLinkEdits(fresh.text,fresh.edits);
       if(await app.vault.read(preview.note)!==fresh.text||editor.getValue()!==fresh.text)
-        throw new Error('Die Notiz wurde vor der Editor-Aktualisierung verändert.');
+        throw new Error(uiText("ui.the-note-was-changed-before-the-editor-update"));
       for(const edit of fresh.edits){
         if(editor.getValue().slice(edit.start,edit.end)!==edit.old)
-          throw new Error('Eine Editor-Linkstelle hat sich verändert.');
+          throw new Error(uiText("ui.an-editor-link-has-changed"));
         editor.replaceRange(edit.new,editor.offsetToPos(edit.start),editor.offsetToPos(edit.end));
       }
       // Obsidian and editor plugins may normalize EOLs or the final newline
       // while replaceRange updates the document. Accept ONLY that documented
       // representation difference; any changed Markdown content still fails.
       if(!sameCoverEditorContent(editor.getValue(),expected))
-        throw new Error('Die Editor-Aktualisierung konnte nicht verifiziert werden.');
+        throw new Error(uiText("ui.the-editor-update-could-not-be-verified"));
       await editorState.view.save();
       const saved=await app.vault.read(preview.note);
       if(!sameCoverEditorContent(saved,expected) ||
          !sameCoverEditorContent(editor.getValue(),saved))
-        throw new Error('Die Editor-Änderung wurde nicht zuverlässig gespeichert.');
+        throw new Error(uiText("ui.the-editor-change-was-not-reliably-saved"));
     }else{
-      if(typeof app.vault.process!=='function')throw new Error('Atomare Notizänderung wird nicht unterstützt.');
+      if(typeof app.vault.process!=='function')throw new Error(uiText("ui.atomic-note-change-is-not-supported"));
       await app.vault.process(preview.note,current=>{
-        if(current!==fresh.text)throw new Error('Notiz wurde nach der Vorschau verändert; Links nicht überschrieben.');
+        if(current!==fresh.text)throw new Error(uiText("ui.note-changed-after-preview-links-not-overwritten"));
         return applyAssetLinkEdits(current,fresh.edits);
       });
     }
@@ -6625,17 +6625,17 @@ class NoteAssetsOrganizationModal extends Modal {
         for(const issue of model.blockers)this.contentEl.append(el('p','ovn-form-error',issue));
       }else if(!model.copies.length)this.contentEl.append(el('p','ovn-asset-muted',uiText("ui.no-copies-are-required")));
       else this.contentEl.append(el('p','ovn-asset-hint',
-        uiText("ui.exactly-checked-link-location-s-after-copying", {0: (model.copies.length), 1: (model.copies.length===1?'neuer Anhang':'neue Anhänge'), 2: (model.edits.length)})));
+        uiText("ui.exactly-checked-link-location-s-after-copying", {0: (model.copies.length), 1: (model.copies.length===1?uiText("ui.new-attachment"):uiText("ui.new-attachments")), 2: (model.edits.length)})));
     }
     if(this.result){
       const success=this.result.success;
       this.contentEl.append(el('h4','',success?uiText("ui.execution-completed"):uiText("ui.execution-not-complete")));
       this.contentEl.append(el('p',success?'ovn-asset-summary':'ovn-form-error',success?
-        uiText("ui.copied", {0: (this.result.created.length), 1: (this.result.created.length===1?'Anhang':'Anhänge')})+
+        uiText("ui.copied", {0: (this.result.created.length), 1: (this.result.created.length===1?uiText("ui.attachment"):uiText("ui.attachments"))})+
         (this.oldNotePath?uiText("ui.old-originals-in-the-trash-keep-as", {0: (this.result.cleanup?.trashed.length||0), 1: (this.result.cleanup?.retained.length||0)}):uiText("ui.originals-unchanged")):
         this.result.error));
       if(this.result.created.length)this.contentEl.append(el('p','ovn-asset-path',
-        uiText("ui.copies-created", {0: (success?'mit aktualisierten Links':'ggf. ohne Linkumstellung; bitte prüfen'), 1: (this.result.created.join(' · '))})));
+        uiText("ui.copies-created", {0: (success?'mit aktualisierten Links':uiText("ui.if-necessary-without-link-change-please-check")), 1: (this.result.created.join(' · '))})));
       if(this.result.cleanup?.retained.length)for(const row of this.result.cleanup.retained)
         this.contentEl.append(el('p','ovn-asset-hint',uiText("ui.keep-old-original", {0: (row.path), 1: (row.reason)})));
       if(this.result.excludedOriginals?.length)for(const row of this.result.excludedOriginals)
@@ -6753,7 +6753,7 @@ function folderScanCacheSignature(cache) {
   return hash>>>0;
 }
 function folderScanCancelled() {
-  const err = new Error('Ordnerprüfung abgebrochen.');
+  const err = new Error(uiText("ui.folder-check-canceled"));
   err.code = 'VN_FOLDER_SCAN_CANCELLED';
   return err;
 }
@@ -6771,9 +6771,9 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
     }
   };
   const folder = folderPath === '' ? app.vault.getRoot() : app.vault.getAbstractFileByPath(folderPath);
-  if (!(folder instanceof TFolder) || (folderPath !== '' && folder.path !== folderPath)) throw new Error('Der ausgewählte reale Ordner existiert nicht mehr.');
+  if (!(folder instanceof TFolder) || (folderPath !== '' && folder.path !== folderPath)) throw new Error(uiText("ui.the-selected-real-folder-no-longer-exists"));
   const notes = app.vault.getMarkdownFiles();
-  if (!Array.isArray(notes)) throw new Error('Der Markdown-Notizindex ist nicht verfügbar.');
+  if (!Array.isArray(notes)) throw new Error(uiText("ui.the-markdown-note-index-is-not-available"));
   const markdown = notes.filter(f => f instanceof TFile && f.extension.toLowerCase() === 'md');
   const noteSnapshots = markdown.map(folderScanSnapshot);
   // Capture the folder inventory BEFORE indexing notes, so mutations in either
@@ -7275,7 +7275,7 @@ function folderCleanupSafeTargetPath(folder,name){return folder?`${folder}/${nam
 // Text files with Canvas file nodes are a real exception to Markdown's link
 // index. A matching Canvas reference is a reason to RETAIN, not to trash.
 async function folderCleanupCanvasUsage(app,items) {
-  if(typeof app.vault.getFiles!=='function')return {found:new Set(),errors:['Die Canvas-Dateiliste ist nicht verfügbar.']};
+  if(typeof app.vault.getFiles!=='function')return {found:new Set(),errors:[uiText("ui.the-canvas-file-list-is-not-available")]};
   const found=new Set(),errors=[];
   const candidates=new Map();
   for(const row of items){
@@ -7285,10 +7285,10 @@ async function folderCleanupCanvasUsage(app,items) {
   }
   for(const f of app.vault.getFiles?.()||[]){
     if(!(f instanceof TFile) || f.extension.toLowerCase()!=='canvas')continue;
-    if(!Number.isFinite(f.stat?.size)||f.stat.size>4*1024*1024){errors.push(`Canvas-Datei nicht prüfbar: ${f.path}`);continue;}
+    if(!Number.isFinite(f.stat?.size)||f.stat.size>4*1024*1024){errors.push(uiText("ui.canvas-file-not-verifiable", [f.path]));continue;}
     let nodes;
     try {const raw=await app.vault.read(f);nodes=JSON.parse(raw).nodes;if(!Array.isArray(nodes))throw Error('Invalid nodes');}
-    catch(_){errors.push(`Canvas-Datei nicht prüfbar: ${f.path}`);continue;}
+    catch(_){errors.push(uiText("ui.canvas-file-not-verifiable", [f.path]));continue;}
     for(const node of nodes){
       for(const raw of [node?.file,node?.text,node?.background]){
         if(typeof raw!=='string')continue;
@@ -7303,14 +7303,14 @@ async function folderCleanupCanvasUsage(app,items) {
 }
 async function folderCleanupDirtyEditors(app, equal=(a,b)=>a===b) {
   const leaves=app.workspace?.getLeavesOfType?.('markdown');
-  if(!Array.isArray(leaves))return ['Geöffnete Notizen können nicht auf ungespeicherte Änderungen geprüft werden.'];
+  if(!Array.isArray(leaves))return [uiText("ui.opened-notes-cannot-be-checked-for-unstored-changes")];
   const warnings=[];
   for(const leaf of leaves){
     const view=leaf?.view, file=view?.file;
     if(!(file instanceof TFile)||file.extension.toLowerCase()!=='md')continue;
     if(typeof view?.editor?.getValue!=='function')continue;
-    try {if(!equal(view.editor.getValue(),await app.vault.read(file)))warnings.push(`Ungespeicherte Änderungen in ${file.path}`);}
-    catch(_) {warnings.push(`Offene Notiz nicht prüfbar: ${file.path}`);}
+    try {if(!equal(view.editor.getValue(),await app.vault.read(file)))warnings.push(uiText("ui.unstored-changes-in", [file.path]));}
+    catch(_) {warnings.push(uiText("ui.open-note-not-auditable", [file.path]));}
   }
   return warnings;
 }
@@ -7319,11 +7319,11 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
   const files=scan.attachments.map(item=>({...item,snapshot:null,canvasUsed:false,eligible:folderCleanupIsAttachment(item)}));
   const fileObjects=new Map();
   const blockers=[];
-  if(scan.scanCoverage.stale)blockers.push('Dateien oder Verweise wurden während der Prüfung verändert.');
+  if(scan.scanCoverage.stale)blockers.push(uiText("ui.files-or-references-were-changed-during-the-exam"));
   if(!scan.scanCoverage.metadataComplete || scan.scanCoverage.unclassifiableLinkCount)
-    blockers.push('Die Notizverweise können nicht vollständig geprüft werden.');
-  if(typeof app.vault.trash!=='function')blockers.push('Die wiederherstellbare Papierkorb-Funktion ist nicht verfügbar.');
-  if(typeof app.vault.process!=='function')blockers.push('Die sichere Schreibfunktion für geschlossene Notizen ist nicht verfügbar.');
+    blockers.push(uiText("ui.note-references-cannot-be-fully-verified"));
+  if(typeof app.vault.trash!=='function')blockers.push(uiText("ui.the-recoverable-trash-function-is-not-available"));
+  if(typeof app.vault.process!=='function')blockers.push(uiText("ui.the-secure-write-function-for-closed-notes-is-not"));
   blockers.push(...await folderCleanupDirtyEditors(app));
   const canvas=await folderCleanupCanvasUsage(app,files);
   blockers.push(...canvas.errors);
@@ -7339,18 +7339,18 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
   const reserved=new Set();
   const noteLinks=new Map();
   try {
-    if(used.length && typeof app.vault.getConfig!=='function')throw new Error('Die Anhangsordner-Einstellung ist nicht verfügbar.');
-    if(used.length && typeof app.vault.createBinary!=='function')throw new Error('Kopieren von Anhängen wird nicht unterstützt.');
+    if(used.length && typeof app.vault.getConfig!=='function')throw new Error(uiText("ui.the-attachments-setting-is-not-available"));
+    if(used.length && typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
     for(const row of used){
       const source=app.vault.getAbstractFileByPath(row.sourcePath);
-      if(!(source instanceof TFile))throw new Error(`Die Datei fehlt: ${row.sourcePath}`);
+      if(!(source instanceof TFile))throw new Error(uiText("ui.the-file-is-missing", [row.sourcePath]));
       originals.set(row.sourcePath,source);
       if(!Number.isFinite(source.stat?.size) || source.stat.size>ASSET_COPY_LIMIT)
-        throw new Error(`Datei zu groß oder ohne Größenangabe (maximal 64 MiB): ${row.sourcePath}`);
+        throw new Error(uiText("ui.file-too-large-or-without-size-maximum-64-mib", [row.sourcePath]));
       const before=folderScanSnapshot(source);
       const bytes=await app.vault.readBinary(source);
       if(bytes.byteLength!==source.stat.size || folderScanSnapshot(source)!==before)
-        throw new Error(`Datei wurde während der Prüfung verändert: ${row.sourcePath}`);
+        throw new Error(uiText("ui.file-was-changed-during-the-check", [row.sourcePath]));
       fingerprints.set(row.sourcePath,`${before}/${await assetSHA256(bytes)}`);
       const destinations=new Set();
       for(const notePath of row.referencedBy){
@@ -7361,7 +7361,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
             const name=source.name,dot=name.lastIndexOf('.'),stem=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
             let suffix=1;
             while(reserved.has(folderScanComparableName(target)) || !await assetDestinationAvailable(app,target)){
-              if(++suffix>999)throw new Error(`Kein freier Dateiname im Zielordner ${dir||'Vault'} verfügbar.`);
+              if(++suffix>999)throw new Error(uiText("ui.no-free-filename-available-in-the-destination-folder", [dir||'Vault']));
               target=folderCleanupSafeTargetPath(dir,`${stem}-${suffix}${ext}`);
             }
             reserved.add(folderScanComparableName(target));
@@ -7375,7 +7375,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
     }
     for(const [notePath,rows] of noteLinks){
       const note=app.vault.getAbstractFileByPath(notePath);
-      if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(`Notiz nicht gefunden: ${notePath}`);
+      if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(uiText("ui.note-not-found", [notePath]));
       const text=await app.vault.read(note);
       const editor=assetEditorGuard(app,notePath,text);
       if(editor.issue)throw new Error(`${notePath}: ${editor.issue}`);
@@ -7384,7 +7384,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
       if(linked.problems.length)throw new Error(`${notePath}: ${linked.problems.join(' ')}`);
       notes.push({path:notePath,text,edits:linked.edits,view:editor.view,file:note});
     }
-  }catch(e){blockers.push(`Verwendete Anhänge können nicht sicher umgeordnet werden: ${e?.message||e}`);}
+  }catch(e){blockers.push(uiText("ui.appendices-used-cannot-be-reclassified-safely", [e?.message||e]));}
   // A preview never creates a folder and never changes a note.
   const model={folderPath,recursive,scan,files,copies,notes,fingerprints,originals,fileObjects,blockers};
   model.signature=folderCleanupPreviewSignature(model);
@@ -7396,9 +7396,9 @@ async function folderCleanupEnsureFolder(app,path) {
   for(const part of parts){
     dir=dir?`${dir}/${part}`:part;
     const node=app.vault.getAbstractFileByPath(dir);
-    if(node && !(node instanceof TFolder))throw new Error(`Ein Zielordner ist durch eine Datei belegt: ${dir}`);
+    if(node && !(node instanceof TFolder))throw new Error(uiText("ui.a-destination-folder-is-occupied-by-a-file", [dir]));
     if(!node){
-      if(await app.vault.adapter.exists(dir,false))throw new Error(`Zielordner nicht sicher frei: ${dir}`);
+      if(await app.vault.adapter.exists(dir,false))throw new Error(uiText("ui.destination-folder-not-safely-free", [dir]));
       await app.vault.createFolder(dir);
     }
   }
@@ -7413,49 +7413,49 @@ async function folderCleanupTrash(app,file){
 async function applyFolderCleanup(app,preview,selectedPaths) {
   const result={copied:[],notesChanged:[],trashed:[],retained:[],errors:[],success:false};
   const selected=new Set(selectedPaths||[]);
-  if(!preview||!Array.isArray(selectedPaths))return {...result,errors:['Keine bestätigte Auswahl.']};
+  if(!preview||!Array.isArray(selectedPaths))return {...result,errors:[uiText("ui.no-confirmed-selection")]};
   if([...selected].some(x=>!preview.files.some(row=>row.sourcePath===x&&row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible)))
-    return {...result,errors:['Ungültige Dateiauswahl; es wurde nichts verändert.']};
+    return {...result,errors:[uiText("ui.invalid-file-selection-nothing-has-been-changed")]};
   try {
     const fresh=await prepareFolderCleanup(app,preview.folderPath,preview.recursive);
     if(preview.signature!==fresh.signature || fresh.blockers.length)
-      throw new Error('Seit der Vorschau hat sich die Prüfung verändert oder eine Sicherheitsprüfung ist fehlgeschlagen. Bitte neu vorbereiten.');
+      throw new Error(uiText("ui.since-the-preview-the-audit-has-changed-or-a"));
     if(!fresh.copies.length && !selected.size)return {...result,success:true};
     // Copy ALL assets and verify SHA-256 before editing ANY notes.
     for(const row of fresh.copies){
       const source=app.vault.getAbstractFileByPath(row.sourcePath);
-      if(source!==fresh.originals.get(row.sourcePath))throw new Error(`Quelle wurde ersetzt: ${row.sourcePath}`);
+      if(source!==fresh.originals.get(row.sourcePath))throw new Error(uiText("ui.source-has-been-replaced", [row.sourcePath]));
       const before=folderScanSnapshot(source),data=await app.vault.readBinary(source);
       const expected=fresh.fingerprints.get(row.sourcePath);
-      if(`${before}/${await assetSHA256(data)}`!==expected)throw new Error(`Quelle wurde verändert: ${row.sourcePath}`);
+      if(`${before}/${await assetSHA256(data)}`!==expected)throw new Error(uiText("ui.source-changed", [row.sourcePath]));
       await folderCleanupEnsureFolder(app,row.folder);
-      if(!await assetDestinationAvailable(app,row.targetPath))throw new Error(`Ziel nicht mehr frei: ${row.targetPath}`);
+      if(!await assetDestinationAvailable(app,row.targetPath))throw new Error(uiText("ui.no-longer-free", [row.targetPath]));
       const created=await app.vault.createBinary(row.targetPath,data);
       result.copied.push(row.targetPath);
       if(!(created instanceof TFile)||created.path!==row.targetPath || await assetSHA256(await app.vault.readBinary(created))!==expected.split('/').pop())
-        throw new Error(`Die Kopie konnte nicht überprüft werden: ${row.targetPath}`);
+        throw new Error(uiText("ui.the-copy-could-not-be-verified", [row.targetPath]));
     }
     for(const n of fresh.notes){
       const note=app.vault.getAbstractFileByPath(n.path);
-      if(note!==n.file||await app.vault.read(note)!==n.text)throw new Error(`Notiz verändert: ${n.path}`);
+      if(note!==n.file||await app.vault.read(note)!==n.text)throw new Error(uiText("ui.note-modified", [n.path]));
       const guard=assetEditorGuard(app,n.path,n.text);
-      if(guard.issue||guard.view!==n.view)throw new Error(`Editorzustand verändert: ${n.path}`);
+      if(guard.issue||guard.view!==n.view)throw new Error(uiText("ui.editor-status-changed", [n.path]));
       const expected=applyAssetLinkEdits(n.text,n.edits);
       if(guard.view){
         const editor=guard.view.editor;
         for(const edit of n.edits){
-          if(editor.getValue().slice(edit.start,edit.end)!==edit.old)throw new Error(`Linkposition verändert: ${n.path}`);
+          if(editor.getValue().slice(edit.start,edit.end)!==edit.old)throw new Error(uiText("ui.link-position-changed", [n.path]));
           editor.replaceRange(edit.new,editor.offsetToPos(edit.start),editor.offsetToPos(edit.end));
         }
-        if(editor.getValue()!==expected)throw new Error(`Editor-Kontrolle fehlgeschlagen: ${n.path}`);
+        if(editor.getValue()!==expected)throw new Error(uiText("ui.editor-control-failed", [n.path]));
         await guard.view.save();
       }else{
         await app.vault.process(note,current=>{
-          if(current!==n.text)throw new Error(`Notiz verändert: ${n.path}`);
+          if(current!==n.text)throw new Error(uiText("ui.note-modified", [n.path]));
           return applyAssetLinkEdits(current,n.edits);
         });
       }
-      if(await app.vault.read(note)!==expected)throw new Error(`Linkänderung nicht gespeichert: ${n.path}`);
+      if(await app.vault.read(note)!==expected)throw new Error(uiText("ui.link-change-not-saved", [n.path]));
       result.notesChanged.push(n.path);
     }
     // Recheck reference index before any originals are removed. A metadata
@@ -7521,7 +7521,7 @@ class FolderCleanupModal extends Modal {
       if(r.retained.length)this.contentEl.append(el('p','ovn-asset-hint',uiText("ui.original-files-have-not-been-removed-for", {0: (r.retained.length)})));
       const details=el('details','ovn-folder-scan-section');details.append(el('summary','',uiText("ui.view-all-executed-and-deferred-files")));
       const list=el('div','ovn-folder-scan-section-body');
-      for(const [label,files] of [['Kopiert',r.copied],['Papierkorb',r.trashed],['Nicht entfernt',r.retained]])
+      for(const [label,files] of [[uiText("ui.copied-2"),r.copied],[uiText("ui.trash"),r.trashed],[uiText("ui.not-removed"),r.retained]])
         for(const path of files)list.append(el('div','ovn-asset-row ovn-asset-path',`${label}: ${path}`));
       details.append(list);this.contentEl.append(details);
     } else if(this.preview){
@@ -7610,7 +7610,7 @@ class NoteAssetsInspectionModal extends Modal {
     this.contentEl.append(el('div','ovn-field-label',uiText("ui.note")),el('div','ovn-asset-path',file.path));
     this.contentEl.append(el('div','ovn-field-label',uiText("ui.attachments-folder")),el('div','ovn-asset-path',state.folderPath));
     this.contentEl.append(el('p','ovn-asset-summary',state.folderExists
-      ? uiText("ui.folder-present-in-the-folder", {0: (state.folderAssetCount), 1: (state.folderAssetCount===1?'Anhang':'Anhänge')})
+      ? uiText("ui.folder-present-in-the-folder", {0: (state.folderAssetCount), 1: (state.folderAssetCount===1?uiText("ui.attachment"):uiText("ui.attachments"))})
       : uiText("ui.folder-not-yet-available-it-is-not")));
     if(!state.cacheAvailable) this.contentEl.append(el('p','ovn-form-error',uiText("ui.obsidian-s-metadata-for-this-note-is")));
     if(state.unresolved.length) {
@@ -7627,10 +7627,10 @@ class NoteAssetsInspectionModal extends Modal {
     this.contentEl.append(el('h4','',uiText("ui.attachments-assignment-and-preview")));
     if(!plan.usage.available) this.contentEl.append(el('p','ovn-form-error',uiText("ui.other-notes-could-not-be-checked-the")));
     else if(!plan.usage.complete) this.contentEl.append(el('p','ovn-form-error',
-      uiText("ui.the-link-data-of-note-is-not", {0: (plan.usage.unavailable.length), 1: (plan.usage.unavailable.length===1?'':'en')})));
+      uiText("ui.the-link-data-of-note-is-not", {0: (plan.usage.unavailable.length), 1: (plan.usage.unavailable.length===1?'':uiText('grammar.pluralSuffix.en'))})));
     const proposals=el('div','ovn-asset-list ovn-asset-plan-list');
-    const captions={keep:'Bereits richtig abgelegt; keine Aktion nötig',move:'Verschieben vorgeschlagen; sichere Ausführung kopiert zunächst',
-      copy:'Kopieren (auch von anderen Notizen verwendet)',unverified:'Noch nicht sicher zuordenbar'};
+    const captions={keep:uiText("ui.already-filed-correctly-no-action-required"),move:uiText("ui.move-proposed-safe-execution-copied-first"),
+      copy:uiText("ui.copying-also-used-by-other-notes"),unverified:uiText("ui.not-yet-securely-attributable")};
     for(const row of plan.rows) {
       const line=el('div','ovn-asset-row');
       line.append(el('div','ovn-asset-path',row.sourcePath),
@@ -7638,7 +7638,7 @@ class NoteAssetsInspectionModal extends Modal {
         el('small','ovn-asset-status ovn-asset-operation',captions[row.operation]));
       if(row.targetPath!==row.sourcePath)line.append(el('div','ovn-asset-target',uiText("ui.proposed", {0: (row.targetPath)})));
       if(row.sharedWith.length)line.append(el('small','ovn-asset-status',
-        uiText("ui.more-note", {0: (row.sharedWith.length), 1: (row.sharedWith.length===1?'':'en'), 2: (row.sharedWith.slice(0,3).join(' · ')), 3: (row.sharedWith.length>3?' …':'')})));
+        uiText("ui.more-note", {0: (row.sharedWith.length), 1: (row.sharedWith.length===1?'':uiText('grammar.pluralSuffix.en')), 2: (row.sharedWith.slice(0,3).join(' · ')), 3: (row.sharedWith.length>3?' …':'')})));
       if(row.needsLinkUpdate || row.operation==='move')line.append(el('small','ovn-asset-status',
         uiText("ui.in-the-case-of-safe-execution-a")));
       proposals.append(line);
@@ -7824,7 +7824,7 @@ class MoveNoteFileModal extends Modal {
       form.fields.hidden=true;form.opener.setAttribute('aria-expanded','false');form.input.value='';
       form.status.textContent=uiText("ui.folder-created-and-selected-as-destination", {0: (path)});
     }catch(error){
-      form.status.textContent=uiText("ui.could-not-create-folder", {0: (error?.message||'Unbekannter Fehler')});
+      form.status.textContent=uiText("ui.could-not-create-folder", {0: (error?.message||uiText("ui.unknown-error"))});
     }finally{form.busy=false;form.create.disabled=false;form.opener.disabled=false;}
   }
 
@@ -7965,8 +7965,8 @@ class MoveNoteFileModal extends Modal {
 async function previewPhysicalNoteMoves(app, sourceEntries, folderPath) {
   const root=app.vault.getRoot();
   const folder=folderPath===''?root:app.vault.getAbstractFileByPath(folderPath);
-  if(!(folder instanceof TFolder))throw new Error('Der ausgewählte Zielordner ist nicht mehr vorhanden.');
-  if(typeof app.vault.adapter?.exists!=='function')throw new Error('Der Zielpfad kann nicht zuverlässig geprüft werden.');
+  if(!(folder instanceof TFolder))throw new Error(uiText("ui.the-selected-destination-folder-is-no-longer-available"));
+  if(typeof app.vault.adapter?.exists!=='function')throw new Error(uiText("ui.the-destination-path-cannot-be-reliably-checked"));
   const unique=new Set();
   const rows=[];
   for(const entry of sourceEntries){
@@ -7988,35 +7988,35 @@ async function previewPhysicalNoteMoves(app, sourceEntries, folderPath) {
     names.get(key).push(row);
   }
   for(const group of names.values())if(group.length>1)for(const row of group){
-    row.status='skip';row.reason='Mehrere ausgewählte Notizen haben denselben Zielnamen.';
+    row.status='skip';row.reason=uiText("ui.several-selected-notes-have-the-same-target-name");
   }
   for(const row of rows){
     if(row.status!=='ready')continue;
     const file=app.vault.getAbstractFileByPath(row.sourcePath);
     if(!(file instanceof TFile)||file!==row.file||file.path!==row.sourcePath||file.extension.toLowerCase()!=='md'){
-      row.status='skip';row.reason='Quelldatei fehlt oder wurde zwischenzeitlich verändert.';continue;
+      row.status='skip';row.reason=uiText("ui.source-file-is-missing-or-has-been-changed-in");continue;
     }
     if((folder.children||[]).some(child=>child.name.toLocaleLowerCase()===file.name.toLocaleLowerCase()) ||
        app.vault.getAbstractFileByPath(row.targetPath)){
-      row.status='skip';row.reason='Im Zielordner existiert bereits eine gleichnamige Notiz.';continue;
+      row.status='skip';row.reason=uiText("ui.in-the-destination-folder-already-exists-a-note-of");continue;
     }
     try {
       const exists=await app.vault.adapter.exists(row.targetPath);
       // A file, source mapping or folder change while awaiting the filesystem
       // makes this row unsafe; do not keep a stale positive preview.
-      if(exists){row.status='skip';row.reason='Der Zieldateipfad ist bereits belegt.';}
+      if(exists){row.status='skip';row.reason=uiText("ui.the-destination-file-path-is-already-occupied");}
       else if(app.vault.getAbstractFileByPath(row.sourcePath)!==file||file.path!==row.sourcePath ||
               (folderPath===''?app.vault.getRoot():app.vault.getAbstractFileByPath(folderPath))!==folder ||
               (folder.children||[]).some(child=>child.name.toLocaleLowerCase()===file.name.toLocaleLowerCase())){
-        row.status='skip';row.reason='Notiz oder Zielordner hat sich während der Prüfung verändert.';
+        row.status='skip';row.reason=uiText("ui.note-or-destination-folder-has-changed-during-the-exam");
       }
-    } catch(error){row.status='skip';row.reason='Der Zielpfad konnte nicht zuverlässig geprüft werden.';}
+    } catch(error){row.status='skip';row.reason=uiText("ui.could-not-reliably-verify-the-destination-path");}
   }
   return {folderPath,folder,rows,ready:rows.filter(row=>row.status==='ready').length};
 }
 
 async function applyPhysicalNoteMovePreview(app,plugin,preview) {
-  if(!preview||!Array.isArray(preview.rows))throw new Error('Keine gültige Verschiebungsvorschau.');
+  if(!preview||!Array.isArray(preview.rows))throw new Error(uiText("ui.no-valid-shift-preview"));
   const results=[];
   let moved=0;
   for(const row of preview.rows){
@@ -8028,43 +8028,43 @@ async function applyPhysicalNoteMovePreview(app,plugin,preview) {
     const file=app.vault.getAbstractFileByPath(row.sourcePath);
     const folder=preview.folderPath===''?app.vault.getRoot():app.vault.getAbstractFileByPath(preview.folderPath);
     if(!(file instanceof TFile)||file!==row.file||file.path!==row.sourcePath||file.extension.toLowerCase()!=='md'){
-      result.status='skip';result.reason='Quelldatei zwischen Vorschau und Durchführung verändert.';continue;
+      result.status='skip';result.reason=uiText("ui.source-file-between-preview-and-execution-changed");continue;
     }
     if(!(folder instanceof TFolder)||folder!==preview.folder){
-      result.status='skip';result.reason='Zielordner zwischenzeitlich verändert oder entfernt.';continue;
+      result.status='skip';result.reason=uiText("ui.destination-folder-temporarily-changed-or-removed");continue;
     }
     // Collision check is repeated immediately before every write, including
     // case-insensitive collisions and unindexed filesystem entries.
     if((folder.children||[]).some(child=>child.name.toLocaleLowerCase()===file.name.toLocaleLowerCase()) ||
         app.vault.getAbstractFileByPath(row.targetPath)){
-      result.status='skip';result.reason='Zieldatei inzwischen vorhanden.';continue;
+      result.status='skip';result.reason=uiText("ui.the-target-file-is-now-available");continue;
     }
     let exists;
     try {exists=await app.vault.adapter.exists(row.targetPath);}
-    catch(error){result.status='skip';result.reason='Ziel konnte nicht erneut geprüft werden.';continue;}
-    if(exists){result.status='skip';result.reason='Zieldatei inzwischen auf der Festplatte vorhanden.';continue;}
+    catch(error){result.status='skip';result.reason=uiText("ui.target-could-not-be-re-examined");continue;}
+    if(exists){result.status='skip';result.reason=uiText("ui.the-destination-file-is-now-available-on-the-hard");continue;}
     if(app.vault.getAbstractFileByPath(row.sourcePath)!==file||file.path!==row.sourcePath||
         (preview.folderPath===''?app.vault.getRoot():app.vault.getAbstractFileByPath(preview.folderPath))!==folder ||
         (folder.children||[]).some(child=>child.name.toLocaleLowerCase()===file.name.toLocaleLowerCase())){
-      result.status='skip';result.reason='Notiz oder Zielordner während der Prüfung verändert.';continue;
+      result.status='skip';result.reason=uiText("ui.note-or-destination-folder-changed-during-the-exam");continue;
     }
     if(Object.hasOwn(row,'noteContentAtPreview')){
       try{
         if(await app.vault.read(file)!==row.noteContentAtPreview){
-          result.status='skip';result.reason='Notizinhalt seit der Vorschau verändert. Bitte erneut prüfen.';continue;
+          result.status='skip';result.reason=uiText("ui.note-content-changed-since-the-preview-please-check-again");continue;
         }
-      }catch(_){result.status='skip';result.reason='Quelldatei kann nicht mehr sicher gelesen werden.';continue;}
+      }catch(_){result.status='skip';result.reason=uiText("ui.source-file-can-no-longer-be-safely-read");continue;}
     }
     // Preview was made from a saved note. Do not move first and then discover
     // that its open editor had unsaved changes: block BEFORE any mutation.
     if(Object.hasOwn(row,'noteContentAtPreview')){
       const guard=assetEditorGuard(app,row.sourcePath,row.noteContentAtPreview);
       if(guard.issue){
-        result.status='skip';result.reason='Die Notiz enthält noch ungespeicherte oder nicht sicher prüfbare Editoränderungen. Bitte speichern und erneut prüfen.';continue;
+        result.status='skip';result.reason=uiText("ui.the-note-contains-unsaved-or-uncertainly-verifiable-editor-changes");continue;
       }
     }
     if(typeof app.fileManager?.renameFile!=='function'){
-      result.reason='Obsidian kann derzeit keine Notizen verschieben.';continue;
+      result.reason=uiText("ui.obsidian-cannot-move-notes-right-now");continue;
     }
     let moveError=null;
     try {await app.fileManager.renameFile(file,row.targetPath);}
@@ -8074,10 +8074,10 @@ async function applyPhysicalNoteMovePreview(app,plugin,preview) {
     if(confirmed){
       if(plugin.store.renameVaultPath(row.sourcePath,row.targetPath,false))plugin.commit();
       result.status=moveError?'warning':'moved';
-      result.reason=moveError?'Notiz verschoben; Obsidian meldete anschließend einen Fehler. Interne Links prüfen.':'';
+      result.reason=moveError?uiText("ui.note-moved-obsidian-subsequently-reported-an-error-check-internal"):'';
       moved++;
     }else{
-      result.reason=moveError?'Verschiebung fehlgeschlagen. Notiz und Berechtigungen prüfen.':'Verschiebung konnte nicht bestätigt werden; bitte Pfade überprüfen.';
+      result.reason=moveError?uiText("ui.moving-failed-check-note-and-permissions"):uiText("ui.shift-could-not-be-confirmed-please-check-paths");
     }
   }
   if(moved){plugin.previews.clear();plugin.scheduleFolderRefresh();}
@@ -8132,7 +8132,7 @@ async function applyMovedNoteAssetCopies(app,notePath,initialPreview) {
   for(let attempt=0;attempt<4;attempt++){
     const outcome=await applyNoteAssetCopies(app,preview);
     if(outcome.success||outcome.created.length||
-       outcome.error!=='Notiz, Anhang, Verknüpfungsindex oder Ziel hat sich seit der Vorschau verändert. Bitte erneut prüfen.' || attempt===3)
+       outcome.error!==uiText("ui.note-attachment-link-index-or-destination-has-changed-since") || attempt===3)
       return {outcome,preview};
     await waitForMovedAssetIndex(app,[notePath],4,false);
     const fresh=await prepareNoteAssetCopies(app,notePath,preview.recovery,preview.moveContext);
@@ -8165,7 +8165,7 @@ async function organizeMovedNotesAssets(app,results,onProgress=null,onlyDeferred
       row.assetResult={status:'deferred',reason:uiText("ui.note-was-changed-or-replaced-after-moving")};
       summary.deferred++;continue;
     }
-    if(onProgress)onProgress(`Prüfe Anhänge: ${file.name}`);
+    if(onProgress)onProgress(uiText("ui.check-attachments-2", [file.name]));
     try{
       // After a native rename, Obsidian's link cache can briefly lag behind.
       // A note with local embed syntax but no indexed attachment must never
@@ -8195,7 +8195,7 @@ async function organizeMovedNotesAssets(app,results,onProgress=null,onlyDeferred
           preview=await prepareNoteAssetCopies(app,row.targetPath,recovery,true);
           if(preview.blockers.length||preview.plan.inventory.links.length){found=true;break;}
         }
-        if(!found)throw new Error('Die Linkmetadaten sind nach der Verschiebung noch nicht vollständig. Bitte erneut prüfen.');
+        if(!found)throw new Error(uiText("ui.the-link-metadata-is-not-yet-complete-after-the"));
       }
       if(preview.blockers.length){
         row.assetResult={status:'deferred',reason:preview.blockers.join(' ')};
@@ -8203,12 +8203,12 @@ async function organizeMovedNotesAssets(app,results,onProgress=null,onlyDeferred
       }
       if(!preview.copies.length){
         if(preview.preexistingBroken?.length){
-          row.assetResult={status:'deferred',reason:'Bereits vor dem Verschieben nicht gefundene Anhangslinks: '+preview.preexistingBroken.join(' · ')+'. Es wurde keine Datei erfunden oder entfernt.'};
+          row.assetResult={status:'deferred',reason:uiText("ui.attachment-links-not-found-before-moving")+preview.preexistingBroken.join(' · ')+uiText("ui.no-file-has-been-invented-or-removed")};
           summary.deferred++;
         }else{row.assetResult={status:'unchanged',reason:uiText("ui.already-stored-correctly-or-there-are-no")};summary.unchanged++;}
         continue;
       }
-      if(onProgress)onProgress(`Ordne ${preview.copies.length} Anhänge zu: ${file.name}`);
+      if(onProgress)onProgress(uiText("ui.order-attachments-to", [preview.copies.length, file.name]));
       const applied=await applyMovedNoteAssetCopies(app,row.targetPath,preview);
       const outcome=applied.outcome;
       preview=applied.preview;
@@ -8220,7 +8220,7 @@ async function organizeMovedNotesAssets(app,results,onProgress=null,onlyDeferred
           excludedOriginals:origin.excluded,cleanupRecords:origin.candidates};
         summary.copied+=outcome.created.length;summary.links+=preview.edits.length;summary.organized++;
       }else{
-        row.assetResult={status:outcome.created.length?'manual':'deferred',reason:outcome.error||'Anhangzuordnung nicht abgeschlossen.',created:outcome.created};
+        row.assetResult={status:outcome.created.length?'manual':'deferred',reason:outcome.error||uiText("ui.attachment-allocation-not-finalised"),created:outcome.created};
         summary.deferred++;
       }
     }catch(error){
@@ -8233,7 +8233,7 @@ async function organizeMovedNotesAssets(app,results,onProgress=null,onlyDeferred
   const all=results.filter(row=>row.status==='moved' && row.assetResult?.status==='organized');
   const records=all.flatMap(row=>row.assetResult.cleanupRecords||[]);
   if(records.length){
-    if(onProgress)onProgress('Prüfe alte Anhänge und ihre Verwendung im gesamten Vault …');
+    if(onProgress)onProgress(uiText("ui.check-old-attachments-and-their-use-throughout-the-vault"));
     const ready=await waitForMovedAssetIndex(app,requiredMoves);
     const cleanup=ready ? await cleanupMovedNoteOriginals(app,records) : {
       trashed:[],retained:[...new Set(records.map(row=>row.sourcePath))].map(path=>({
@@ -8293,50 +8293,50 @@ async function cleanupMovedNoteOriginals(app,records) {
     if(!(original instanceof TFile)||original!==row.sourceFile ||
        folderScanSnapshot(original)!==row.snapshot ||
        (row.sourcePath.includes('/')?row.sourcePath.slice(0,row.sourcePath.lastIndexOf('/')):'')!==row.oldFolder) {
-      retain('Original nicht mehr unverändert vorhanden.');continue;
+      retain(uiText("ui.original-no-longer-unchanged"));continue;
     }
     // A .css file explicitly referenced by the moved note is an attachment
     // just like a linked image. This exemption applies ONLY to this verified
     // note-move cleanup, not the independent mass-cleanup allowlist.
     // Never auto-trash Obsidian's configuration/plugin resources.
     if(row.sourcePath.split('/').includes('.obsidian')) {
-      retain('Obsidian-Konfigurationsdatei wird nicht automatisch entfernt.');continue;
+      retain(uiText("ui.obsidian-configuration-file-is-not-automatically-removed"));continue;
     }
     if(!folderCleanupIsAttachment({extension:original.extension.toLowerCase()}) &&
        original.extension.toLowerCase()!=='css') {
-      retain('Dateityp nicht für die automatische Bereinigung freigegeben.');continue;
+      retain(uiText("ui.file-type-not-released-for-automatic-cleanup"));continue;
     }
     try {
-      if(typeof app.vault.trash!=='function')throw new Error('Papierkorb nicht verfügbar.');
+      if(typeof app.vault.trash!=='function')throw new Error(uiText("ui.recycle-bin-not-available"));
       const dirty=await folderCleanupDirtyEditors(app);
-      if(dirty.length)throw new Error('Ungespeicherte oder nicht prüfbare Notizen: '+dirty.join(' · '));
+      if(dirty.length)throw new Error(uiText("ui.unstored-or-uncheckable-notes")+dirty.join(' · '));
       const canvas=await folderCleanupCanvasUsage(app,[{sourcePath:row.sourcePath}]);
       if(canvas.errors.length||canvas.found.has(row.sourcePath))
-        throw new Error('Canvas-Verwendung oder unvollständige Canvas-Prüfung.');
+        throw new Error(uiText("ui.canvas-use-or-incomplete-canvas-testing"));
       // Scan the entire vault's Markdown index, not just the moved note.
       const notes=app.vault.getMarkdownFiles?.();
       if(!movedAssetWholeIndexCoverage(app,notes))
-        throw new Error('Der Notizindex ist nicht vollständig; Original bleibt erhalten.');
+        throw new Error(uiText("ui.the-note-index-is-not-complete-original-remains"));
       const scan=await scanFolderAttachments(app,row.oldFolder,false);
       const item=scan.attachments.find(x=>x.sourcePath===row.sourcePath);
       if(scan.scanCoverage.stale || !scan.scanCoverage.metadataComplete ||
          scan.scanCoverage.unclassifiableLinkCount)
-        throw new Error('Der Notizindex ist nicht vollständig oder aktuell.');
+        throw new Error(uiText("ui.the-note-index-is-not-complete-or-current"));
       if(!item || item.status!=='no-known-reference')
-        throw new Error(item?.noteCount ? 'Noch von anderen Notizen verwendet oder der Linkindex wird aktualisiert.' :
-          'Ein möglicher oder ungeklärter Dateiverweis ist vorhanden.');
+        throw new Error(item?.noteCount ? uiText("ui.still-used-by-other-notes-or-the-link-index") :
+          uiText("ui.a-possible-or-unexplained-file-reference-exists"));
       const current=app.vault.getAbstractFileByPath(row.sourcePath);
       if(current!==original || folderScanSnapshot(original)!==row.snapshot)
-        throw new Error('Originaldatei wurde zwischenzeitlich verändert.');
+        throw new Error(uiText("ui.the-original-file-has-been-changed-in-the-meantime"));
       if(!row.fingerprint || !Number.isFinite(original.stat?.size) || original.stat.size>ASSET_COPY_LIMIT)
-        throw new Error('Datei kann nicht sicher verglichen werden.');
+        throw new Error(uiText("ui.the-file-cannot-be-compared-safely"));
       const contents=await app.vault.readBinary(original);
       if(`${original.stat.size}/${original.stat.mtime}/${await assetSHA256(contents)}`!==row.fingerprint)
-        throw new Error('Die Originaldatei stimmt nicht mehr mit der geprüften Kopie überein.');
+        throw new Error(uiText("ui.the-original-file-no-longer-matches-the-verified-copy"));
       if(!movedAssetWholeIndexCoverage(app,app.vault.getMarkdownFiles?.()))
-        throw new Error('Der Notizindex ist nicht mehr vollständig; Original bleibt erhalten.');
+        throw new Error(uiText("ui.the-note-index-is-no-longer-complete-original-remains"));
       if(app.vault.getAbstractFileByPath(row.sourcePath)!==original || folderScanSnapshot(original)!==row.snapshot)
-        throw new Error('Datei wurde unmittelbar vor der Entfernung verändert.');
+        throw new Error(uiText("ui.the-file-was-changed-immediately-before-the-removal"));
       await folderCleanupTrash(app,original);
       result.trashed.push(row.sourcePath);
     }catch(error){retain(error?.message||String(error));}
@@ -8355,7 +8355,7 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
     this.modalEl.classList.add('ovn-modal','ovn-physical-move-modal','ovn-batch-physical-modal');
     this.contentEl.replaceChildren();
     this.contentEl.append(el('h3','',this.entries.length===1?uiText("ui.move-note"):uiText("ui.moving-notes")));
-    this.contentEl.append(el('p','ovn-move-hint',uiText("ui.is-selected-before-moving-possible-conflicts-and", {0: (this.entries.length), 1: (this.entries.length===1?'Notiz':'Notizen')})));
+    this.contentEl.append(el('p','ovn-move-hint',uiText("ui.is-selected-before-moving-possible-conflicts-and", {0: (this.entries.length), 1: (this.entries.length===1?uiText("ui.note"):uiText("ui.notes-6"))})));
     appendMoveSourceFolders(this.contentEl, this.entries.map(entry => entry.path));
     this.contentEl.append(el('div','ovn-field-label',uiText("ui.select-destination-folders")));
     this.folderTree=el('div','ovn-folder-tree');
@@ -8420,9 +8420,9 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
     const list=el('div','ovn-batch-move-rows');
     for(const row of rows){
       const item=el('div','ovn-batch-move-row');
-      const target=row.targetPath||'(kein gültiger Zielpfad)';
+      const target=row.targetPath||uiText("ui.no-valid-destination-path");
       item.append(el('div','ovn-batch-move-source',row.sourcePath),el('div','ovn-batch-move-arrow',`→ ${target}`));
-      const status=row.status==='ready'?'Bereit':row.status==='moved'?'Verschoben':row.status==='warning'?'Verschoben – Links prüfen':row.status==='error'?'Fehler':'Übersprungen';
+      const status=row.status==='ready'?uiText("ui.ready"):row.status==='moved'?uiText("ui.moved"):row.status==='warning'?uiText("ui.moved-check-links"):row.status==='error'?uiText("ui.error-2"):uiText("ui.skipped-3");
       const info=el('div','ovn-batch-move-status',`${status}${row.reason?' · '+row.reason:''}`);
       info.classList.add(`is-${row.status}`);
       item.append(info);
@@ -8430,7 +8430,7 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
       if(!result && row.status==='ready' && this.assetReviewInput?.checked){
         if(estimate)item.append(el('div','ovn-batch-move-status',estimate.issue?
           uiText("ui.annexes-2", {0: (estimate.issue)}):
-          uiText("ui.detected-copies-and-shortcuts-are-checked-again", {0: (estimate.count), 1: (estimate.count===1?'Anhang':'Anhänge')})));
+          uiText("ui.detected-copies-and-shortcuts-are-checked-again", {0: (estimate.count), 1: (estimate.count===1?uiText("ui.attachment"):uiText("ui.attachments"))})));
       }
       if(estimate?.sources?.length){
         const origins=el('details','ovn-folder-scan-technical');
@@ -8440,9 +8440,9 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
       }
       if(result && row.assetResult){
         const ar=row.assetResult;
-        const info=ar.status==='organized'?`${ar.count} ${ar.count===1?'Anhang':'Anhänge'} kopiert · ${ar.links} Verknüpfungen aktualisiert`:
-          ar.status==='unchanged'?'Keine Anhangzuordnung nötig':
-          `${ar.status==='manual'?'Manuelle Kontrolle erforderlich':'Anhangzuordnung ausstehend'}: ${ar.reason||'Bitte separat prüfen'}`;
+        const info=ar.status==='organized'?uiText("ui.copied-links-updated", [ar.count, ar.count===1?uiText("ui.attachment"):uiText("ui.attachments"), ar.links]):
+          ar.status==='unchanged'?uiText("ui.no-attachment-mapping-required"):
+          `${ar.status==='manual'?uiText("ui.manual-check-required"):uiText("ui.attachment-allocation-pending")}: ${ar.reason||uiText("ui.please-check-separately")}`;
         item.append(el('div',`ovn-batch-move-status ${['deferred','manual'].includes(ar.status)?'is-error':'is-moved'}`,info));
         if(ar.preexistingBroken?.length)item.append(el('div','ovn-batch-move-status',
           uiText("ui.even-before-moving-without-a-found-target", {0: (ar.preexistingBroken.join(' · '))})));
@@ -8467,8 +8467,8 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
           try{
             const inv=inspectNoteAssets(this.app,file);
             row.assetEstimate={count:inv.links.length,sources:inv.links.map(item=>item.path),
-              issue:!inv.cacheAvailable?'Linkindex noch nicht verfügbar':inv.unresolved.length?
-              `${inv.unresolved.length} nicht auflösbare Verweise; Anhangzuordnung kann zurückgestellt werden`:null};
+              issue:!inv.cacheAvailable?uiText("ui.linkindex-not-yet-available"):inv.unresolved.length?
+              uiText("ui.non-resolvable-references-attachment-assignment-can-be-deferred", [inv.unresolved.length]):null};
           }catch(error){row.assetEstimate={count:0,issue:uiText("ui.preliminary-verification-not-available-safe-verification-required")};}
         }
       }
@@ -8479,11 +8479,11 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
           // silently move and rewrite a note changed in the meantime.
           try{
             const editorReady=await waitForMovedNoteEditor(this.app,row.sourcePath);
-            if(editorReady.issue){row.status='skip';row.reason='Bitte die Notiz vor dem Verschieben speichern: '+editorReady.issue;continue;}
+            if(editorReady.issue){row.status='skip';row.reason=uiText("ui.please-save-the-note-before-moving")+editorReady.issue;continue;}
             row.noteContentAtPreview=editorReady.text;
             row.assetRecovery=captureMovedAssetRecovery(this.app,row.file,row.noteContentAtPreview);
           }
-          catch(_){row.status='skip';row.reason='Notizinhalt für Anhangzuordnung nicht lesbar.';}
+          catch(_){row.status='skip';row.reason=uiText("ui.note-content-for-attachment-assignment-not-readable");}
         }
         preview.ready=preview.rows.filter(row=>row.status==='ready').length;
       }
@@ -8511,11 +8511,11 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
     const skipped=outcome.skipped+outcome.errors;
     this.errorEl.className='ovn-move-result-summary';
     const failedRows=outcome.results.filter(row=>row.status!=='moved'&&row.status!=='warning');
-    this.errorEl.textContent=uiText("ui.note-moved-to-2", {0: (outcome.moved), 1: (outcome.moved===1?'':'en'), 2: (skipped?`, ${skipped} nicht verschoben`:'')})+
-      (this.assetReviewInput.checked?uiText("ui.completely-assigned-links-verified-old-originals-in", {0: (copied), 1: (copied===1?'Anhang':'Anhänge'), 2: (links), 3: (trashed), 4: (copiesForReview?`; ${copiesForReview} weitere ${copiesForReview===1?'Kopie':'Kopien'} angelegt, aber noch nicht abschließend verifiziert`:''), 5: (retained?`, ${retained} nach Sicherheitsprüfung behalten`:''), 6: (excluded?`, ${excluded} wegen nicht eindeutig freigegebener Herkunft oder Linkänderung behalten (Gründe oben)`:'')}):'')+
-      (pending?uiText("ui.pending-details-above", {0: (pending), 1: (pending===1?'Anhangzuordnung':'Anhangzuordnungen')}):'')+
-      (outcome.warnings?uiText("ui.obsidian-warning-check-internal-links", {0: (outcome.warnings), 1: (outcome.warnings===1?'':'en')}):'')+
-      (failedRows.length?uiText("ui.not-postponed", {0: (failedRows.slice(0,3).map(row=>`${row.sourcePath} (${row.reason||'Grund in der Liste'})`).join(' · ')), 1: (failedRows.length>3?` · ${failedRows.length-3} weitere in der Liste`:'')}):'');
+    this.errorEl.textContent=uiText("ui.note-moved-to-2", {0: (outcome.moved), 1: (outcome.moved===1?'':uiText('grammar.pluralSuffix.en')), 2: (skipped?uiText("ui.not-postponed-2", [skipped]):'')})+
+      (this.assetReviewInput.checked?uiText("ui.completely-assigned-links-verified-old-originals-in", {0: (copied), 1: (copied===1?uiText("ui.attachment"):uiText("ui.attachments")), 2: (links), 3: (trashed), 4: (copiesForReview?uiText("ui.additional-created-but-not-yet-finally-verified", [copiesForReview, copiesForReview===1?uiText("collections.copySuffix"):uiText("ui.copies")]):''), 5: (retained?uiText("ui.keep-after-security-check", [retained]):''), 6: (excluded?uiText("ui.due-to-inconclusively-released-origin-or-link-change-reasons", [excluded]):'')}):'')+
+      (pending?uiText("ui.pending-details-above", {0: (pending), 1: (pending===1?uiText("ui.attachment-allocation"):uiText("ui.subscriptions"))}):'')+
+      (outcome.warnings?uiText("ui.obsidian-warning-check-internal-links", {0: (outcome.warnings), 1: (outcome.warnings===1?'':uiText('grammar.pluralSuffix.en'))}):'')+
+      (failedRows.length?uiText("ui.not-postponed", {0: (failedRows.slice(0,3).map(row=>`${row.sourcePath} (${row.reason||uiText("ui.see-the-list-for-the-reason")})`).join(' · ')), 1: (failedRows.length>3?uiText("ui.more-in-the-list", [failedRows.length-3]):'')}):'');
     this.retryButton.hidden=!retryable;
   }
   async retryAssets(){
@@ -8767,19 +8767,19 @@ async function synchronizeCoverEditor(app,note,view,before,after) {
   let current;
   for(let attempt=0;attempt<6;attempt++){
     if(assetOpenEditors(app,note.path).length!==1 || assetOpenEditors(app,note.path)[0]!==view)
-      throw new Error('Das Vorschaubild wurde gespeichert, aber die Editoransicht hat sich geändert. Bitte die Notiz vor dem Verschieben prüfen.');
+      throw new Error(uiText("ui.the-thumbnail-image-has-been-saved-but-the-editor"));
     current=view.editor.getValue();
     if(current===after)return; // Obsidian synchronized the editor itself.
     if(current!==before)
-      throw new Error('Das Vorschaubild wurde gespeichert, aber im Editor liegen andere Änderungen vor. Diese wurden nicht überschrieben.');
+      throw new Error(uiText("ui.the-thumbnail-was-saved-but-there-are-other-changes"));
     if(await app.vault.read(note)!==after)
-      throw new Error('Die Notiz hat sich nach dem Speichern des Vorschaubildes verändert. Die Editoransicht wurde nicht geändert.');
+      throw new Error(uiText("ui.the-note-changed-after-the-thumbnail-was-saved-and"));
     if(attempt<5)await new Promise(resolve=>setTimeout(resolve,60));
   }
   // The editor still contains exactly the pre-write snapshot, not user edits.
   // Apply a minimal single-range patch to the already verified saved text.
   if(view.editor.getValue()!==before || await app.vault.read(note)!==after)
-    throw new Error('Die Notiz hat sich während der Synchronisierung verändert.');
+    throw new Error(uiText("ui.the-note-has-changed-during-the-synchronization"));
   let prefix=0;
   while(prefix<Math.min(before.length,after.length)&&before[prefix]===after[prefix])prefix++;
   let suffix=0;
@@ -8789,10 +8789,10 @@ async function synchronizeCoverEditor(app,note,view,before,after) {
   view.editor.replaceRange(after.slice(prefix,newEnd),
     view.editor.offsetToPos(prefix),view.editor.offsetToPos(oldEnd));
   if(view.editor.getValue()!==after)
-    throw new Error('Die Cover-Eigenschaft konnte im geöffneten Editor nicht verifiziert werden.');
+    throw new Error(uiText("ui.the-cover-property-could-not-be-verified-in-the"));
   await view.save();
   if(await app.vault.read(note)!==after || view.editor.getValue()!==after)
-    throw new Error('Die Cover-Eigenschaft ist noch nicht in Editor und Notizdatei synchron.');
+    throw new Error(uiText("ui.the-cover-property-is-not-yet-synchronized-in-the"));
 }
 
 // v0.1.83 – An open Markdown note must be edited through its editor, not
@@ -8812,19 +8812,19 @@ function coverEditorText(before, expected, current) {
   }
   const rest=withoutBom.slice(start[0].length);
   const close=/(?:^|\r?\n)(?:---|\.\.)[ \t]*(?=\r?\n|$)/m.exec(rest);
-  if(!close)throw new Error('Der YAML-Kopfbereich ist unvollständig. Das Vorschaubild wurde nicht geändert.');
+  if(!close)throw new Error(uiText("ui.the-yaml-header-area-is-incomplete-and-the-thumbnail"));
   let content=rest.slice(0,close.index);
   let closing=rest.slice(close.index);
   // Match only top-level one-line cover keys, never indented map members.
   const pattern=/^(?:cover|'cover'|"cover")[ \t]*:[^\r\n]*(?:\r?\n|$)/gmi;
   const rows=[...content.matchAll(pattern)];
   if(current && rows.length!==1 || !current && rows.length)
-    throw new Error('Die vorhandene Cover-Eigenschaft verwendet eine nicht unterstützte YAML-Schreibweise.');
+    throw new Error(uiText("ui.the-existing-cover-property-uses-an-unsupported-yaml-spelling"));
   if(current){
     const match=rows[0];
     const oldLine=match[0];
     if(/^[ \t]*(?:cover|'cover'|"cover")[ \t]*:[ \t]*[|>][+-]?[0-9]?[ \t]*(?:#.*)?$/i.test(oldLine.trimEnd()))
-      throw new Error('Die vorhandene Cover-Eigenschaft verwendet eine nicht unterstützte YAML-Schreibweise.');
+      throw new Error(uiText("ui.the-existing-cover-property-uses-an-unsupported-yaml-spelling"));
     const lineEol=oldLine.endsWith('\r\n')?'\r\n':oldLine.endsWith('\n')?'\n':'';
     content=content.slice(0,match.index)+(expected===null?'':valueLine+(lineEol||''))+content.slice(match.index+oldLine.length);
   }else if(expected!==null){
@@ -8877,35 +8877,35 @@ async function writeOpenEditorCover(app,note,view,before,expected,current){
   const mode=view.getMode?.();
   const sameView=()=>view.getMode?.()===mode&&assetOpenEditors(app,note.path).length===1&&assetOpenEditors(app,note.path)[0]===view&&view.file?.path===note.path;
   if(!sameView()||!sameCoverEditorContent(coverViewText(view),before)||await app.vault.read(note)!==before)
-    throw new Error('Die Notiz wurde während der Cover-Auswahl verändert. Bitte erneut versuchen.');
+    throw new Error(uiText("ui.the-note-was-changed-during-the-cover-selection-please"));
   const editorBefore=coverViewText(view);
   // Keep the editor's existing EOL/EOF representation. The new YAML scalar
   // is the only intentional modification; the Markdown body stays untouched.
   const updated=coverEditorText(editorBefore,expected,current);
   if(!sameView()||coverViewText(view)!==editorBefore||await app.vault.read(note)!==before)
-    throw new Error('Die Notiz wurde während der Cover-Vorbereitung geändert.');
+    throw new Error(uiText("ui.the-note-was-changed-during-cover-preparation"));
   if(updated===editorBefore)return;
   await view.setViewData(updated,false);
   if(!sameView()||!sameCoverEditorContent(coverViewText(view),updated))
-    throw new Error('Die Cover-Änderung wurde vom Editor nicht unverändert übernommen. Es wurde nicht gespeichert.');
+    throw new Error(uiText("ui.the-cover-change-was-not-adopted-by-the-editor"));
   await view.save();
   const saved=await app.vault.read(note);
   if((noteCoverProperty(parseNoteFrontmatter(saved))?.value??null)!==expected)
-    throw new Error('Die Cover-Eigenschaft wurde im Editor geändert, aber nicht zuverlässig in der Notiz gespeichert.');
+    throw new Error(uiText("ui.the-cover-property-has-been-changed-in-the-editor"));
   if(!sameView()||!sameCoverEditorContent(saved,updated)||
      !sameCoverEditorContent(coverViewText(view),saved))
-    throw new Error('Die Cover-Eigenschaft ist gespeichert, aber Editor und Datei stimmen nicht vollständig überein.');
+    throw new Error(uiText("ui.the-cover-property-is-saved-but-the-editor-and"));
 }
 
 // Obsidian determines the attachment destination, including the Vault root,
 // the note's folder, its configured subfolder or an arbitrary Vault folder.
 async function coverAttachmentDestination(app,notePath,filename) {
   if(typeof app.fileManager?.getAvailablePathForAttachment!=='function')
-    throw new Error('Obsidians native Anhangsordner-Auflösung ist nicht verfügbar.');
+    throw new Error(uiText("ui.obsidian-s-native-attachment-folder-resolution-is-not-available"));
   const target=await app.fileManager.getAvailablePathForAttachment(filename,notePath);
   if(!assetPathIsSafe(target)||/[#|\[\]]/.test(target) ||
      typeof target!=='string' || !target.toLowerCase().endsWith('.'+filename.split('.').pop().toLowerCase()))
-    throw new Error('Obsidian hat einen für Cover-Verweise ungeeigneten Anhangspfad zurückgegeben.');
+    throw new Error(uiText("ui.obsidian-has-returned-an-attachment-path-unsuitable-for-cover"));
   return target;
 }
 function coverParentFolder(path) {
@@ -8921,22 +8921,22 @@ async function coverConfiguredFolder(app,notePath) {
 async function rememberManagedCoverCopy(app,plugin,note,created,bytes) {
   if(!(created instanceof TFile) || !assetPathIsSafe(created.path) ||
      coverParentFolder(created.path)!==await coverConfiguredFolder(app,note.path))
-    throw new Error('Die Coverdatei befindet sich nicht im von Obsidian vorgesehenen Anhangsordner.');
+    throw new Error(uiText("ui.the-cover-file-is-not-in-the-attachment-folder"));
   const verified=await app.vault.readBinary(created);
   const sha=await assetSHA256(bytes);
   if(verified.byteLength!==bytes.byteLength||await assetSHA256(verified)!==sha)
-    throw new Error('Die neue Cover-Kopie konnte nicht bestätigt werden.');
+    throw new Error(uiText("ui.the-new-cover-copy-could-not-be-confirmed"));
   const stat=created.stat||{};
   if(!Number.isSafeInteger(stat.size)||stat.size!==bytes.byteLength||
      !Number.isFinite(stat.ctime)||!Number.isFinite(stat.mtime))
-    throw new Error('Die neue Cover-Kopie hat keine überprüfbaren Dateidaten.');
+    throw new Error(uiText("ui.the-new-cover-copy-has-no-verifiable-file-data"));
   const record={notePath:note.path,path:created.path,size:stat.size,
     sha256:sha,ctime:stat.ctime,mtime:stat.mtime};
   const before=plugin.store.data.managedCoverCopies;
   plugin.store.data.managedCoverCopies=[...before.filter(row=>row.path!==record.path),record];
   plugin.persist();
   try{await plugin.saveQueue;}
-  catch(error){plugin.store.data.managedCoverCopies=before;throw new Error('Der Herkunftsnachweis für das Cover konnte nicht gespeichert werden. Die neue Bilddatei bleibt erhalten.');}
+  catch(error){plugin.store.data.managedCoverCopies=before;throw new Error(uiText("ui.the-proof-of-origin-for-the-cover-could-not"));}
 }
 
 // A note move may copy its private cover to a new attachment path without
@@ -8973,13 +8973,13 @@ async function cleanupReplacedManagedCover(app,plugin,note,oldFile,newPath,proof
   if(oldFile.stat?.size!==proof.size || oldFile.stat?.mtime!==proof.mtime || oldFile.stat?.ctime!==proof.ctime)
     return {status:'retained',reason:uiText("ui.the-previous-image-file-has-been-changed")};
   try {
-    if(typeof app.vault.trash!=='function')throw new Error('Obsidian-Papierkorb nicht verfügbar.');
+    if(typeof app.vault.trash!=='function')throw new Error(uiText("ui.obsidian-paper-basket-not-available"));
     const dirty=await folderCleanupDirtyEditors(app,sameCoverEditorContent);
-    if(dirty.length)throw new Error('Notizen mit nicht gespeicherten Änderungen.');
+    if(dirty.length)throw new Error(uiText("ui.notes-with-unsaved-changes"));
     const notes=app.vault.getMarkdownFiles?.();
-    if(!movedAssetWholeIndexCoverage(app,notes))throw new Error('Der Vault-Notizindex ist nicht vollständig.');
+    if(!movedAssetWholeIndexCoverage(app,notes))throw new Error(uiText("ui.the-vault-note-index-is-not-complete"));
     const canvas=await folderCleanupCanvasUsage(app,[{sourcePath:proof.path}]);
-    if(canvas.errors.length || canvas.found.has(proof.path))throw new Error('Canvas-Verwendung oder ungeklärte Canvas-Prüfung.');
+    if(canvas.errors.length || canvas.found.has(proof.path))throw new Error(uiText("ui.canvas-use-or-unexplained-canvas-testing"));
     // Bound retries accommodate Obsidian's asynchronous cache updates after
     // replacing a cover; stale links must never authorize deletion.
     let scan=null,item=null;
@@ -8992,18 +8992,18 @@ async function cleanupReplacedManagedCover(app,plugin,note,oldFile,newPath,proof
       if(n<3)await new Promise(resolve=>setTimeout(resolve,150));
     }
     if(item?.referencedBy?.length)
-      throw new Error(`Die Datei wird noch von ${item.referencedBy.slice(0,3).join(', ')} verwendet.`);
+      throw new Error(uiText("ui.the-file-is-still-used-by", [item.referencedBy.slice(0,3).join(', ')]));
     if(scan.scanCoverage.stale||!scan.scanCoverage.metadataComplete||
        scan.scanCoverage.unclassifiableLinkCount || item?.status!=='no-known-reference')
-      throw new Error('Weitere Verweise oder nicht vollständig geprüfte Linkdaten.');
+      throw new Error(uiText("ui.further-references-or-incompletely-verified-link-data"));
     const current=app.vault.getAbstractFileByPath(proof.path);
     if(current!==oldFile||oldFile.stat?.size!==proof.size||oldFile.stat?.mtime!==proof.mtime||
-       oldFile.stat?.ctime!==proof.ctime)throw new Error('Altes Cover wurde zwischenzeitlich verändert.');
+       oldFile.stat?.ctime!==proof.ctime)throw new Error(uiText("ui.the-old-cover-was-changed-in-the-meantime"));
     if(await assetSHA256(await app.vault.readBinary(oldFile))!==proof.sha256)
-      throw new Error('Die bisherige Cover-Kopie stimmt nicht mehr mit dem Herkunftsnachweis überein.');
+      throw new Error(uiText("ui.the-previous-cover-copy-no-longer-corresponds-to-the"));
     if((await folderCleanupDirtyEditors(app,sameCoverEditorContent)).length ||
        !movedAssetWholeIndexCoverage(app,app.vault.getMarkdownFiles?.()))
-      throw new Error('Die abschließende Notizprüfung ist nicht vollständig.');
+      throw new Error(uiText("ui.the-final-note-check-is-not-complete"));
     // Check references again immediately before the write operation. A user
     // may have linked the file while its SHA-256 was being verified.
     const last=await scanFolderAttachments(app,oldFolder,false);
@@ -9013,10 +9013,10 @@ async function cleanupReplacedManagedCover(app,plugin,note,oldFile,newPath,proof
        last.scanCoverage.unclassifiableLinkCount||lastItem?.status!=='no-known-reference'||
        lastCanvas.errors.length||lastCanvas.found.has(proof.path)||
        !movedAssetWholeIndexCoverage(app,app.vault.getMarkdownFiles?.()))
-      throw new Error('Vor der Entfernung wurde eine neue Verwendung oder eine unvollständige Prüfung festgestellt.');
+      throw new Error(uiText("ui.before-removal-a-new-use-or-an-incomplete-test"));
     if(app.vault.getAbstractFileByPath(proof.path)!==oldFile||
        oldFile.stat?.size!==proof.size||oldFile.stat?.mtime!==proof.mtime||oldFile.stat?.ctime!==proof.ctime)
-      throw new Error('Die alte Bilddatei wurde vor dem Löschen verändert.');
+      throw new Error(uiText("ui.the-old-image-file-was-changed-before-deletion"));
     // Always use Obsidian's local .trash, never irreversible deletion.
     await app.vault.trash(oldFile,false);
     plugin.store.deleteManagedCoverPath(proof.path,false);
@@ -9031,12 +9031,12 @@ async function cleanupReplacedManagedCover(app,plugin,note,oldFile,newPath,proof
 // trash only its proven private file after checking that no Vault link uses it.
 async function writeNoteCover(app,plugin,notePath,imagePath=null) {
   const note=app.vault.getAbstractFileByPath(notePath);
-  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error('Die Notiz wurde nicht gefunden.');
+  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(uiText("ui.the-note-was-not-found"));
   const next=imagePath===null?null:app.vault.getAbstractFileByPath(imagePath);
   if(imagePath!==null&&(!(next instanceof TFile)||!IMAGE_EXTENSIONS.has(next.extension.toLowerCase())))
-    throw new Error('Das ausgewählte Bild ist nicht mehr vorhanden.');
+    throw new Error(uiText("ui.the-selected-image-is-no-longer-present"));
   if(imagePath!==null&&(!assetPathIsSafe(imagePath)||/[#|\[\]]/.test(imagePath)))
-    throw new Error('Der Bildpfad enthält Zeichen, die nicht sicher als Cover-Verweis gespeichert werden können.');
+    throw new Error(uiText("ui.the-image-path-contains-characters-that-cannot-be-safely"));
   const before=await app.vault.read(note);
   // Only a clean, uniquely opened note may receive a cover edit.
   const guard=coverEditorGuard(app,note.path,before);
@@ -9044,11 +9044,11 @@ async function writeNoteCover(app,plugin,notePath,imagePath=null) {
   const originalEditor=guard.view;
   const current=noteCoverProperty(parseNoteFrontmatter(before));
   const previousCover=noteCoverFile(app,note,{cover:current?.value});
-  if(current && current.value!==null && typeof current.value!=='string')throw new Error('Die vorhandene Cover-Eigenschaft ist kein Textwert.');
+  if(current && current.value!==null && typeof current.value!=='string')throw new Error(uiText("ui.the-existing-cover-property-is-not-a-text-value"));
   const expected=imagePath===null?null:`[[${imagePath}]]`;
   if((current?.value||null)===expected)return false;
   if(app.vault.getAbstractFileByPath(notePath)!==note||await app.vault.read(note)!==before)
-    throw new Error('Die Notiz hat sich während der Bildauswahl verändert.');
+    throw new Error(uiText("ui.the-note-has-changed-during-image-selection"));
   // Capture the old image BEFORE replacing the property. An older VN origin
   // record may be stale after a legitimate move of the note and its assets.
   let previousCoverProof=null;
@@ -9060,17 +9060,17 @@ async function writeNoteCover(app,plugin,notePath,imagePath=null) {
   }else{
     // Closed notes: Obsidian's native frontmatter writer remains authoritative.
     if(typeof app.fileManager?.processFrontMatter!=='function')
-      throw new Error('Obsidian unterstützt die Bearbeitung von Eigenschaften der Notiz hier nicht.');
+      throw new Error(uiText("ui.obsidian-does-not-support-editing-properties-of-the-note"));
     await app.fileManager.processFrontMatter(note,frontmatter=>{
       const actual=noteCoverProperty(frontmatter);
-      if((actual?.value??null)!==(current?.value??null))throw new Error('Die Cover-Eigenschaft wurde zwischenzeitlich verändert.');
+      if((actual?.value??null)!==(current?.value??null))throw new Error(uiText("ui.the-cover-property-has-been-changed-in-the-meantime"));
       if(actual)delete frontmatter[actual.name];
       if(expected!==null)frontmatter.cover=expected;
     });
   }
   const savedText=await app.vault.read(note);
   const written=noteCoverProperty(parseNoteFrontmatter(savedText));
-  if((written?.value??null)!==expected)throw new Error('Obsidian konnte die Cover-Eigenschaft nicht zuverlässig speichern.');
+  if((written?.value??null)!==expected)throw new Error(uiText("ui.obsidian-could-not-reliably-store-the-cover-property"));
   plugin.previews.invalidate(notePath);plugin.refreshCards();
   if(previousCover && previousCover.path!==imagePath){
     const cleanup=await cleanupReplacedManagedCover(app,plugin,note,previousCover,imagePath,previousCoverProof);
@@ -9086,38 +9086,38 @@ async function writeNoteCover(app,plugin,notePath,imagePath=null) {
 const VN_COVER_IMPORT_EXTENSIONS=new Set(['png','jpg','jpeg','gif','webp','avif','bmp']);
 async function importNoteCover(app,plugin,notePath,inputFile,allowVaultSvg=false) {
   const note=app.vault.getAbstractFileByPath(notePath);
-  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error('Die Notiz existiert nicht mehr.');
+  if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(uiText("ui.the-note-no-longer-exists"));
   const rawName=String(inputFile?.name||'').normalize('NFC');
   if(!rawName || rawName.includes('/') || rawName.includes('\\') ||
      /[\x00-\x1f]/.test(rawName) || rawName==='.' || rawName==='..')
-    throw new Error('Der Bilddateiname ist nicht zulässig.');
+    throw new Error(uiText("ui.the-image-file-name-is-not-allowed"));
   // Normalize punctuation that could break a Markdown wikilink or YAML scalar.
   const name=rawName.replace(/[#[\]|"'<>]/g,'-');
   const ext=name.split('.').pop().toLocaleLowerCase();
   if(!VN_COVER_IMPORT_EXTENSIONS.has(ext)&&!(allowVaultSvg&&ext==='svg'))
-    throw new Error('Bitte ein Bild im Format PNG, JPG, GIF, WebP, AVIF oder BMP auswählen.');
+    throw new Error(uiText("ui.please-select-an-image-in-png-jpg-gif-webp"));
   if(!Number.isFinite(inputFile.size)||inputFile.size<=0||inputFile.size>ASSET_COPY_LIMIT)
-    throw new Error('Das Bild ist leer oder größer als 64 MB.');
-  if(typeof inputFile.arrayBuffer!=='function')throw new Error('Der Bildimport wird nicht unterstützt.');
+    throw new Error(uiText("ui.the-image-is-blank-or-larger-than-64-mb"));
+  if(typeof inputFile.arrayBuffer!=='function')throw new Error(uiText("ui.image-import-is-not-supported"));
   const bytes=await inputFile.arrayBuffer();
-  if(bytes.byteLength!==inputFile.size)throw new Error('Das Bild wurde beim Import verändert.');
+  if(bytes.byteLength!==inputFile.size)throw new Error(uiText("ui.the-picture-was-changed-when-imported"));
   // Each selected image becomes a new private cover file, even when its
   // source is already located in Obsidian's configured attachment folder.
   const dot=name.lastIndexOf('.');
   const dedicatedName=`${name.slice(0,dot)}-cover${name.slice(dot)}`;
   const path=await coverAttachmentDestination(app,notePath,dedicatedName);
   if(!await assetDestinationAvailable(app,path))
-    throw new Error('Der Cover-Zielpfad ist nicht sicher frei.');
+    throw new Error(uiText("ui.the-cover-destination-path-is-not-surely-free"));
   // Validate note/editor BEFORE creating an imported file. If the later YAML
   // write fails, retain (rather than silently deleting) the new original.
   const text=await app.vault.read(note);
   const guard=coverEditorGuard(app,notePath,text);
   if(guard.issue)throw new Error(guard.issue);
-  if(!await assetDestinationAvailable(app,path))throw new Error('Der Zielpfad ist inzwischen belegt.');
+  if(!await assetDestinationAvailable(app,path))throw new Error(uiText("ui.the-destination-path-is-now-occupied"));
   const created=await app.vault.createBinary(path,bytes);
   if(!(created instanceof TFile)||created.path!==path ||
      await assetSHA256(await app.vault.readBinary(created))!==await assetSHA256(bytes))
-    throw new Error(`Das importierte Bild konnte nicht verifiziert werden: ${path}`);
+    throw new Error(uiText("ui.the-imported-image-could-not-be-verified", [path]));
   try{await rememberManagedCoverCopy(app,plugin,note,created,bytes);
       await writeNoteCover(app,plugin,notePath,path);}
   catch(error){throw new Error(`${error?.message||error} Das importierte Bild bleibt unter ${path} erhalten.`);}
@@ -9128,16 +9128,16 @@ async function importNoteCover(app,plugin,notePath,inputFile,allowVaultSvg=false
 async function assignVaultNoteCover(app,plugin,notePath,sourcePath) {
   const source=app.vault.getAbstractFileByPath(sourcePath);
   if(!(source instanceof TFile)||!IMAGE_EXTENSIONS.has(source.extension.toLowerCase()))
-    throw new Error('Das ausgewählte Bild ist nicht mehr vorhanden.');
+    throw new Error(uiText("ui.the-selected-image-is-no-longer-present"));
   const size=source.stat?.size;
   const result=await importNoteCover(app,plugin,notePath,{
     name:source.name,size,
     arrayBuffer:async()=>{
       if(app.vault.getAbstractFileByPath(sourcePath)!==source)
-        throw new Error('Das ausgewählte Bild wurde während der Auswahl verschoben oder entfernt.');
+        throw new Error(uiText("ui.the-selected-image-was-moved-or-removed-during-selection"));
       const bytes=await app.vault.readBinary(source);
       if(app.vault.getAbstractFileByPath(sourcePath)!==source||source.stat?.size!==size)
-        throw new Error('Das ausgewählte Bild wurde während des Kopierens verändert.');
+        throw new Error(uiText("ui.the-selected-image-was-changed-during-copying"));
       return bytes;
     }
   },true);
@@ -9288,7 +9288,7 @@ function vnHasSelectedRootWebViewer(workspace) {
 async function vnOpenWeblinkInViewer(app, address, preferredLeaf = null) {
   const parsed = new URL(address);
   if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname ||
-      parsed.username || parsed.password) throw new Error('Die Webadresse ist ungültig.');
+      parsed.username || parsed.password) throw new Error(uiText("ui.the-web-address-is-invalid"));
   if (vnIsMobile()) {
     window.open(parsed.href, '_blank', 'noopener');
     return null;
@@ -9297,12 +9297,12 @@ async function vnOpenWeblinkInViewer(app, address, preferredLeaf = null) {
   // Open the Web Viewer IN THE EXISTING right-hand editor leaf. Never create
   // another tab or column. This is the same target policy as ordinary notes.
   const target = vnVtnResolveEditorLeaf(workspace,preferredLeaf,true);
-  if (!target) throw new Error('Kein rechter Editorbereich für den Web-Viewer gefunden.');
+  if (!target) throw new Error(uiText("ui.no-right-editor-area-for-the-web-viewer-found"));
   const oldState = target.getViewState?.();
   try {
     await target.setViewState({type:'webviewer', state:{url: parsed.href, navigate: true}, active:true});
     if (target.view?.getViewType?.() !== 'webviewer')
-      throw new Error('Bitte die Obsidian-Erweiterung „Web-Viewer“ aktivieren.');
+      throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
     if (typeof workspace.revealLeaf === 'function') await workspace.revealLeaf(target);
     workspace.setActiveLeaf?.(target,{focus:false});
     return target;
@@ -9657,7 +9657,7 @@ class VisualNavigatorView extends ItemView {
     // Even after an individual container was opened, the next global action
     // must collapse all; when none is open, it must expand all.
     const collapse = this.hasExpandedContainers();
-    const description = collapse ? 'Alle einklappen' : 'Alle aufklappen';
+    const description = collapse ? uiText("ui.collapse-all") : uiText("ui.expand-all");
     this.expandToggleButton.querySelector('.ovn-sr-only').textContent = description;
     this.expandToggleButton.setAttribute('data-ovn-tooltip', description);
     renderGlobalFoldIcon(this.expandToggleButton.querySelector('.ovn-toolbar-glyph'), collapse);
@@ -10100,10 +10100,10 @@ class VisualNavigatorView extends ItemView {
           if (collectionPropertyFilters(item).length) appendSourceIcon('list-filter');
           button.append(indicators);
           const meaning = [vaultPool && 'Gesamter Vault',
-            !vaultPool && collectionFolderSources(item).length && 'Zugeordnete Ordner',
-            !vaultPool && collectionFolderSources(item).length && item.source.paths.length && 'Alte gemischte Quellenkonfiguration',
-            !vaultPool && !collectionFolderSources(item).length && item.source.paths.length && 'Manuelle Notizverknüpfungen',
-            collectionPropertyFilters(item).length && 'Dynamischer Eigenschaftenfilter'].filter(Boolean).join(', ');
+            !vaultPool && collectionFolderSources(item).length && uiText("ui.associated-folders"),
+            !vaultPool && collectionFolderSources(item).length && item.source.paths.length && uiText("ui.legacy-mixed-source-configuration"),
+            !vaultPool && !collectionFolderSources(item).length && item.source.paths.length && uiText("ui.manual-note-taking-links"),
+            collectionPropertyFilters(item).length && uiText("ui.dynamic-property-filter")].filter(Boolean).join(', ');
           button.append(el('span', 'ovn-sr-only', meaning));
         }
         const stats = statsFor(item);
@@ -10244,8 +10244,8 @@ class VisualNavigatorView extends ItemView {
     // Keep the physical trash action immediately after the physical move
     // in every note-card menu variant (single card and selection menu).
     const ordered = actions.slice();
-    const move = ordered.find(action => action.title === 'Notiz verschieben');
-    const trash = ordered.find(action => action.title === 'Notiz in den Papierkorb verschieben');
+    const move = ordered.find(action => action.icon === 'folder-input');
+    const trash = ordered.find(action => action.icon === 'trash-2');
     if (move && trash) {
       ordered.splice(ordered.indexOf(trash), 1);
       ordered.splice(ordered.indexOf(move) + 1, 0, trash);
@@ -10329,8 +10329,8 @@ class VisualNavigatorView extends ItemView {
     actions.push({ title: container.kind === 'node' ? uiText("ui.recycle-bin-group") : uiText("ui.recycle-bin-collection"), icon: 'trash-2', run: () => {
       const count = store.subtreeIds(container.id).size - 1;
       const message = count
-        ? `„${container.name}“ und ${count} untergeordnete Gruppen und Sammlungen aus der Navigation entfernen? Die Notizen bleiben erhalten.`
-        : `„${container.name}“ aus der Navigation entfernen? Die Notizen bleiben erhalten.`;
+        ? uiText("ui.remove-and-child-groups-and-collections-from-navigation", [container.name, count])
+        : uiText("ui.remove-from-navigation", [container.name]);
       new ConfirmDialog(this.app, container.kind === 'node' ? uiText("ui.move-the-group-to-the-trash") : uiText("ui.moving-the-collection-to-the-trash"), message, () => {
         if (store.remove(container.id)) this.plugin.commit();
       },uiText("ui.into-the-trash")).open();
@@ -10565,7 +10565,7 @@ class VisualNavigatorView extends ItemView {
       if (this.selectionModeButton.getAttribute('aria-pressed') !== pressed) {
         this.selectionModeButton.setAttribute('aria-pressed', pressed);
       }
-      const name = this.selectionMode ? 'Auswahl beenden' : 'Mehrere auswählen';
+      const name = this.selectionMode ? uiText("ui.close-selection") : uiText("ui.select-multiple");
       const srLabel = this.selectionModeButton.querySelector('.ovn-sr-only');
       if (srLabel && srLabel.textContent !== name) srLabel.textContent = name;
       if (this.selectionModeButton.getAttribute('data-ovn-tooltip') !== name) {
@@ -10728,7 +10728,7 @@ class VisualNavigatorView extends ItemView {
 
   async removeCardLinks(paths,collectionId=this.selectionContainerId){
     const plan=this.removalPlan(paths,collectionId);if(!plan.removable.length)return;
-    const saved=await vnSaveCollectionSource({plugin:this.plugin,collectionId},store=>{if(!store.removeNotes(collectionId,plan.removable))throw Error('Die Sammlung enthält keine passenden individuellen Verknüpfungen mehr.');});
+    const saved=await vnSaveCollectionSource({plugin:this.plugin,collectionId},store=>{if(!store.removeNotes(collectionId,plan.removable))throw Error(uiText("ui.the-collection-no-longer-contains-suitable-individual-links"));});
     if(saved)this.clearCardSelection();else new Notice(uiText("ui.links-were-preserved-check-the-current-collection"));
   }
 
@@ -10880,7 +10880,7 @@ class VisualNavigatorView extends ItemView {
     }
     if (this.selectionMode) this.updateCardSelectionUI();
     if (this.cardSearchResultCount) {
-      const label = `${shown} von ${cards.length}`;
+      const label = uiText("ui.from-2", [shown, cards.length]);
       if (this.cardSearchResultCount.textContent !== label) this.cardSearchResultCount.textContent = label;
     }
     if (this.cardSearchOpen) {
@@ -11703,7 +11703,7 @@ function vnModalCreateRegisteredLeaf(plugin) {
     const leaf = parent && typeof workspace.createLeafInParent==='function'
       ? workspace.createLeafInParent(parent,parent.children.length) : workspace.getLeaf('tab');
     if (!leaf || existing.has(leaf))
-      throw new Error('Obsidian konnte keinen neuen mobilen Editor-Tab anlegen.');
+      throw new Error(uiText("ui.obsidian-could-not-create-a-new-mobile-editor-tab"));
     return {leaf, temporaryPane: null};
   }
   const gallery = plugin.store?.data?.noteCardOpenMode === 'modal'
@@ -11731,14 +11731,14 @@ function vnModalCreateRegisteredLeaf(plugin) {
   }
 
   if (typeof workspace.createLeafBySplit !== 'function')
-    throw new Error('Obsidian unterstützt keine getrennte Modal-Editor-Gruppe.');
+    throw new Error(uiText("ui.obsidian-does-not-support-a-separate-modal-editor-group"));
   const leaf = workspace.createLeafBySplit(gallery, 'vertical', false);
   const pane = leaf?.parent;
   if (!leaf || leaf === gallery || pane === gallery.parent ||
       !pane?.containerEl?.classList || !Array.isArray(pane.children) ||
       pane.children.length !== 1 || pane.children[0] !== leaf) {
     if (leaf && leaf !== gallery) leaf.detach?.();
-    throw new Error('Die temporäre Modal-Editor-Gruppe konnte nicht sicher getrennt werden.');
+    throw new Error(uiText("ui.the-temporary-modal-editor-group-could-not-be-safely"));
   }
   // Only the newly created one-leaf tab group is hidden. The actual leaf
   // container is subsequently moved to the modal and remains visible there.
@@ -12326,7 +12326,7 @@ function vnRefreshNotePropertiesActions(plugin) {
     current.add(view);vnPrepareNativeWeblinkProperties(plugin,view);
     if(records.get(view)?.isConnected)continue;
     records.get(view)?.remove();
-    const action=view.addAction('list-checks','Eigenschaften',()=>plugin.editNoteProperties(view.file));
+    const action=view.addAction('list-checks',uiText("appearance.role.properties"),()=>plugin.editNoteProperties(view.file));
     action.classList.add('ovn-native-properties-action');action.setAttribute('role','button');
     action.append(el('span','ovn-native-properties-label',uiText("ui.properties")));records.set(view,action);
   }
@@ -12600,8 +12600,8 @@ class VnNativeEditorModal extends Modal {
         });
         return button;
       };
-      this.navigationPrevious = makeArrow('chevron-left', 'Vorherige Notiz', -1);
-      this.navigationNext = makeArrow('chevron-right', 'Nächste Notiz', 1);
+      this.navigationPrevious = makeArrow('chevron-left', uiText("ui.previous-note"), -1);
+      this.navigationNext = makeArrow('chevron-right', uiText("ui.next-note"), 1);
       this.updateNavigationButtons();
       this.navigationKeyHandler = event => {
         // Observe on window capture: Obsidian/CodeMirror may consume arrow
@@ -12728,7 +12728,7 @@ class VnNativeEditorModal extends Modal {
           await leaf.openFile(file, vnIsMobile()?{active:false,state:{mode:'preview'}}:{active:true});
           if (this.closed) return;
           if (leaf.view?.file?.path !== file.path)
-            throw new Error('Der native Editor hat die nächste Notiz nicht geladen.');
+            throw new Error(uiText("ui.the-native-editor-did-not-load-the-next-note"));
           if (leaf.containerEl?.parentElement !== this.hostEl)
             this.hostEl.appendChild(leaf.containerEl);
           this.file = file;
@@ -12745,7 +12745,7 @@ class VnNativeEditorModal extends Modal {
           else this.focusNavigation();
           return;
         } catch (error) {
-          console.error(PLUGIN_TAG, 'Modal-Notizwechsel fehlgeschlagen:', error);
+          console.error(PLUGIN_TAG, uiText("ui.modal-note-change-failed"), error);
           if (!this.closed && leaf.view?.file?.path !== originalFile.path) {
             try { await leaf.openFile(originalFile, vnIsMobile()?{active:false,state:{mode:'preview'}}:{active:true}); } catch (_) {}
           }
@@ -12756,7 +12756,7 @@ class VnNativeEditorModal extends Modal {
         }
       }
     } catch (error) {
-      console.error(PLUGIN_TAG, 'Modal-Navigation fehlgeschlagen:', error);
+      console.error(PLUGIN_TAG, uiText("ui.modal-navigation-failed"), error);
       if (!this.closed) new Notice(uiText("ui.could-not-navigate-to-the-note"));
     } finally {
       this.navigationBusy = false;
@@ -12935,7 +12935,7 @@ class VnNativeEditorModal extends Modal {
     const hoverMarkers = Array.from(this.portaledLmsHoverMarkers).filter(el => el.isConnected);
     const rect = overlay?.getBoundingClientRect?.();
     const style = overlay ? getComputedStyle(overlay) : null;
-    let hit = 'nicht prüfbar';
+    let hit = uiText("ui.non-testable");
     if (rect?.width > 0 && rect?.height > 0 && typeof document.elementsFromPoint === 'function') {
       const x = Math.max(0, Math.min(window.innerWidth - 1, rect.left + rect.width / 2));
       const y = Math.max(0, Math.min(window.innerHeight - 1, rect.top + rect.height / 2));
@@ -12944,8 +12944,8 @@ class VnNativeEditorModal extends Modal {
     const status = {
       editor: Boolean(editor), lmsOverlayCount: overlays.length,
       hoverMarkerCount: hoverMarkers.length,
-      hoverMarkerParent: hoverMarkers[0]?.parentElement?.className || 'nicht vorhanden',
-      overlayParent: overlay?.parentElement?.className || 'nicht vorhanden',
+      hoverMarkerParent: hoverMarkers[0]?.parentElement?.className || uiText("shared.missing"),
+      overlayParent: overlay?.parentElement?.className || uiText("shared.missing"),
       overlayRect: rect ? { x: Math.round(rect.x), y: Math.round(rect.y), width: Math.round(rect.width), height: Math.round(rect.height) } : null,
       display: style?.display || null, visibility: style?.visibility || null,
       pointerEvents: style?.pointerEvents || null, hitTest: hit
@@ -12980,7 +12980,7 @@ class VnNativeEditorModal extends Modal {
       this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin);
       const leaf = this.modalLeafLayout.leaf;
       if (!leaf || leaf === this.previousLeaf) {
-        throw new Error('Obsidian konnte keinen neuen Editor-Tab anlegen.');
+        throw new Error(uiText("ui.obsidian-could-not-create-a-new-editor-tab"));
       }
       this.leaf = leaf;
       const el = leaf.containerEl;
@@ -13005,11 +13005,11 @@ class VnNativeEditorModal extends Modal {
       await leaf.loadIfDeferred?.();
       if (this.closed) return;
       if (!vnModalLeafIsPresent(workspace, leaf)) {
-        throw new Error('Der Markdown-Editor ist nicht als Workspace-Leaf registriert.');
+        throw new Error(uiText("ui.the-markdown-editor-is-not-registered-as-a-workspace"));
       }
       const view = leaf.view;
       if (!view || view.getViewType() !== VN_MODAL_NATIVE_VIEW_TYPE || view.file?.path !== this.file.path) {
-        throw new Error('Der native Markdown-Editor wurde nicht vollständig geladen.');
+        throw new Error(uiText("ui.the-native-markdown-editor-was-not-fully-loaded"));
       }
       // Obsidian may internally reparent a registered workspace leaf during
       // setViewState. Return it to the same host if necessary, but only after
@@ -13040,7 +13040,7 @@ class VnNativeEditorModal extends Modal {
       vnScheduleMobileCloseControls(this.plugin);
       const sized = await this.scheduleNativeEditorResize();
       if (this.closed || this.leaf !== leaf) return;
-      if (!sized) throw new Error('Der Editorbereich konnte nicht angepasst werden.');
+      if (!sized) throw new Error(uiText("ui.the-editor-area-could-not-be-adjusted"));
       // Deferred LMS mounting is reconciled once after the settled viewport.
       this.reconcileLmsOverlay();
       // Correct visual list continuation alignment only if runtime geometry
@@ -13252,7 +13252,7 @@ class VnAttachmentModal extends Modal {
       this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin);
       const leaf = this.modalLeafLayout.leaf;
       if (!leaf || leaf === this.previousLeaf || !leaf.containerEl) {
-        throw new Error('Obsidian konnte keine Vorschau-Ansicht bereitstellen.');
+        throw new Error(uiText("ui.obsidian-could-not-provide-a-preview-view"));
       }
       this.leaf = leaf;
       leaf.containerEl.classList.add('lms-modal-editor-embedded-leaf', 'ovn-attachment-embedded-leaf');
@@ -13264,7 +13264,7 @@ class VnAttachmentModal extends Modal {
       await leaf.openFile(this.file, { active: true });
       if (this.closed) return false;
       if (leaf.view?.file?.path !== this.file.path) {
-        throw new Error('Die native Vorschau konnte die Datei nicht laden.');
+        throw new Error(uiText("ui.the-native-preview-could-not-load-the-file"));
       }
       if (leaf.containerEl.parentElement !== this.hostEl) this.hostEl.appendChild(leaf.containerEl);
       this.messageEl.style.display = 'none';
@@ -13728,7 +13728,7 @@ class VisualNavigatorPlugin extends Plugin {
     try {
       await this.app.fileManager.promptForFileRename(file);
     } catch (error) {
-      console.error(PLUGIN_TAG, 'Umbenennen konnte nicht geöffnet werden:', error);
+      console.error(PLUGIN_TAG, uiText("ui.renaming-could-not-be-opened"), error);
       new Notice(uiText('ui.could-not-open-the-rename-dialog'));
     }
   }
@@ -13789,8 +13789,8 @@ class VisualNavigatorPlugin extends Plugin {
     try {
       const view=this.nativeEditorModal?.file===file?this.nativeEditorModal.leaf?.view:this.app.workspace.activeLeaf?.view;
       if(view?.file===file&&typeof view.save==='function')await view.save();
-      if(this.app.vault.getAbstractFileByPath(file.path)!==file)throw Error('Notiz ist nicht mehr vorhanden.');
-      if(this.nativeEditorModal?.file===file){const api=vnCategoryApi(this.app);if(!api)throw Error('Der Kategorienbereich ist momentan nicht verfügbar.');await api.openForFile(file);}
+      if(this.app.vault.getAbstractFileByPath(file.path)!==file)throw Error(uiText("ui.the-note-is-no-longer-there"));
+      if(this.nativeEditorModal?.file===file){const api=vnCategoryApi(this.app);if(!api)throw Error(uiText("ui.the-category-area-is-currently-not-available-2"));await api.openForFile(file);}
       else new MultiNotePropertiesModal(this.app,this,[file.path]).open();
     } catch(error){new Notice(uiText("ui.properties-could-not-be-opened")+error.message);}
   }
@@ -13915,7 +13915,7 @@ class VisualNavigatorPlugin extends Plugin {
 
   applyCardDisplayToViews() {for(const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE))leaf.view?.applyCardDisplayMode?.();}
   async setCardDisplayMode(mode) {
-    if(!Object.hasOwn(VN_CARD_DISPLAY_MODES,mode))throw new Error('Unbekannte Kartenansicht.');
+    if(!Object.hasOwn(VN_CARD_DISPLAY_MODES,mode))throw new Error(uiText("ui.unknown-card-view"));
     if(this.cardDisplaySaving)return;
     const profile=vnIsMobile()?'mobile':'desktop',previous=vnNormalizeCardDisplayModes(this.store.data);
     if(previous[profile]===mode)return;
@@ -14168,7 +14168,7 @@ class VisualNavigatorPlugin extends Plugin {
       // tab. Do not redirect clicks into VN's own tab group. A missing split
       // is recreated beside VN; VTN uses the identical target policy.
       const leaf = vnVtnResolveEditorLeaf(workspace, this.editorLeaf, true);
-      if (!leaf) throw new Error('Kein Obsidian-Inhaltsbereich verfügbar.');
+      if (!leaf) throw new Error(uiText("ui.no-obsidian-content-area-available"));
       // Do not reopen a note which is already displayed: openFile() can
       // reset its editor selection (often to a Markdown heading in line 1).
       // Opening another note should reveal it without focusing its editor.

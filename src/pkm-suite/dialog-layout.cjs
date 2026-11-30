@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 // Suite-owned form dialogs only. Move existing nodes, never clone controls or
 // replace handlers. Business logic continues to own drafts, validation and saves.
 const active=new WeakMap();
@@ -20,7 +21,7 @@ function attach(modal){
  const promote=!title.textContent.trim();header.classList.add('pkm-dialog-header');title.classList.add('pkm-dialog-title');
  let close=el.querySelector('.modal-close-button')||[...el.querySelectorAll(':scope > .modal-header-button')].find(button=>button.querySelector('svg.lucide-x'));
  if(!close){close=doc.createElement('button');close.type='button';close.className='modal-close-button';close.textContent='×';close.onclick=()=>modal.close();el.append(close);}
- close.classList.add('pkm-dialog-close');if(!close.getAttribute('aria-label'))close.setAttribute('aria-label',modal.closeButtonLabel??'Fenster schließen');
+ close.classList.add('pkm-dialog-close');if(!close.getAttribute('aria-label'))close.setAttribute('aria-label',modal.closeButtonLabel??uiText("ui.close-dialog"));
  el.classList.add('pkm-dialog-layout');
  const external=el.querySelector(':scope > .ovn-filter-footer');
  // Keep real form association and native form submission intact.

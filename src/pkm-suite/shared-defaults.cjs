@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const {translate}=require('./localization.cjs');
 function settingsError(textKey, values){
  return Object.assign(new Error(translate('de',textKey,values)),{textKey,values});
@@ -72,17 +73,17 @@ const FIELDS={
  baseEscape:{fields:{[VTN]:'basePopoutCloseOnEscape'},defaults:{[VTN]:true}}
 };
 const own=(object,key)=>Object.prototype.hasOwnProperty.call(object||{},key);
-function field(key){if(!own(FIELDS,key))throw Error('Unbekannte Voreinstellung.');return FIELDS[key];}
+function field(key){if(!own(FIELDS,key))throw Error(uiText("ui.unknown-default-setting"));return FIELDS[key];}
 function validPath(value){return typeof value==='string'&&!/^[\\/]|[\\\u0000-\u001f]/.test(value)&&!value.split('/').some(part=>!part||part==='.'||part==='..');}
 function validateValue(key,value){
  const f=field(key);
  if(f.min){if(!Number.isSafeInteger(value)||value<f.min||value>f.max)throw settingsError('defaults.error.range',{min:f.min,max:f.max,unit:f.unit||'px'});}
- else if(key==='baseEscape'){if(typeof value!=='boolean')throw Error('Ungültige ESC-Voreinstellung.');}
+ else if(key==='baseEscape'){if(typeof value!=='boolean')throw Error(uiText("ui.invalid-esc-default"));}
  else if(key==='template'){if(value!==null&&(!validPath(value)||!value.toLowerCase().endsWith('.md')))throw settingsError('defaults.error.invalidTemplate');}
  else if(value!==''&&!validPath(value))throw settingsError('defaults.error.invalidFolder');
  return value;
 }
-function validate(values){if(values===undefined)return;if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Ungültige gemeinsame Voreinstellungen.');for(const key of Object.keys(FIELDS))if(own(values,key))validateValue(key,values[key]);}
+function validate(values){if(values===undefined)return;if(!values||typeof values!=='object'||Array.isArray(values))throw Error(uiText("ui.invalid-common-defaults"));for(const key of Object.keys(FIELDS))if(own(values,key))validateValue(key,values[key]);}
 function legacy(root,key){const f=field(key);return Object.fromEntries(Object.entries(f.fields).map(([id,name])=>[id,own(root.modules?.[id],name)?root.modules[id][name]:f.defaults[id]]));}
 function inspect(root,key){
  const values=legacy(root,key),shared=root.preferences?.sharedDefaults;
@@ -160,11 +161,11 @@ function registerNativeNoteTemplate(suite,{TFile,Notice}){
   let text;
   try{
    const template=vault.getAbstractFileByPath(value);
-   if(!(template instanceof TFile)||template.extension.toLowerCase()!=='md')throw Error('Vorlage nicht gefunden.');
+   if(!(template instanceof TFile)||template.extension.toLowerCase()!=='md')throw Error(uiText("ui.no-submission-found"));
    text=await readNoteTemplate(vault,template);
-   if(vault.getAbstractFileByPath(value)!==template)throw Error('Vorlage wurde während des Lesens verschoben.');
+   if(vault.getAbstractFileByPath(value)!==template)throw Error(uiText("ui.template-was-moved-during-reading"));
   }catch(error){
-   new Notice('PKM Suite: '+error.message+' Die neue Notiz wird ohne Vorlage angelegt.',8000);
+   new Notice('PKM Suite: '+error.message+uiText("ui.the-new-note-is-created-without-a-template"),8000);
    return fallback();
   }
   if(suite.stopping||suite.storage!==storage||inspect(storage.data,'template').value!==value)return fallback();

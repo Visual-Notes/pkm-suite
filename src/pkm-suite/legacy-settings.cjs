@@ -1,9 +1,10 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const {canonical,units,assemble,hash,compose}=require('./shared-state.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v)),same=(a,b)=>canonical(a)===canonical(b),idPattern=/^[0-9a-f]{64}$/;
 const compare=(a,b)=>a.time-b.time||a.author.localeCompare(b.author);
 const option=(cells,key)=>{const c=cells.get(key);return c?{exists:c.exists,value:c.value}:{exists:false,value:null};};
-const optionLabel=(key,current,options)=>{const [type,...path]=JSON.parse(key),value=[current,...options].find(v=>v.exists&&v.value?.name)?.value;return type==='entity'?(path[1]==='visual-navigator'?'Sammlung / Gruppe „':'Kategorie „')+(value?.name||path.at(-1))+'“':type==='order'?'Reihenfolge: '+path.slice(1).join(' / '):path.slice(1).join(' / ');};
+const optionLabel=(key,current,options)=>{const [type,...path]=JSON.parse(key),value=[current,...options].find(v=>v.exists&&v.value?.name)?.value;return type==='entity'?(path[1]==='visual-navigator'?uiText("ui.collection-group"):uiText("ui.category-category"))+(value?.name||path.at(-1))+'“':type==='order'?'Reihenfolge: '+path.slice(1).join(' / '):path.slice(1).join(' / ');};
 async function inspectLegacy(current,paths,baseline,cells,archives=[]){
  const h=current.h,a=current.s.adapter,known=new Set(baseline.legacyIds),report={files:{},settled:{},differences:[],issues:[]},covered=new Map();
  const late=paths.filter(p=>/\/state-[0-9a-f]{64}\.json$/.test(p)&&!known.has(p.slice(-69,-5)));
@@ -20,26 +21,26 @@ async function inspectLegacy(current,paths,baseline,cells,archives=[]){
  const records=new Map(),ancestors=new Map(),writers=new Map();
  try{
   for(const [path,raw]of Object.entries(pending)){
-   let r;try{r=JSON.parse(raw);}catch{throw Error('Eine zusätzliche Einstellungsdatei ist nicht lesbar. Ihr Original kann gesichert werden; daraus wird kein Wert übernommen.');}
+   let r;try{r=JSON.parse(raw);}catch{throw Error(uiText("ui.an-additional-settings-file-is-not-readable-its-original"));}
    const id=path.slice(-69,-5);
-   if(r.format!==2||!['base','change'].includes(r.kind)||!Array.isArray(r.parents)||r.parents.some(p=>!idPattern.test(p))||new Set(r.parents).size!==r.parents.length||r.kind==='base'&&r.parents.length||r.kind==='change'&&!r.parents.length||await hash(r)!==id)throw Error('Eine zusätzliche Einstellungsdatei besteht die Vollständigkeitsprüfung nicht.');
+   if(r.format!==2||!['base','change'].includes(r.kind)||!Array.isArray(r.parents)||r.parents.some(p=>!idPattern.test(p))||new Set(r.parents).size!==r.parents.length||r.kind==='base'&&r.parents.length||r.kind==='change'&&!r.parents.length||await hash(r)!==id)throw Error(uiText("ui.an-additional-settings-file-does-not-pass-the-completeness"));
    let changes;
    if(r.kind==='base'){h.validate(r.state);changes=[...units(r.state)].map(([k,value])=>[k,{exists:true,value}]);}
-   else if(Array.isArray(r.changes))changes=r.changes;else throw Error('Eine zusätzliche Datei enthält keine prüfbaren Änderungen.');
+   else if(Array.isArray(r.changes))changes=r.changes;else throw Error(uiText("ui.an-additional-file-does-not-contain-any-auditable-changes"));
    const seen=new Set();for(const entry of changes){
-    if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||seen.has(entry[0]))throw Error('Eine zusätzliche Datei enthält ungültige Einstellungswerte.');seen.add(entry[0]);
-    let key;try{key=JSON.parse(entry[0]);}catch{throw Error('Ein Einstellungspfad ist ungültig.');}const value=entry[1];
-    if(!Array.isArray(key)||!['field','entity','order'].includes(key[0])||key.length<2||key.length>20||key.some(p=>typeof p!=='string')||!value||typeof value.exists!=='boolean'||value.exists&&!Object.hasOwn(value,'value'))throw Error('Ein Einstellungswert ist ungültig.');
+    if(!Array.isArray(entry)||entry.length!==2||typeof entry[0]!=='string'||seen.has(entry[0]))throw Error(uiText("ui.an-additional-file-contains-invalid-setting-values"));seen.add(entry[0]);
+    let key;try{key=JSON.parse(entry[0]);}catch{throw Error(uiText("ui.an-adjustment-path-is-invalid"));}const value=entry[1];
+    if(!Array.isArray(key)||!['field','entity','order'].includes(key[0])||key.length<2||key.length>20||key.some(p=>typeof p!=='string')||!value||typeof value.exists!=='boolean'||value.exists&&!Object.hasOwn(value,'value'))throw Error(uiText("ui.a-setting-value-is-invalid"));
     if(!writers.has(entry[0]))writers.set(entry[0],[]);writers.get(entry[0]).push({id,value:{exists:value.exists,value:value.exists?value.value:null}});
    }
-   if(Object.hasOwn(r,'editedAt')&&(!Number.isSafeInteger(r.editedAt)||r.editedAt<1)||Object.hasOwn(r,'editedKeys')&&(!Array.isArray(r.editedKeys)||r.editedKeys.some(k=>typeof k!=='string')||new Set(r.editedKeys).size!==r.editedKeys.length))throw Error('Eine zusätzliche Datei enthält eine ungültige Bearbeitungszeit.');
+   if(Object.hasOwn(r,'editedAt')&&(!Number.isSafeInteger(r.editedAt)||r.editedAt<1)||Object.hasOwn(r,'editedKeys')&&(!Array.isArray(r.editedKeys)||r.editedKeys.some(k=>typeof k!=='string')||new Set(r.editedKeys).size!==r.editedKeys.length))throw Error(uiText("ui.an-additional-file-contains-an-invalid-processing-time"));
    records.set(id,r);
   }
   const visit=(id,visiting=new Set())=>{
    // A previously settled ancestor's bytes remain in a verified full archive.
    if(known.has(id))return new Set();if(ancestors.has(id))return ancestors.get(id);
-   if(!records.has(id)){if(settledKnown.has(id))return new Set();throw Error('Ein Vorgänger der zusätzlichen Einstellungen fehlt. Eine Übernahme ist deshalb noch nicht möglich.');}
-   if(visiting.has(id))throw Error('Die zusätzlichen Dateien enthalten eine ungültige Änderungsfolge.');
+   if(!records.has(id)){if(settledKnown.has(id))return new Set();throw Error(uiText("ui.a-predecessor-of-the-additional-recruitments-is-missing-so"));}
+   if(visiting.has(id))throw Error(uiText("ui.the-additional-files-contain-an-invalid-change-sequence"));
    const next=new Set(visiting);next.add(id);const all=new Set([id]);for(const p of records.get(id).parents)for(const ancestor of visit(p,next))all.add(ancestor);ancestors.set(id,all);return all;
   };
   for(const id of records.keys())visit(id);
@@ -54,19 +55,19 @@ async function inspectLegacy(current,paths,baseline,cells,archives=[]){
 class LegacyResolution{
  constructor(storage){this.s=storage;this.current=storage.shared.current;this.proofs=new WeakMap();}
  async preview(){
-  const r=await this.current.read({legacyPreview:true});if(r.conflicts.length)throw Error('Bitte zuerst den strukturellen Konflikt der aktuellen Einstellungen klären.');
+  const r=await this.current.read({legacyPreview:true});if(r.conflicts.length)throw Error(uiText("ui.please-first-clarify-the-structural-conflict-of-current-attitudes"));
   const report=this.current.latest.legacyReport,p={root:copy(r.root),differences:copy(report.differences),issues:copy(report.issues),count:Object.keys(report.files).length};
   this.proofs.set(p,{signature:canonical(p),r,files:copy(report.files),baseline:this.current.latest.baseline.id});return p;
  }
  apply(preview,choices={}){const job=this.s.queue.catch(()=>{}).then(()=>this.applyNow(preview,choices));this.s.queue=job;return job;}
  async applyNow(preview,choices){
-  if(this.s.locked)throw Error('Während des Updates ist kein Einstellungsabgleich möglich.');const proof=this.proofs.get(preview);
-  if(!proof||proof.signature!==canonical(preview))throw Error('Die Vorschau ist ungültig oder wurde verändert.');
-  const guard=async()=>{const now=await this.current.read({legacyPreview:true});if(now.conflicts.length||now.token!==proof.r.token||this.current.latest.baseline.id!==proof.baseline||!same(this.current.latest.legacyReport.files,proof.files))throw Error('Seit der Vorschau sind weitere Einstellungen angekommen. Bitte die Unterschiede erneut prüfen.');return now;};
-  await guard();if(!preview.count)throw Error('Es gibt keine zusätzlichen Dateien mehr.');
-  const map=units(preview.root),allowed=new Set(preview.differences.map(c=>c.key));for(const key of Object.keys(choices))if(!allowed.has(key))throw Error('Unbekannte Auswahl.');
-  for(const c of preview.differences){if(!Object.hasOwn(choices,c.key))continue;const index=choices[c.key];if(!Number.isInteger(index)||!c.options[index])throw Error('Ungültige Auswahl.');const value=c.options[index];if(value.exists)map.set(c.key,copy(value.value));else map.delete(c.key);}
-  const selected=assemble(map);this.current.h.validate(selected);if(preview.root.modules['category-manager']?.identityMode==='names-v1'&&selected.modules['category-manager']?.identityMode!=='names-v1')throw Error('Das Namensmodell darf nicht ersetzt werden.');
+  if(this.s.locked)throw Error(uiText("ui.during-the-update-no-settings-matching-is-possible"));const proof=this.proofs.get(preview);
+  if(!proof||proof.signature!==canonical(preview))throw Error(uiText("ui.the-preview-is-invalid-or-has-been-modified"));
+  const guard=async()=>{const now=await this.current.read({legacyPreview:true});if(now.conflicts.length||now.token!==proof.r.token||this.current.latest.baseline.id!==proof.baseline||!same(this.current.latest.legacyReport.files,proof.files))throw Error(uiText("ui.since-the-preview-more-settings-have-arrived-so-please"));return now;};
+  await guard();if(!preview.count)throw Error(uiText("ui.there-are-no-additional-files-anymore"));
+  const map=units(preview.root),allowed=new Set(preview.differences.map(c=>c.key));for(const key of Object.keys(choices))if(!allowed.has(key))throw Error(uiText("ui.unknown-choice"));
+  for(const c of preview.differences){if(!Object.hasOwn(choices,c.key))continue;const index=choices[c.key];if(!Number.isInteger(index)||!c.options[index])throw Error(uiText("ui.invalid-selection"));const value=c.options[index];if(value.exists)map.set(c.key,copy(value.value));else map.delete(c.key);}
+  const selected=assemble(map);this.current.h.validate(selected);if(preview.root.modules['category-manager']?.identityMode==='names-v1'&&selected.modules['category-manager']?.identityMode!=='names-v1')throw Error(uiText("ui.the-name-model-must-not-be-replaced"));
   const archive={schemaVersion:1,kind:'suite-legacy-resolution',baseline:proof.baseline,createdAt:new Date().toISOString(),root:copy(preview.root),selected:copy(selected),files:proof.files},id=await hash(archive),dir=this.s.configDir+'/pkm-suite-backups',path=dir+'/legacy-settings-'+id+'.json';
   await this.current.h.ensureDir(dir);await this.current.h.writeNewVerified(path,canonical(archive));const r=await guard();
   const result=await this.current.append(selected,r,preview.differences.map(c=>c.key),{archives:[id],files:proof.files});this.s.data=compose(result,this.current.h.local);this.s.cachedRead=false;this.s.readOnlyReason=null;this.s.conflict=null;this.s.conflictBackups.clear();await this.current.h.rememberVerified({root:result,conflicts:[]});this.proofs.delete(preview);

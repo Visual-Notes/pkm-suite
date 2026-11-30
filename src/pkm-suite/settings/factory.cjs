@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("../localization.cjs");
 const {translate}=require('../localization.cjs');
 const {SingleSettings,canonical}=require('./store.cjs');
 const {SettingsBridge}=require('./bridge.cjs');
@@ -50,7 +51,7 @@ function lockLegacy(plugin,storage){
  storage.enqueue=change=>Promise.resolve().then(async()=>{
   if(!plugin.stopping&&await available(plugin)){await plugin.switchToCurrentSettings();return plugin.storage.enqueue(change);}
   const before=copy(storage.data),next=copy(before);change(next);
-  if(canonical(codec.split(before,{device:{}}))!==canonical(codec.split(next,{device:{}})))throw Error('Bitte zuerst den Einstellungsspeicher einmalig umstellen. Notizen und lokale Navigation bleiben nutzbar.');
+  if(canonical(codec.split(before,{device:{}}))!==canonical(codec.split(next,{device:{}})))throw Error(uiText("ui.please-change-the-settings-memory-one-time-first-notes"));
   return enqueue(draft=>{for(const [id,fields]of Object.entries(codec.LOCAL))for(const field of fields)if(Object.hasOwn(next.modules[id]||{},field)&&canonical(before.modules[id]?.[field])!==canonical(next.modules[id]?.[field]))draft.modules[id][field]=copy(next.modules[id][field]);});
  });
  storage.currentSettingsPending=true;

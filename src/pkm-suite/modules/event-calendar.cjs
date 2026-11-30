@@ -21893,7 +21893,7 @@ class CalendarPanel {
       const menu=new Menu();
       menu.addItem(item=>item.setTitle(t('calendar.openNote')).setIcon('file-text').onClick(()=>this.openNote(file.path)));
       menu.addItem(item=>item.setTitle(t('calendar.editEvent')).setIcon('pencil').onClick(()=>new EventModal(this.app,this.plugin,{file}).open()));
-      menu.addItem(item=>item.setTitle('In den Papierkorb verschieben').setIcon('trash-2').onClick(()=>this.plugin.confirmDelete(file)));
+      menu.addItem(item=>item.setTitle(t('calendar.trash')).setIcon('trash-2').onClick(()=>this.plugin.confirmDelete(file)));
       menu.showAtMouseEvent(mouse);
     });
     // FullCalendar/theme may assign native title attributes *after* rendering.

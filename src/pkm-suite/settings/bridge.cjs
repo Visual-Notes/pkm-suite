@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("../localization.cjs");
 const {canonical}=require('./store.cjs');
 const copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
 const same=(a,b)=>canonical(a)===canonical(b);
@@ -25,7 +26,7 @@ class SettingsBridge {
   this.data=copy(root);this.observed=copy(root.modules);this.committedObserved=copy(root.modules);
  }
  readModule(id){if(!this.data||!Object.hasOwn(this.data.modules,id))throw Error('Unknown settings module');const value=copy(this.data.modules[id]);if(!this.pending){this.observed[id]=copy(value);this.committedObserved[id]=copy(value);}return value;}
- assertWritable(queued=false){if(this.closed||this.closing&&!queued)throw Error('Settings bridge is closed');if(this.locked)throw Error('Settings are locked during an update');if(!this.store.getSettings())throw Error('No verified settings available');if(this.store.status().readOnly)throw Error('Die Einstellungsdatei wird noch übertragen. Bitte kurz warten.');}
+ assertWritable(queued=false){if(this.closed||this.closing&&!queued)throw Error('Settings bridge is closed');if(this.locked)throw Error('Settings are locked during an update');if(!this.store.getSettings())throw Error('No verified settings available');if(this.store.status().readOnly)throw Error(uiText("ui.the-settings-file-is-still-being-transferred"));}
  async assertCurrent(){this.assertWritable();await this.store.refresh();return this.store.getSettings();}
  _job(fn){
   try{this.assertWritable();}catch(error){return Promise.reject(error);}
@@ -86,17 +87,17 @@ class SettingsBridge {
   const {hash}=require('../shared-state.cjs'),a=this.adapter,dir=this.configDir+'/pkm-suite-backups';
   const archive={schemaVersion:1,kind:'suite-settings-repair',createdAt:new Date().toISOString(),root:copy(root),raw};
   const text=canonical(archive),path=dir+'/repair-before-'+await hash(archive)+'.json';if(!await a.exists(dir))await a.mkdir(dir);
-  if(await a.exists(path)){if(await a.read(path)!==text)throw Error('Vorhandene Sicherung stimmt nicht überein.');}
-  else{await a.write(path,text);if(await a.read(path)!==text)throw Error('Die Sicherung vor der Wiederherstellung konnte nicht geprüft werden.');}
+  if(await a.exists(path)){if(await a.read(path)!==text)throw Error(uiText("ui.existing-safeguards-do-not-match"));}
+  else{await a.write(path,text);if(await a.read(path)!==text)throw Error(uiText("ui.the-fuse-before-the-restoration-could-not-be-tested"));}
   return path;
  }
  async repairCurrent(){
-  const snapshot=this.store.recoverySnapshot();if(!snapshot)throw Error('Keine geprüfte lokale Sicherung verfügbar. Bitte eine Einstellungssicherung auswählen.');
+  const snapshot=this.store.recoverySnapshot();if(!snapshot)throw Error(uiText("ui.no-verified-local-backup-available-please-select-a-settings"));
   const raw=await this.store.io.read(),archive=await this.archiveCurrent(raw,snapshot.payload.settings);
   await this.store.repair(raw,snapshot.checksum);this._committed();return{archive};
  }
  async restoreSettings(root,expectedRaw){
-  if(await this.readDisk()!==expectedRaw)throw Error('Einstellungen seit der Vorschau verändert. Bitte erneut prüfen.');
+  if(await this.readDisk()!==expectedRaw)throw Error(uiText("ui.settings-changed-since-the-preview-please-check-again"));
   const raw=await this.store.io.read();await this.archiveCurrent(raw,this.snapshotForBackup());
   await this.store.restoreFromBackup(root,raw);return this._committed();
  }

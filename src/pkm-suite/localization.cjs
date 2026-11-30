@@ -17,4 +17,12 @@ function createUiTranslator(getLanguage) {
   return (key, values) => translate(selectLocale(getLanguage?.() ?? 'de'), key, values);
 }
 
-module.exports = { selectLocale, translate, createUiTranslator };
+// Shared services also run outside Obsidian in the test harness.
+let hostLanguage;
+function setHostLanguage(getLanguage) {
+  hostLanguage = getLanguage;
+}
+
+const hostUiText = createUiTranslator(() => hostLanguage?.());
+
+module.exports = { selectLocale, translate, createUiTranslator, setHostLanguage, hostUiText };

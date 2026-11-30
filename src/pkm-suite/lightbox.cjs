@@ -1,8 +1,9 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const DEFAULTS=Object.freeze({mode:'window',widthPercent:96,customBackground:false,brightness:0,opacity:75});
 const number=(n,min,max,fallback)=>typeof n==='number'&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
 function normalizeLightbox(raw){return{mode:['image','fixed','window'].includes(raw?.mode)?raw.mode:DEFAULTS.mode,widthPercent:number(raw?.widthPercent,30,100,96),customBackground:raw?.customBackground===true,brightness:number(raw?.brightness,0,100,0),opacity:number(raw?.opacity,0,100,75)};}
-function changeLightbox(raw,key,value){const next=normalizeLightbox(raw);if(key==='mode'){if(!['image','fixed','window'].includes(value))throw Error('Unbekannte Lightbox-Größe.');}else if(key==='customBackground'){if(typeof value!=='boolean')throw Error('Ungültige Hintergrundauswahl.');}else{const min=key==='widthPercent'?30:0;if(!['widthPercent','brightness','opacity'].includes(key)||typeof value!=='number'||!Number.isFinite(value)||value<min||value>100)throw Error('Lightbox-Wert außerhalb des gültigen Bereichs.');}next[key]=value;return next;}
+function changeLightbox(raw,key,value){const next=normalizeLightbox(raw);if(key==='mode'){if(!['image','fixed','window'].includes(value))throw Error(uiText("ui.unknown-lightbox-size"));}else if(key==='customBackground'){if(typeof value!=='boolean')throw Error(uiText("ui.invalid-background-selection"));}else{const min=key==='widthPercent'?30:0;if(!['widthPercent','brightness','opacity'].includes(key)||typeof value!=='number'||!Number.isFinite(value)||value<min||value>100)throw Error(uiText("ui.lightbox-value-outside-the-valid-range"));}next[key]=value;return next;}
 function lightboxGeometry(raw,image,viewport){
  const config=normalizeLightbox(raw),vw=Math.max(1,number(viewport?.width,1,100000,1024)),vh=Math.max(1,number(viewport?.height,1,100000,768));
  if(config.mode==='window')return{width:vw,height:vh};

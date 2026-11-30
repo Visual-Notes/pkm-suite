@@ -490,7 +490,7 @@
  * not create a Markdown row or alter Obsidian's widget DOM. LMS inserts one
  * real quoted content row only when the user clicks the invitation. */
 .markdown-source-view .callout.lms-callout-empty-editor::after {
-  content: "Hier klicken und schreiben …";
+  content: attr(data-pkm-empty-callout-prompt);
   display: block;
   min-height: 34px;
   box-sizing: border-box;

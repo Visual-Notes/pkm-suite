@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("../localization.cjs");
 const {canonical}=require('./store.cjs');
 const {hash}=require('../shared-state.cjs');
 const marker='pkmSuiteTransport';
@@ -16,7 +17,7 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
  let store,observed,lastRaw,lastCombined;
  async function checkedSlot(name,raw){
   const incoming=await store._decode(raw);
-  if(!name.endsWith(':'+incoming.checksum))throw Error('PKM-Gerätestand stimmt nicht mit seinem Dateischlüssel überein.');
+  if(!name.endsWith(':'+incoming.checksum))throw Error(uiText("ui.pkm-device-status-does-not-match-its-file-key"));
   return incoming;
  }
  async function combined(value){
@@ -26,7 +27,7 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
    const incoming=await checkedSlot(name,raw);
    snapshot=snapshot?await store._merge(snapshot,incoming):incoming;
   }
-  if(!snapshot)throw Error('Die gemeinsame PKM-Datei enthält noch keinen vollständigen Gerätestand.');
+  if(!snapshot)throw Error(uiText("ui.the-common-pkm-file-does-not-yet-contain-a"));
   return snapshot;
  }
  async function archive(oldRaw,legacyRaw){
@@ -35,18 +36,18 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
   if(!await adapter.exists(dir)){try{await adapter.mkdir(dir);}catch(error){if(!await adapter.exists(dir))throw error;}}
   const previous=await readFile(adapter,path);
   if(previous===null)await adapter.write(path,text);
-  if(await adapter.read(path)!==text)throw Error('PKM-Transportsicherung stimmt nicht mit der Vorlage überein.');
+  if(await adapter.read(path)!==text)throw Error(uiText("ui.pkm-transport-security-does-not-match-the-template"));
  }
  async function retire(raw,expected){
   const guard=async()=>{
-   if(await readFile(adapter,target)!==expected||await readFile(adapter,legacy)!==raw)throw Error('PKM-Altstand hat sich während der Umstellung geändert.');
+   if(await readFile(adapter,target)!==expected||await readFile(adapter,legacy)!==raw)throw Error(uiText("ui.pkm-age-has-changed-during-the-changeover"));
   };
   await replace({path:legacy,text:retired,guard});
-  if(await readFile(adapter,legacy)!==retired)throw Error('PKM-Altstand konnte nicht stillgelegt werden.');
+  if(await readFile(adapter,legacy)!==retired)throw Error(uiText("ui.pkm-old-age-could-not-be-decommissioned"));
  }
  async function publish(raw,expected,legacyRaw,{initial=false,repair=false}={}){
   const value=initial?{[marker]:1}:parse(expected);
-  if(!initial&&!repair&&!hasTransport(value)&&expected!==null)throw Error('Die vorhandene data.json hat kein gültiges PKM-Transportformat.');
+  if(!initial&&!repair&&!hasTransport(value)&&expected!==null)throw Error(uiText("ui.the-existing-data-json-has-no-valid-pkm-transport"));
   const next=hasTransport(value)?{...value}:{[marker]:1};
   if(repair)for(const [name,incoming] of Object.entries(next)){
    if(slot.test(name))try{await checkedSlot(name,incoming);}catch{delete next[name];}
@@ -56,7 +57,7 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
   for(const name of Object.keys(next))if(slot.test(name)&&name.startsWith(slotPrefix))delete next[name];
   next[slotPrefix+revision]=raw;
   const guard=async()=>{
-   if(await readFile(adapter,target)!==expected||await readFile(adapter,legacy)!==legacyRaw)throw Error('PKM-Einstellungen haben sich während der Vorbereitung geändert.');
+   if(await readFile(adapter,target)!==expected||await readFile(adapter,legacy)!==legacyRaw)throw Error(uiText("ui.pkm-settings-have-changed-during-preparation"));
   };
   await guard();
   await replace({path:target,text:canonical(next),guard});
@@ -79,7 +80,7 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
       await publish(canonical(merged),raw,old);
       const incoming=await readFile(adapter,target);observed={raw:incoming,old};
       result=await combined(parse(incoming));
-      if((await store._merge(result,legacySnapshot)).checksum!==result.checksum)throw Error('Ein älterer PKM-Stand wartet auf Übernahme.');
+      if((await store._merge(result,legacySnapshot)).checksum!==result.checksum)throw Error(uiText("ui.an-older-pkm-stand-is-waiting-for-takeover"));
      }
      await retire(old,observed.raw);
      observed.old=retired;
@@ -100,14 +101,14 @@ function syncFile({app,base,key,deviceId,io,replace,validateLegacy}){
    await publish(canonical(snapshot),raw,old,{initial:true});
    const received=await readFile(adapter,target);
    const verified=await combined(parse(received));
-   if((await store._merge(verified,snapshot)).checksum!==verified.checksum)throw Error('Der übertragene PKM-Stand konnte nicht bestätigt werden.');
+   if((await store._merge(verified,snapshot)).checksum!==verified.checksum)throw Error(uiText("ui.the-transferred-pkm-status-could-not-be-confirmed"));
    await retire(old,received);
    observed={raw:received,old:retired};
    await app.saveLocalStorage(activatedKey,true);
    return canonical(verified);
   },async replace({repair=false}={}){
    const raw=await io.readStaged();
-   if(!observed||!raw)throw Error('Lokale PKM-Vorbereitung fehlt.');
+   if(!observed||!raw)throw Error(uiText("ui.local-pkm-setup-is-missing"));
    await publish(raw,observed.raw,observed.old,{repair:repair&&(local()||hasTransport(parse(observed.raw)))});
   }},
  };

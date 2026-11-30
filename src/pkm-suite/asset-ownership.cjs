@@ -1,4 +1,5 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 const {attachmentFolder, attachmentFolderOrNull} = require('./attachment-location.cjs');
 // Shared asset ownership service extracted from the Suite's VN/VTN/LMS sources.
 // Ports retain native file identity and the acquiring module's Notice implementation.
@@ -182,13 +183,13 @@ function exclusiveOpenEditor(app, path, stored) {
   const leaves=app.workspace?.getLeavesOfType?.('markdown') || [];
   const views=leaves.map(leaf=>leaf?.view).filter(view=>view?.file?.path===path);
   if (!views.length) return {view:null};
-  if (views.length !== 1) return {error:'Notiz ist in mehreren Editoren geöffnet'};
+  if (views.length !== 1) return {error:uiText("ui.note-is-open-in-several-editors")};
   const view=views[0];
   if (typeof view.editor?.getValue !== 'function' ||
       typeof view.editor?.replaceRange !== 'function' ||
       typeof view.editor?.offsetToPos !== 'function' ||
       typeof view.save !== 'function' ||
-      view.editor.getValue()!==stored) return {error:'Notiz hat noch ungespeicherte Editoränderungen'};
+      view.editor.getValue()!==stored) return {error:uiText("ui.note-still-has-unstored-editor-changes")};
   return {view};
 }
 async function exclusiveTarget(app, note, source, allocated) {
@@ -200,14 +201,14 @@ async function exclusiveTarget(app, note, source, allocated) {
     const suffix=String(count).padStart(3,'0');
     const name=`${basename}--${noteSlug}-${suffix}${ext}`;
     const candidate=folder ? folder+'/'+name : name;
-    if (!exclusiveSafePath(candidate)) throw new Error('Ungültiger Zielpfad');
+    if (!exclusiveSafePath(candidate)) throw new Error(uiText("ui.invalid-destination-path-2"));
     if (!allocated.has(candidate) && !app.vault.getAbstractFileByPath(candidate) &&
         !(await app.vault.adapter.exists(candidate))) {
       allocated.add(candidate);
       return {folder,path:candidate};
     }
   }
-  throw new Error('Kein freier Dateiname für Asset-Kopie');
+  throw new Error(uiText("ui.no-free-filename-for-asset-copy"));
 }
 function exclusiveCoordinator(app) {
   const store={app, refs:0, ready:false, disposed:false, index:new Map(),
@@ -242,7 +243,7 @@ function exclusiveCoordinator(app) {
         exclusiveIndexAdd(nextIndex,row.path,row.files);
       }
     }
-    if(readErrors.length)throw new Error(`${readErrors.length} Markdown-Notizen konnten nicht gelesen werden. Keine unvollständige Asset-Eigentumskarte verwenden.`);
+    if(readErrors.length)throw new Error(uiText("ui.markdown-notes-could-not-be-read", [readErrors.length]));
     store.index=nextIndex;store.byNote=nextByNote;
     return [...nextIndex].filter(([,users])=>users.size>1);
   };
@@ -265,7 +266,7 @@ function exclusiveCoordinator(app) {
     const allocated=new Set(), copies=[], replacements=[];
     for(const [sourcePath,links] of conflicts) {
       const file=app.vault.getAbstractFileByPath(sourcePath);
-      if(!(file instanceof TFile) || file!==links[0].file)throw new Error('Quellanhang ist nicht mehr vorhanden');
+      if(!(file instanceof TFile) || file!==links[0].file)throw new Error(uiText("ui.source-attachment-no-longer-exists"));
       const dest=await exclusiveTarget(app,note,file,allocated);
       copies.push({source:file, sourcePath, ...dest});
       for(const link of links) replacements.push({...link,
@@ -274,55 +275,55 @@ function exclusiveCoordinator(app) {
     }
     // Revalidate every source span before creating ANY file.
     if(await app.vault.read(note)!==before || app.vault.getAbstractFileByPath(path)!==note)
-      throw new Error('Notiz hat sich während der Prüfung verändert');
+      throw new Error(uiText("ui.note-has-changed-during-the-exam"));
     for(const edit of replacements)if(before.slice(edit.start,edit.end)!==edit.old)
-      throw new Error('Verknüpfungsposition ist nicht mehr aktuell');
+      throw new Error(uiText("ui.linking-position-is-no-longer-current"));
     const final=replacements.sort((a,b)=>b.start-a.start)
       .reduce((value,edit)=>value.slice(0,edit.start)+edit.replacement+value.slice(edit.end),before);
     const created=[];
     try {
       for(const copy of copies) {
         if(app.vault.getAbstractFileByPath(copy.sourcePath)!==copy.source)
-          throw new Error('Quellanhang wurde während des Kopierens ersetzt');
+          throw new Error(uiText("ui.source-attachment-was-replaced-during-copying"));
         const content=await app.vault.readBinary(copy.source);
-        if(!content?.byteLength)throw new Error(`Anhang konnte nicht gelesen werden: ${copy.sourcePath}`);
+        if(!content?.byteLength)throw new Error(uiText("ui.appendix-could-not-be-read", [copy.sourcePath]));
         if (copy.folder) {
           const folder=app.vault.getAbstractFileByPath(copy.folder);
           if(!folder) {
             try { await app.vault.createFolder(copy.folder); } catch(error) {
               if(!(app.vault.getAbstractFileByPath(copy.folder) instanceof TFolder)) throw error;
             }
-          } else if(!(folder instanceof TFolder)) throw new Error('Der Anhangspfad ist kein Ordner.');
+          } else if(!(folder instanceof TFolder)) throw new Error(uiText("ui.the-attachment-path-is-not-a-folder"));
         }
         if(app.vault.getAbstractFileByPath(copy.path) || await app.vault.adapter.exists(copy.path))
-          throw new Error('Asset-Zieldatei inzwischen vorhanden');
+          throw new Error(uiText("ui.asset-target-file-now-available"));
         const written=await app.vault.createBinary(copy.path,content);
         created.push(written);
         const verified=await app.vault.readBinary(written);
         const originalBytes=new Uint8Array(content), copyBytes=new Uint8Array(verified);
         if(!(written instanceof TFile)||written.path!==copy.path ||
            copyBytes.length!==originalBytes.length || copyBytes.some((v,i)=>v!==originalBytes[i]))
-          throw new Error('Asset-Kopie konnte nicht bytegenau überprüft werden');
+          throw new Error(uiText("ui.asset-copy-could-not-be-checked-byte-accurately"));
       }
       if(editor.view) {
         const checked=exclusiveOpenEditor(app,path,before);
         if(checked.error || checked.view!==editor.view || await app.vault.read(note)!==before)
-          throw new Error('Editor wurde während der Asset-Kopie geändert');
+          throw new Error(uiText("ui.editor-was-changed-during-asset-copy"));
         for(const edit of replacements) {
           if(checked.view.editor.getValue().slice(edit.start,edit.end)!==edit.old)
-            throw new Error('Editor-Verknüpfung inzwischen geändert');
+            throw new Error(uiText("ui.editor-link-has-since-changed"));
           checked.view.editor.replaceRange(edit.replacement,
             checked.view.editor.offsetToPos(edit.start),checked.view.editor.offsetToPos(edit.end));
         }
         if(checked.view.editor.getValue()!==final)
-          throw new Error('Editor-Aktualisierung konnte nicht geprüft werden');
+          throw new Error(uiText("ui.editor-update-could-not-be-checked"));
         await checked.view.save();
         if(await app.vault.read(note)!==final)
-          throw new Error('Asset-Verknüpfungen konnten nicht verifiziert gespeichert werden');
+          throw new Error(uiText("ui.asset-links-could-not-be-stored-verified"));
       } else {
-        if(typeof app.vault.process!=='function') throw new Error('Vault.process nicht verfügbar');
+        if(typeof app.vault.process!=='function') throw new Error(uiText("ui.vault-process-is-not-available"));
         await app.vault.process(note,current=>{
-          if(current!==before)throw new Error('Notiz wurde während der Kopie verändert');
+          if(current!==before)throw new Error(uiText("ui.note-was-changed-during-copy"));
           return final;
         });
       }
@@ -350,7 +351,7 @@ function exclusiveCoordinator(app) {
       if(store.failures.get(path)!==message) {
         store.failures.set(path,message);
         console.warn('[Asset-Eigentum] Automatische Kopie nicht möglich:',path,error);
-        new Notice(`Asset-Eigentum: ${path} – ${message}. Unter „Übersicht“ prüfen.`,9000);
+        new Notice(uiText("ui.asset-ownership-check-under-overview", [path, message]),9000);
       }
     }
   };
@@ -375,7 +376,7 @@ function exclusiveCoordinator(app) {
     if(store.timer!==null){clearTimeout(store.timer);store.timer=null;}
     const action=store.queue.then(async()=>{
       await store.initialScan;
-      if(!store.ready)throw new Error('Initialprüfung unvollständig');
+      if(!store.ready)throw new Error(uiText("ui.initial-test-incomplete"));
       const duplicates=await store.scan();
       if(!repair)return {before:duplicates.length,links:duplicates.reduce((n,[,users])=>n+users.size,0),fixed:0,problems:[]};
       const changed=new Set(),problems=[];
@@ -427,11 +428,11 @@ function exclusiveCoordinator(app) {
   store.initialScan=store.scan().then(duplicates=>{
     store.ready=true;
     if(duplicates.length)
-      new Notice(`Asset-Eigentum: ${duplicates.length} bestehende Mehrfachverknüpfungen gefunden. Unter „Übersicht“ prüfen und reparieren.`,9500);
+      new Notice(uiText("ui.asset-ownership-found-existing-multiple-links", [duplicates.length]),9500);
     if(store.queued.size)store.enqueue([...store.queued][0]);
   }).catch(error=>{
     console.warn('[Asset-Eigentum] Initialprüfung fehlgeschlagen. Automatische Kopien deaktiviert.',error);
-    new Notice('Asset-Eigentum: Initialprüfung fehlgeschlagen – bitte Vault und Obsidian prüfen.',9000);
+    new Notice(uiText("ui.asset-ownership-initial-check-failed-please-check-vault-and"),9000);
   });
   return store;
 }

@@ -1,11 +1,12 @@
 'use strict';
+const {hostUiText: uiText} = require("./localization.cjs");
 // Two alternating complete snapshots per installation. Unchanged cells keep
 // their original version; deletions remain tombstones for offline peers.
 const {canonical,units,assemble,hash}=require('./shared-state.cjs');
 const copy=v=>JSON.parse(JSON.stringify(v)),same=(a,b)=>canonical(a)===canonical(b);
 const compare=(a,b)=>a.time-b.time||a.author.localeCompare(b.author);
 const present=cells=>assemble(new Map([...cells].filter(([,c])=>c.exists).map(([k,c])=>[k,c.value])));
-const incomplete=()=>Error('PKM-Einstellungen noch unvollständig übertragen. Bitte die Synchronisation abschließen.');
+const incomplete=()=>Error(uiText("ui.transfer-pkm-settings-still-incomplete"));
 class CurrentState{
  constructor(history){this.h=history;this.s=history.s;this.dir=this.s.base+'/current-state';this.marker=this.dir+'/format.json';}
  async available(){return await this.s.adapter.exists(this.marker);}
@@ -20,13 +21,13 @@ class CurrentState{
  }
  async write(path,payload){
   const a=this.s.adapter,text=canonical({payload,checksum:await hash(payload)}),existed=await a.exists(path);
-  try{await a.write(path,text);if(await a.read(path)!==text)throw Error('Einstellungsstand konnte nicht vollständig geprüft werden. Die Vorgängerkopie bleibt erhalten.');}
+  try{await a.write(path,text);if(await a.read(path)!==text)throw Error(uiText("ui.the-set-up-status-could-not-be-fully-checked"));}
   catch(error){const after=await a.exists(path)?await a.read(path):null;if(after===text)return text;if(!existed&&typeof after==='string'&&text.startsWith(after)&&await a.read(path)===after)await a.remove(path);throw error;}
   return text;
  }
  async checkLegacy(paths,baseline,cells,archives,preview=false){
   const report=await require('./legacy-settings.cjs').inspectLegacy(this,paths,baseline,cells,archives);this.legacyReport=report;
-  if(!preview&&(report.differences.length||report.issues.length)){const error=Error('Zusätzliche ältere PKM-Einstellungen müssen einmalig geprüft werden. Öffne „Ältere Einstellungen prüfen“, um die Unterschiede anzusehen und den Abgleich abzuschließen.');error.code='PKM_LEGACY_REVIEW';throw error;}
+  if(!preview&&(report.differences.length||report.issues.length)){const error=Error(uiText("ui.additional-older-pkm-settings-must-be-checked-once-open"));error.code='PKM_LEGACY_REVIEW';throw error;}
   return report;
  }
  async cleanupSettled(){
@@ -42,18 +43,18 @@ class CurrentState{
   for(const [actor,sequence]of Object.entries(h.local.currentKnown||{}))if(!records.has(actor)||records.get(actor).sequence<sequence)throw incomplete();
   const cells=new Map(baselineCells),states=[{id:baseline.id,state:present(baselineCells)}];
   for(const r of [...records.values()].sort((a,b)=>a.actor.localeCompare(b.actor))){states.push({id:r.id,state:present(r.map)});for(const [key,cell]of r.map){const prior=cells.get(key);if(!prior||compare(cell,prior)>0)cells.set(key,cell);else if(compare(cell,prior)===0&&!same(cell,prior))throw incomplete();}}
-  let root=present(cells),conflicts=[];try{this.h.validate(root);if(states.some(v=>v.state.modules['category-manager']?.identityMode==='names-v1')&&root.modules['category-manager']?.identityMode!=='names-v1')throw Error('Das Namensmodell darf nicht ersetzt werden.');}catch(e){root=states[0].state;const options=[];for(const v of states)if(!options.some(o=>same(o.value,v.state)))options.push({exists:true,value:v.state});conflicts=[{key:'$root',label:'Diese Einstellungen passen strukturell nicht zusammen: '+e.message,options}];}
+  let root=present(cells),conflicts=[];try{this.h.validate(root);if(states.some(v=>v.state.modules['category-manager']?.identityMode==='names-v1')&&root.modules['category-manager']?.identityMode!=='names-v1')throw Error(uiText("ui.the-name-model-must-not-be-replaced"));}catch(e){root=states[0].state;const options=[];for(const v of states)if(!options.some(o=>same(o.value,v.state)))options.push({exists:true,value:v.state});conflicts=[{key:'$root',label:uiText("ui.these-settings-do-not-structurally-fit-together")+e.message,options}];}
   const archives=[...new Set([...(baseline.legacyArchives||[]),...[...records.values()].flatMap(r=>r.legacyArchives||[])])].sort();
   this.latest={cells,records,baseline,archives,legacyCount:legacy.filter(p=>/\/state-[0-9a-f]{64}\.json$/.test(p)&&baseline.legacyIds.includes(p.slice(-69,-5))).length};
   try{this.latest.legacyReport=await this.checkLegacy(legacy,baseline,cells,archives,legacyPreview);}catch(error){if(!conflicts.length)error.readingRoot=copy(root);throw error;}
   h.local.currentBaseline=marker.baseline;h.local.currentKnown=Object.fromEntries([...records].map(([actor,r])=>[actor,r.sequence]));await h.saveLocal();const heads=states.map(v=>v.id).sort();return{root:copy(root),base:copy(states[0].state),heads,token:heads.join(':'),conflicts,states:states.map(copy)};
  }
  async append(state,review,decided=[],settlement=null){
-  const current=await this.read({legacyPreview:settlement!==null});if(current.token!==review.token||settlement&&!same(this.latest.legacyReport.files,settlement.files))throw Error('PKM-Einstellungen seit der Vorschau verändert. Bitte erneut prüfen.');
-  if(current.states.some(v=>v.state.modules['category-manager']?.identityMode==='names-v1')&&state.modules['category-manager']?.identityMode!=='names-v1')throw Error('Das Namensmodell darf nicht ersetzt werden.');
+  const current=await this.read({legacyPreview:settlement!==null});if(current.token!==review.token||settlement&&!same(this.latest.legacyReport.files,settlement.files))throw Error(uiText("ui.pkm-settings-changed-since-the-preview"));
+  if(current.states.some(v=>v.state.modules['category-manager']?.identityMode==='names-v1')&&state.modules['category-manager']?.identityMode!=='names-v1')throw Error(uiText("ui.the-name-model-must-not-be-replaced"));
   const h=this.h,previous=units(current.root),after=units(state),cells=new Map(this.latest.cells),allKeys=new Set([...previous.keys(),...after.keys(),...decided]);
   if(!h.local.currentActor){h.local.currentActor=Array.from(crypto.getRandomValues(new Uint8Array(16))).map(x=>x.toString(16).padStart(2,'0')).join('');await h.saveLocal();}
-  const actor=h.local.currentActor,time=Math.max(Number(h.options.now?.()??Date.now()),...Array.from(cells.values(),c=>c.time+1));if(!Number.isSafeInteger(time)||time<1)throw Error('Ungültiger Bearbeitungszeitpunkt.');
+  const actor=h.local.currentActor,time=Math.max(Number(h.options.now?.()??Date.now()),...Array.from(cells.values(),c=>c.time+1));if(!Number.isSafeInteger(time)||time<1)throw Error(uiText("ui.invalid-time-of-processing"));
   for(const key of allKeys){const was=previous.has(key)?{exists:true,value:previous.get(key)}:{exists:false,value:null},next=after.has(key)?{exists:true,value:after.get(key)}:{exists:false,value:null};if(!same(was,next)||decided.includes(key))cells.set(key,{...next,time,author:actor});}
   const sequence=Math.max(this.latest.records.get(actor)?.sequence||0,h.local.currentKnown?.[actor]||0)+1,payload={format:3,kind:'snapshot',actor,sequence,cells:[...cells].sort(([a],[b])=>a.localeCompare(b))};
   const archives=[...new Set([...this.latest.archives,...(settlement?.archives||[])])].sort();if(archives.length)payload.legacyArchives=archives;

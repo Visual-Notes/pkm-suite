@@ -134,7 +134,7 @@ function getMoveFolder(vault, path) {
   return folder && Array.isArray(folder.children) ? folder : null;
 }
 function planFolderMoves(app, files, folder) {
-  if (!getMoveFolder(app.vault, folder)) throw new Error('Der Zielordner existiert nicht mehr. Bitte einen vorhandenen Ordner auswählen.');
+  if (!getMoveFolder(app.vault, folder)) throw new Error(uiText("ui.the-destination-folder-no-longer-exists-please-select-an"));
   const unique = [...new Map(files.map(file => [file.path, file])).values()];
   const targets = new Map();
   for (const file of unique) {
@@ -146,10 +146,10 @@ function planFolderMoves(app, files, folder) {
     const to = destFilePath(folder, file);
     let status = 'ready', reason = '';
     if (app.vault.getAbstractFileByPath(from) !== file || file.extension !== 'md') {
-      status = 'skip'; reason = 'Datei ist nicht mehr an ihrem ursprünglichen Pfad verfügbar';
-    } else if (to === from) { status = 'same'; reason = 'Bereits im Zielordner'; }
-    else if (targets.get(to) > 1) { status = 'skip'; reason = 'Mehrere ausgewählte Notizen haben denselben Zieldateinamen'; }
-    else if (app.vault.getAbstractFileByPath(to)) { status = 'skip'; reason = 'Am Ziel existiert bereits eine Datei mit diesem Namen'; }
+      status = 'skip'; reason = uiText("ui.file-is-no-longer-available-on-its-original-path");
+    } else if (to === from) { status = 'same'; reason = uiText("ui.already-in-the-destination-folder"); }
+    else if (targets.get(to) > 1) { status = 'skip'; reason = uiText("ui.several-selected-notes-have-the-same-destination-filename"); }
+    else if (app.vault.getAbstractFileByPath(to)) { status = 'skip'; reason = uiText("ui.at-the-target-there-is-already-a-file-with"); }
     return {file, from, to, status, reason};
   });
 }
@@ -169,12 +169,12 @@ function labelFromInput(input) {
 }
 function readValues(fm, prop) {
   const matchingKeys = Object.keys(fm || {}).filter((k) => keyOf(k) === keyOf(prop));
-  if (matchingKeys.length > 1) throw new Error('Doppelte Property-Schreibweisen für ' + prop + ' gefunden. Bitte zuerst im Frontmatter bereinigen.');
+  if (matchingKeys.length > 1) throw new Error(uiText("ui.duplicate-property-lettering-for") + prop + uiText("ui.please-clean-in-the-front-mat-first"));
   const raw = matchingKeys.length ? fm[matchingKeys[0]] : undefined;
   if (raw == null || raw === '') return [];
   const list = Array.isArray(raw) ? raw : [raw];
   if (!list.every((value) => typeof value === 'string')) {
-    throw new Error(prop + ' enthält Werte, die keine Zeichenfolgen sind. Keine Änderung vorgenommen.');
+    throw new Error(prop + uiText("ui.contains-values-that-are-not-strings-no-change-made"));
   }
   return list.slice();
 }
@@ -197,29 +197,29 @@ function writeProperty(fm, property, items) {
 }
 function assertCatalog(catalog) {
   if (!catalog || catalog.schemaVersion !== CATALOG_SCHEMA || !Array.isArray(catalog.categories)) {
-    throw new Error('Nicht unterstütztes oder beschädigtes Katalogformat. Die data.json wurde nicht überschrieben.');
+    throw new Error(uiText("ui.unsupported-or-damaged-catalog-format-the-data-json-has"));
   }
   const cats = new Set();
   const ids = new Set();
   const allSubs = new Map();
   const unassigned = catalog.unassignedSubs || [];
-  if (!Array.isArray(unassigned)) throw new Error('Ungültige Liste nicht zugeordneter Unterkategorien.');
-  if(catalog.identityMode!==undefined && !['ids-v1','names-v1'].includes(catalog.identityMode)) throw new Error('Unbekannter ID-Modus im Katalog.');
+  if (!Array.isArray(unassigned)) throw new Error(uiText("ui.invalid-list-of-unallocated-subcategories"));
+  if(catalog.identityMode!==undefined && !['ids-v1','names-v1'].includes(catalog.identityMode)) throw new Error(uiText("ui.unknown-id-mode-in-the-catalog"));
   for (const cat of catalog.categories) {
     if (!cat || typeof cat.id !== 'string' || !labelFromInput(cat.name) || !Array.isArray(cat.subs)) {
-      throw new Error('Ungültiger Kategorie-Eintrag im Katalog.');
+      throw new Error(uiText("ui.invalid-category-entry-in-the-catalog"));
     }
-    if (!cat.id.trim() || ids.has(cat.id)) throw new Error('Doppelte oder leere Katalog-ID für CAT: ' + cat.name);
+    if (!cat.id.trim() || ids.has(cat.id)) throw new Error(uiText("ui.double-or-empty-catalog-id-for-cat") + cat.name);
     ids.add(cat.id);
     const catKey = keyOf(cat.name);
-    if (cats.has(catKey)) throw new Error('Hauptkategorie mehrfach vorhanden: ' + cat.name);
+    if (cats.has(catKey)) throw new Error(uiText("ui.duplicate-main-category") + cat.name);
     cats.add(catKey);
     const namesInCat=new Set();
     for (const sub of cat.subs) {
       if (!sub || typeof sub.id !== 'string' || !labelFromInput(sub.name)) {
-        throw new Error('Ungültige Unterkategorie in ' + cat.name);
+        throw new Error(uiText("ui.invalid-subcategory-in") + cat.name);
       }
-      if (!sub.id.trim() || ids.has(sub.id)) throw new Error('Doppelte oder leere Katalog-ID für SUB: ' + sub.name);
+      if (!sub.id.trim() || ids.has(sub.id)) throw new Error(uiText("ui.double-or-empty-catalog-id-for-sub") + sub.name);
       ids.add(sub.id);
       const subKey = keyOf(sub.name);
       if(namesInCat.has(subKey))throw new Error('SUB-Wert in derselben CAT mehrfach: '+sub.name+' ('+cat.name+').');
@@ -233,12 +233,12 @@ function assertCatalog(catalog) {
   const unassignedNames = new Set();
   for (const sub of unassigned) {
     if (!sub || typeof sub.id !== 'string' || !sub.id.trim() ||
-        !labelFromInput(sub.name)) throw new Error('Ungültige Unterkategorie ohne CAT.');
-    if (ids.has(sub.id)) throw new Error('Doppelte Katalog-ID für SUB ohne CAT: ' + sub.name);
+        !labelFromInput(sub.name)) throw new Error(uiText("ui.invalid-subcategory-without-cat"));
+    if (ids.has(sub.id)) throw new Error(uiText("ui.duplicate-catalog-id-for-sub-without-cat") + sub.name);
     ids.add(sub.id);
     const name = keyOf(sub.name);
     if (unassignedNames.has(name) || allSubs.has(name))
-      throw new Error('Unterkategorie ohne CAT ist im Katalog bereits vorhanden: ' + sub.name);
+      throw new Error(uiText("ui.subcategory-without-cat-is-already-present-in-the-catalog") + sub.name);
     unassignedNames.add(name);
   }
 }
@@ -256,19 +256,19 @@ function cmgrFindSubById(catalog,id) {
   return null;
 }
 function cmgrIdentityFromSelectedIds(catalog,catNames,subIds) {
-  if(catalog.identityMode==='names-v1'){const cats=catNames.map(name=>getCategory(catalog,name)||{name,id:'name-cat:'+keyOf(name)}),all=NAME_MODEL.allSubs(catalog),subs=subIds.map(id=>all.find(sub=>sub.id===id)),warnings=subs.some(sub=>!sub)?['SUB-Auswahl nicht mehr vorhanden.']:[];return{nameBased:true,status:warnings.length?'blocked':'ready',warnings,cats,subs:subs.filter(Boolean)};}
+  if(catalog.identityMode==='names-v1'){const cats=catNames.map(name=>getCategory(catalog,name)||{name,id:'name-cat:'+keyOf(name)}),all=NAME_MODEL.allSubs(catalog),subs=subIds.map(id=>all.find(sub=>sub.id===id)),warnings=subs.some(sub=>!sub)?[uiText("ui.sub-selection-no-longer-exists")]:[];return{nameBased:true,status:warnings.length?'blocked':'ready',warnings,cats,subs:subs.filter(Boolean)};}
   const cats=catNames.map(name=>getCategory(catalog,name));
   const warnings=[];
-  if(new Set(catNames.map(keyOf)).size!==catNames.length)warnings.push('CAT-Auswahl enthält doppelte Werte.');
-  for(let i=0;i<cats.length;i++)if(!cats[i])warnings.push('CAT nicht im Katalog: '+catNames[i]);
+  if(new Set(catNames.map(keyOf)).size!==catNames.length)warnings.push(uiText("ui.cat-selection-contains-duplicate-values"));
+  for(let i=0;i<cats.length;i++)if(!cats[i])warnings.push(uiText("ui.cat-not-in-the-catalog")+catNames[i]);
   const active=new Set(cats.filter(Boolean).map(c=>c.id));
   const subs=[];
   const known=new Set();
   for(const id of subIds) {
     const ref=cmgrFindSubById(catalog,id);
-    if(!ref)warnings.push('SUB-ID nicht im Katalog: '+id);
-    else if(catalog.identityMode!=='names-v1'&&!active.has(ref.cat.id))warnings.push('SUB „'+ref.sub.name+'“ gehört zu CAT „'+ref.cat.name+'“, die nicht ausgewählt ist.');
-    else if(known.has(id))warnings.push('SUB-ID doppelt ausgewählt: '+id);
+    if(!ref)warnings.push(uiText("ui.sub-id-not-in-the-catalog")+id);
+    else if(catalog.identityMode!=='names-v1'&&!active.has(ref.cat.id))warnings.push('SUB „'+ref.sub.name+uiText("ui.belongs-to-cat-2")+ref.cat.name+uiText("ui.which-is-not-selected"));
+    else if(known.has(id))warnings.push(uiText("ui.sub-id-selected-twice")+id);
     else {subs.push({id:ref.sub.id,name:ref.sub.name,categoryId:ref.cat.id,categoryName:ref.cat.name});known.add(id);}
   }
   return {nameBased:catalog.identityMode==='names-v1',status:warnings.length?'blocked':'ready',warnings,cats:cats.filter(Boolean).map(c=>({id:c.id,name:c.name})),subs};
@@ -279,19 +279,19 @@ function cmgrSubDisplay(catalog,id,includeOwner=false) {
 }
 function addCat(catalog, rawName) {
   const name = labelFromInput(rawName);
-  if (!name) throw new Error('Bitte einen gültigen Kategorienamen mit höchstens 160 Zeichen eingeben.');
-  if (getCategory(catalog, name)) throw new Error('Diese Hauptkategorie existiert bereits.');
+  if (!name) throw new Error(uiText("ui.please-enter-a-valid-category-name-with-maximum-160"));
+  if (getCategory(catalog, name)) throw new Error(uiText("ui.this-main-category-already-exists"));
   const added = { id: makeId(), name, subs: [] };
   catalog.categories.push(added);
   return added;
 }
 function addSub(catalog, rawCat, rawSub) {
   const name = labelFromInput(rawSub);
-  if (!name) throw new Error('Bitte einen gültigen Unterkategorienamen mit höchstens 160 Zeichen eingeben.');
+  if (!name) throw new Error(uiText("ui.please-enter-a-valid-subcategory-name-with-a-maximum"));
   const cat = getCategory(catalog, rawCat);
-  if (!cat) throw new Error('Hauptkategorie nicht im Katalog gefunden: ' + rawCat);
+  if (!cat) throw new Error(uiText("ui.main-category-not-found-in-the-catalog") + rawCat);
   const priorInCat=cat.subs.some(s=>keyOf(s.name)===keyOf(name));
-  if(priorInCat)throw new Error('Diese Unterkategorie existiert bereits in „'+cat.name+'“.');
+  if(priorInCat)throw new Error(uiText("ui.this-subcategory-already-exists-in")+cat.name+'“.');
   // Ein bereits automatisch erfasster Name behält bei seiner späteren
   // ausdrücklichen CAT-Zuordnung seine ID – keine zweite Identität erzeugen.
   const alreadyRegistered=(catalog.unassignedSubs||[]).find(sub=>keyOf(sub.name)===keyOf(name));
@@ -300,7 +300,7 @@ function addSub(catalog, rawCat, rawSub) {
     return catalog.categories.find(item=>item.id===cat.id).subs.find(sub=>sub.id===assigned.id);
   }
   const prior = catalog.identityMode==='ids-v1'?null:getSubOwner(catalog, name);
-  if (prior) throw new Error('„' + name + '“ ist bereits „' + prior.name + '“ zugeordnet. SUB-Bezeichnungen müssen eindeutig sein.');
+  if (prior) throw new Error('„' + name + uiText("ui.is-already") + prior.name + uiText("ui.sub-designations-must-be-unique"));
   const added = { id: makeId(), name };
   cat.subs.push(added);
   return added;
@@ -310,10 +310,10 @@ function cmgrAssignUnassignedSub(catalog, id, categoryId) {
   assertCatalog(catalog);
   const sub=(catalog.unassignedSubs||[]).find(item=>item.id===id);
   const cat=catalog.categories.find(item=>item.id===categoryId);
-  if(!sub)throw new Error('Unterkategorie ohne CAT nicht gefunden.');
-  if(!cat)throw new Error('Bitte eine vorhandene Hauptkategorie auswählen.');
+  if(!sub)throw new Error(uiText("ui.subcategory-without-cat-not-found"));
+  if(!cat)throw new Error(uiText("ui.please-select-an-existing-main-category"));
   if(cat.subs.some(item=>keyOf(item.name)===keyOf(sub.name)))
-    throw new Error('Diese Unterkategorie existiert bereits in „'+cat.name+'“.');
+    throw new Error(uiText("ui.this-subcategory-already-exists-in")+cat.name+'“.');
   const next=clone(catalog);
   next.unassignedSubs=next.unassignedSubs.filter(item=>item.id!==id);
   next.categories.find(item=>item.id===categoryId).subs.push({id:sub.id,name:sub.name});
@@ -349,21 +349,21 @@ function cmgrIdentityState(catalog, frontmatter) {
   const seenCatIds=new Set();
   for(const name of cats) {
     const cat=getCategory(catalog,name);
-    if(!cat) warnings.push('CAT nicht im Katalog: '+name);
-    if(seenCatNames.has(keyOf(name))) warnings.push('CAT doppelt in Notiz: '+name);
+    if(!cat) warnings.push(uiText("ui.cat-not-in-the-catalog")+name);
+    if(seenCatNames.has(keyOf(name))) warnings.push(uiText("ui.cat-double-in-note")+name);
     seenCatNames.add(keyOf(name));
     if(cat) { activeCats.push(cat);seenCatIds.add(cat.id); }
   }
-  if(hasCatIds!==hasSubIds) warnings.push('Technische ID-Eigenschaften sind nur teilweise vorhanden.');
+  if(hasCatIds!==hasSubIds) warnings.push(uiText("ui.technical-id-properties-are-only-partially-available"));
   const linked=hasCatIds && hasSubIds;
   const resolvedCats=[];
-  if(linked && catIds.length!==cats.length) warnings.push('CAT/CM_CAT_IDS haben unterschiedliche Listenlängen.');
+  if(linked && catIds.length!==cats.length) warnings.push(uiText("ui.cat-cm-cat-ids-have-different-list-lengths"));
   for(let i=0;i<cats.length;i++) {
     const cat=activeCats.find(c=>keyOf(c.name)===keyOf(cats[i]));
-    if(cat && linked && catIds[i]!==cat.id) warnings.push('CAT-ID stimmt nicht mit dem sichtbaren Wert überein: '+cats[i]);
+    if(cat && linked && catIds[i]!==cat.id) warnings.push(uiText("ui.cat-id-does-not-match-the-visible-value")+cats[i]);
     if(cat) resolvedCats.push({id:cat.id,name:cat.name});
   }
-  if(linked && subIds.length!==subs.length) warnings.push('SUB/CM_SUB_IDS haben unterschiedliche Listenlängen.');
+  if(linked && subIds.length!==subs.length) warnings.push(uiText("ui.sub-cm-sub-ids-have-different-list-lengths"));
   const resolvedSubs=[];
   const seenSubIds=new Set();
   for(let i=0;i<subs.length;i++) {
@@ -373,19 +373,19 @@ function cmgrIdentityState(catalog, frontmatter) {
       .map(sub=>({id:sub.id,categoryId:cat.id,name:sub.name,categoryName:cat.name})));
     if(linked) {
       matches=matches.filter(item=>item.id===subIds[i]);
-      if(matches.length!==1) warnings.push('SUB-ID passt nicht zu CAT und sichtbarem Namen: '+name);
+      if(matches.length!==1) warnings.push(uiText("ui.sub-id-does-not-match-cat-and-visible-name")+name);
     } else if(matches.length!==1) {
-      warnings.push(matches.length?'SUB mehrdeutig: '+name:'SUB ohne eindeutig passende CAT: '+name);
+      warnings.push(matches.length?uiText('catalog.ambiguousSub', {name}):uiText("ui.sub-has-no-unambiguous-cat")+name);
     }
     if(matches.length===1) {
       const value=matches[0];
-      if(seenSubIds.has(value.id)) warnings.push('Unterkategorie-ID in Notiz doppelt: '+value.id);
+      if(seenSubIds.has(value.id)) warnings.push(uiText("ui.subcategory-id-in-note-double")+value.id);
       seenSubIds.add(value.id);
       resolvedSubs.push(value);
     }
   }
-  if(linked && new Set(catIds).size!==catIds.length) warnings.push('CAT-ID in der Notiz mehrfach verwendet.');
-  if(linked && new Set(subIds).size!==subIds.length) warnings.push('SUB-ID in der Notiz mehrfach verwendet.');
+  if(linked && new Set(catIds).size!==catIds.length) warnings.push(uiText("ui.cat-id-used-several-times-in-the-note"));
+  if(linked && new Set(subIds).size!==subIds.length) warnings.push(uiText("ui.sub-id-used-several-times-in-the-note"));
   if(warnings.length) return {status:'blocked',warnings,cats:resolvedCats,subs:resolvedSubs,linked};
   if(!cats.length && !subs.length && !linked) return {status:'empty',warnings:[],cats:[],subs:[],linked:false};
   return {status:linked?'linked':'ready',warnings:[],cats:resolvedCats,subs:resolvedSubs,linked};
@@ -402,8 +402,8 @@ function cmgrIdentitySelection(catalog,fm) {
   const seenCats=new Set();
   for(const name of catNames){
     const cat=getCategory(catalog,name);
-    if(!cat)warnings.push('CAT nicht im Katalog: '+name);
-    else if(seenCats.has(cat.id))warnings.push('CAT doppelt in Notiz: '+name);
+    if(!cat)warnings.push(uiText("ui.cat-not-in-the-catalog")+name);
+    else if(seenCats.has(cat.id))warnings.push(uiText("ui.cat-double-in-note")+name);
     else{cats.push({id:cat.id,name:cat.name});seenCats.add(cat.id);}
   }
   const groups=new Map();
@@ -413,7 +413,7 @@ function cmgrIdentitySelection(catalog,fm) {
     const candidates=catalog.categories.filter(cat=>seenCats.has(cat.id)).flatMap(cat=>cat.subs.filter(sub=>keyOf(sub.name)===key).map(sub=>({id:sub.id,name:sub.name,categoryId:cat.id,categoryName:cat.name})));
     const hinted=candidates.filter(sub=>hints.has(sub.id));
     const chosen=candidates.length===group.count?candidates:hinted.length===group.count?hinted:[];
-    if(chosen.length!==group.count)warnings.push(candidates.length?'SUB mehrdeutig oder mehrfach: '+group.name:'SUB ohne passende CAT: '+group.name);
+    if(chosen.length!==group.count)warnings.push(candidates.length?uiText('catalog.ambiguousOrDuplicateSub', {name: group.name}):uiText("ui.sub-has-no-matching-cat")+group.name);
     else resolved.set(key,chosen.slice());
   }
   // Preserve the visible order, including two equal labels with distinct IDs.
@@ -426,11 +426,11 @@ function cmgrManagedSnapshot(fm) {
   return JSON.stringify(Object.entries(fm).filter(([key])=>[PROPERTY_CAT,PROPERTY_SUB,PROPERTY_CAT_IDS,PROPERTY_SUB_IDS].some(p=>keyOf(p)===keyOf(key))));
 }
 function cmgrNormalizePropertyEdit(catalog,before,after,plugin=null) {
-  if(plugin?._nameMigrationRunning&&cmgrManagedSnapshot(before)!==cmgrManagedSnapshot(after))throw Error('Bitte die laufende Namensumstellung abwarten.');
+  if(plugin?._nameMigrationRunning&&cmgrManagedSnapshot(before)!==cmgrManagedSnapshot(after))throw Error(uiText("ui.please-wait-for-the-current-name-change"));
   if(catalog?.identityMode==='names-v1'){if(cmgrManagedSnapshot(before)===cmgrManagedSnapshot(after))return;readValues(after,PROPERTY_CAT);readValues(after,PROPERTY_SUB);NAME_MODEL.dropIds(after);return;}
   if(cmgrManagedSnapshot(before)===cmgrManagedSnapshot(after))return;
   const selected=cmgrIdentitySelection(catalog,after);
-  if(selected.status==='blocked')throw new Error('CAT/SUB nicht eindeutig: '+selected.warnings.join('; ')+'. Bitte die Zuordnung im CAT/SUB-Dialog auswählen.');
+  if(selected.status==='blocked')throw new Error(uiText("ui.cat-sub-not-clear")+selected.warnings.join('; ')+uiText("ui.please-select-the-assignment-in-the-cat-sub-dialog"));
   if(selected.cats.length||selected.subs.length||cmgrPropertyExists(after,PROPERTY_CAT_IDS)||cmgrPropertyExists(after,PROPERTY_SUB_IDS))cmgrWriteIdentityProperties(after,selected);
 }
 // Native Properties writes through MarkdownView.saveFrontmatter, bypassing
@@ -468,7 +468,7 @@ function cmgrGuardMetadataViews(plugin) {
       try{before=extractRawFrontmatter(this.getViewData());next=clone(fm);}catch(error){return failed(error);}
       const managed=cmgrManagedSnapshot(before)!==cmgrManagedSnapshot(next);
       const write=()=>{try{
-        if(managed){plugin.suiteAssertWritable?.();if(cmgrManagedSnapshot(extractRawFrontmatter(this.getViewData()))!==cmgrManagedSnapshot(before))throw new Error('Eigenschaften inzwischen geändert. Bitte die Auswahl erneut vornehmen.');}
+        if(managed){plugin.suiteAssertWritable?.();if(cmgrManagedSnapshot(extractRawFrontmatter(this.getViewData()))!==cmgrManagedSnapshot(before))throw new Error(uiText("ui.properties-have-since-been-changed-please-make-the-selection"));}
         cmgrNormalizePropertyEdit(plugin.catalog,before,next,plugin);
         return previous.call(this,next,...args);
       }catch(error){return failed(error);}};
@@ -607,13 +607,13 @@ function cmgrRestoreIdentityProperties(fm, original, key) {
 // Sie liegen außerhalb des Plugin-Installationsordners und werden durch ein
 // Plugin-Update weder geändert noch gelöscht. Keine Notizen werden verändert.
 function cmgrBackupFileName(kind, date = new Date()) {
-  if (!['manual','automatic','pre-restore'].includes(kind)) throw new Error('Ungültige Backup-Art.');
+  if (!['manual','automatic','pre-restore'].includes(kind)) throw new Error(uiText("ui.invalid-backup-type"));
   const stamp = new Date(date).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, '');
   const millisecond = String(new Date(date).getUTCMilliseconds()).padStart(3, '0');
   return `category-manager-${kind}-${stamp}-${millisecond}.json`;
 }
 function cmgrValidateBackupName(name) {
-  if (typeof name !== 'string' || !CMGR_BACKUP_FILE_RE.test(name)) throw new Error('Ungültiger Sicherungsdateiname.');
+  if (typeof name !== 'string' || !CMGR_BACKUP_FILE_RE.test(name)) throw new Error(uiText("ui.invalid-backup-file-name"));
   return name;
 }
 function cmgrCatalogSummary(catalog) {
@@ -634,9 +634,9 @@ async function cmgrWriteVerifiedBackup(adapter, catalog, kind, date = new Date()
     const candidate = CMGR_BACKUP_DIR + '/' + name;
     if (!await adapter.exists(candidate)) { path = candidate; break; }
   }
-  if (!path) throw new Error('Kein freier Dateiname für eine neue Katalog-Sicherung.');
+  if (!path) throw new Error(uiText("ui.no-free-filename-for-a-new-catalog-backup"));
   await adapter.write(path, data);
-  if (await adapter.read(path) !== data) throw new Error('Sicherung konnte nach dem Schreiben nicht verifiziert werden: ' + path);
+  if (await adapter.read(path) !== data) throw new Error(uiText("ui.backup-could-not-be-verified-after-writing") + path);
   return path;
 }
 async function cmgrListBackups(adapter) {
@@ -649,7 +649,7 @@ async function cmgrReadBackup(adapter, fileName) {
   const raw = await adapter.read(CMGR_BACKUP_DIR + '/' + name);
   let data;
   try { data = JSON.parse(raw); }
-  catch (_) { throw new Error('Backup ist kein gültiges JSON.'); }
+  catch (_) { throw new Error(uiText("ui.backup-is-not-a-valid-json")); }
   assertCatalog(data);
   return data;
 }
@@ -687,7 +687,7 @@ async function cmgrAssertBackupCompatibleWithNotes(app, incoming) {
     const fm=extractRawFrontmatter(await app.vault.read(file));
     if(!cmgrPropertyExists(fm,PROPERTY_CAT_IDS)&&!cmgrPropertyExists(fm,PROPERTY_SUB_IDS))continue;
     const state=cmgrIdentityState(incoming,fm);
-    if(state.status!=='linked')throw new Error('Wiederherstellung würde die ID-Zuordnung der Notiz „'+file.path+'“ ungültig machen: '+state.warnings.join('; '));
+    if(state.status!=='linked')throw new Error(uiText("ui.restore-would-be-the-id-assignment-of-the-note")+file.path+uiText("ui.invalidate")+state.warnings.join('; '));
   }
 }
 
@@ -754,7 +754,7 @@ async function cmgrPlanAutoCatalogImport(app,catalog) {
       if(oldUnassigned){
         // Wird eine zuvor offene Zuordnung später eindeutig, bleibt die SUB-ID gleich.
         if(owner.subs.some(sub=>keyOf(sub.name)===keyOf(oldUnassigned.name)))
-          throw new Error('Unterkategorie unter CAT bereits vorhanden: '+oldUnassigned.name);
+          throw new Error(uiText("ui.subcategory-already-available-under-cat")+oldUnassigned.name);
         next.unassignedSubs=next.unassignedSubs.filter(sub=>sub.id!==oldUnassigned.id);
         owner.subs.push({id:oldUnassigned.id,name:oldUnassigned.name});
         assigned.push({id:oldUnassigned.id,name:oldUnassigned.name,categoryId:owner.id,categoryName:owner.name});
@@ -768,7 +768,7 @@ async function cmgrPlanAutoCatalogImport(app,catalog) {
         next.unassignedSubs.push(entry);
         registeredUnassigned.push({...entry,occurrences:record.occurrences});
       }
-      unresolved.push({name:record.name,occurrences:record.occurrences,paths:[...record.paths],reason:'SUB registriert, Zuordnung zu CAT noch offen'});
+      unresolved.push({name:record.name,occurrences:record.occurrences,paths:[...record.paths],reason:uiText("ui.sub-registered-and-awaiting-assignment-to-a-cat")});
     }
   }
   assertCatalog(next);
@@ -778,7 +778,7 @@ async function cmgrPlanAutoCatalogImport(app,catalog) {
 async function cmgrApplyAutoCatalogImport(plugin,plan,expectedRevision) {
   await plugin.suiteAssertCurrent?.();
   if(plugin.revision!==expectedRevision||JSON.stringify(plugin.catalog)!==plan.catalogFingerprint)
-    throw new Error('Katalog seit der Vorprüfung geändert. Bitte erneut prüfen.');
+    throw new Error(uiText("ui.catalog-changed-since-the-preliminary-examination"));
   if(!plan.cats.length&&!plan.subs.length&&!plan.registeredUnassigned.length&&!plan.assigned.length)
     return {cats:0,subs:0,unassigned:0,assigned:0,unresolved:plan.unresolved.length};
   // Die Notizen auch IM serialisierten saveCatalog-Vorgang noch einmal
@@ -787,7 +787,7 @@ async function cmgrApplyAutoCatalogImport(plugin,plan,expectedRevision) {
     for(const item of plan.sourceFiles){
       if(plugin.app.vault.getAbstractFileByPath(item.file.path)!==item.file ||
          await plugin.app.vault.read(item.file)!==item.raw)
-        throw new Error('Notizen seit der Vorprüfung geändert. Bitte erneut prüfen: '+item.file.path);
+        throw new Error(uiText("ui.notes-changed-since-the-preliminary-check")+item.file.path);
     }
   };
   assertCatalog(plan.next);
@@ -802,7 +802,7 @@ async function cmgrApplyAutoCatalogImport(plugin,plan,expectedRevision) {
 // Bei Fehlern bleibt der neu gesicherte Katalog erhalten und die Migration
 // kann wiederholt werden; Notizen schreibt die Migration transaktional.
 async function cmgrImportAndMigrate(plugin,expectedRevision,planOverride=null) {
-  if(plugin.catalog?.identityMode==='names-v1')throw Error('Das Namensmodell benötigt keine ID-Migration. Bitte die Namensmodell-Prüfung verwenden.');
+  if(plugin.catalog?.identityMode==='names-v1')throw Error(uiText("ui.the-name-model-does-not-require-an-id-migration"));
   const incoming=planOverride||await cmgrPlanAutoCatalogImport(plugin.app,plugin.catalog);
   const imported=await cmgrApplyAutoCatalogImport(plugin,incoming,expectedRevision);
   const revision=plugin.revision;
@@ -821,13 +821,13 @@ async function cmgrImportAndMigrate(plugin,expectedRevision,planOverride=null) {
 // Markdown-Notiz vollständig. Bereits migrierte, korrekt verknüpfte Notizen
 // werden nie erneut geschrieben. Mehrdeutige Notizen bleiben unverändert.
 async function cmgrEnableIdMode(plugin,expectedRevision) {
-  if(plugin.catalog?.identityMode==='names-v1')throw Error('Das Namensmodell bleibt aktiv; technische IDs werden nicht wieder eingeführt.');
+  if(plugin.catalog?.identityMode==='names-v1')throw Error(uiText("ui.the-name-model-remains-active-technical-ids-are-not"));
   const job=async()=>{
     await plugin.suiteAssertCurrent?.();
-    if(!plugin.catalog||plugin.revision!==expectedRevision)throw new Error('Katalog seit der Vorschau geändert.');
+    if(!plugin.catalog||plugin.revision!==expectedRevision)throw new Error(uiText("ui.the-catalog-has-changed-since-the-preview"));
     if(plugin.catalog.identityMode==='ids-v1')return {already:true};
     const plan=await cmgrPlanIdentityMigration(plugin.app,plugin.catalog);
-    if(plan.ready.length)throw new Error('Zunächst '+plan.ready.length+' eindeutig erkennbare Notizen automatisch migrieren.');
+    if(plan.ready.length)throw new Error(uiText("ui.first-of-all")+plan.ready.length+uiText("ui.migrate-uniquely-recognizable-notes-automatically"));
     const next=clone(plugin.catalog);next.identityMode='ids-v1';assertCatalog(next);
     await cmgrWriteVerifiedBackup(plugin.app.vault.adapter,plugin.catalog,'automatic');
     await plugin.saveData(clone(next));plugin.catalog=next;plugin.revision++;cmgrNotifyCatalogChanged(plugin);
@@ -840,8 +840,8 @@ async function cmgrEnableIdMode(plugin,expectedRevision) {
 // then enable ID-based catalog operations even if unrelated notes remain unassigned.
 // Unresolved notes are never changed or silently matched to the wrong CAT.
 async function cmgrActivateIdentityMode(plugin,expectedRevision) {
-  if(plugin.catalog?.identityMode==='names-v1')throw Error('Das Namensmodell bleibt aktiv; technische IDs werden nicht wieder eingeführt.');
-  if(plugin.revision!==expectedRevision)throw new Error('Katalog seit der Vorschau geändert.');
+  if(plugin.catalog?.identityMode==='names-v1')throw Error(uiText("ui.the-name-model-remains-active-technical-ids-are-not"));
+  if(plugin.revision!==expectedRevision)throw new Error(uiText("ui.the-catalog-has-changed-since-the-preview"));
   if(plugin.catalog.identityMode==='ids-v1')return {already:true,migrated:0,unresolved:0};
   return cmgrImportAndMigrate(plugin,expectedRevision);
 }
@@ -881,26 +881,26 @@ async function cmgrCreateMigrationBackup(adapter,plan, date=new Date()) {
     const candidate=CMGR_BACKUP_DIR+'/'+name;
     if(!await adapter.exists(candidate)){path=candidate;break;}
   }
-  if(!path)throw new Error('Keine freie Dateibezeichnung für das Notiz-Backup.');
+  if(!path)throw new Error(uiText("ui.no-free-file-name-for-the-note-backup"));
   await adapter.write(path,payload);
-  if(await adapter.read(path)!==payload)throw new Error('Notiz-Backup konnte nicht verifiziert werden.');
+  if(await adapter.read(path)!==payload)throw new Error(uiText("ui.note-backup-could-not-be-verified"));
   return path;
 }
 async function cmgrApplyIdentityMigration(plugin,plan,expectedRevision) {
-  if(plugin.catalog?.identityMode==='names-v1')throw Error('Im Namensmodell werden keine IDs in Notizen geschrieben.');
+  if(plugin.catalog?.identityMode==='names-v1')throw Error(uiText("ui.in-the-name-model-no-ids-are-written-in"));
   const job=async()=>{
     await plugin.suiteAssertCurrent?.();
     if(!plugin.catalog||plugin.revision!==expectedRevision||JSON.stringify(plugin.catalog)!==plan.catalogFingerprint)
-      throw new Error('Der Katalog hat sich seit der Migrationsvorschau verändert.');
-    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error('Während eines Plugin-Updates nicht migrieren.');
-    if(!plan.ready.length)throw new Error('Keine eindeutig zuzuordnenden Notizen zur Migration gefunden.');
+      throw new Error(uiText("ui.the-catalog-has-changed-since-the-migration-preview"));
+    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error(uiText("ui.do-not-migrate-during-a-plugin-update"));
+    if(!plan.ready.length)throw new Error(uiText("ui.no-clearly-identifiable-notes-on-migration-were-found"));
     // Vollständige Vorprüfung VOR dem ersten Schreibzugriff.
     for(const item of plan.ready){
       if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file||await plugin.app.vault.read(item.file)!==item.raw)
-        throw new Error('Notiz seit der Vorschau geändert: '+item.path);
+        throw new Error(uiText("ui.note-changed-since-preview")+item.path);
       const current=item.repair?cmgrIdentitySelection(plugin.catalog,extractRawFrontmatter(item.raw)):cmgrIdentityState(plugin.catalog,extractRawFrontmatter(item.raw));
       if(current.status!=='ready'||!same(current.cats.map(c=>c.id),item.catIds)||!same(current.subs.map(s=>s.id),item.subIds))
-        throw new Error('ID-Zuordnung seit der Vorschau nicht mehr eindeutig: '+item.path);
+        throw new Error(uiText("ui.id-assignment-since-the-preview-no-longer-clear")+item.path);
     }
     // Zusätzliche Katalog-Sicherung UND lesbare vollständige Markdown-Sicherung.
     const catalogBackup=await cmgrWriteVerifiedBackup(plugin.app.vault.adapter,plugin.catalog,'manual');
@@ -910,42 +910,42 @@ async function cmgrApplyIdentityMigration(plugin,plan,expectedRevision) {
       for(const item of plan.ready) {
         await plugin.suiteAssertCurrent?.();
         if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file||await plugin.app.vault.read(item.file)!==item.raw)
-          throw new Error('Notiz während Migration verändert: '+item.path);
+          throw new Error(uiText("ui.note-changed-during-migration")+item.path);
         // Registrieren VOR Schreibversuch: auch partiell geschriebene Dateien absichern.
         const progress={file:item.file,path:item.path,raw:item.raw,after:null,expected:null};committed.push(progress);
         await plugin.app.fileManager.processFrontMatter(item.file,fm=>{
           const now=item.repair?cmgrIdentitySelection(plugin.catalog,fm):cmgrIdentityState(plugin.catalog,fm);
           if(now.status!=='ready'||!same(now.cats.map(c=>c.id),item.catIds)||!same(now.subs.map(s=>s.id),item.subIds))
-            throw new Error('Notiz-Eigenschaften gleichzeitig geändert: '+item.path);
+            throw new Error(uiText("ui.note-properties-changed-at-the-same-time")+item.path);
           cmgrWriteIdentityProperties(fm,now);progress.expected=clone(fm);
         });
         progress.after=await plugin.app.vault.read(item.file);
         const result=cmgrIdentityState(plugin.catalog,extractRawFrontmatter(progress.after));
         if(result.status!=='linked'||!same(result.cats.map(c=>c.id),item.catIds)||!same(result.subs.map(s=>s.id),item.subIds))
-          throw new Error('Prüfung der geschriebenen IDs fehlgeschlagen: '+item.path);
+          throw new Error(uiText("ui.checking-the-written-ids-failed")+item.path);
       }
       return {changed:committed.length,blocked:plan.blocked.length,notesBackup,catalogBackup};
     } catch(error) {
       const failures=[];
       for(const item of committed.reverse()) {
         try {
-          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error('Notiz verschoben');
+          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error(uiText("ui.note-postponed"));
           const current=await plugin.app.vault.read(item.file);
           // Keine fremden Änderungen zurückschreiben.
-          if(item.after!==null && current!==item.after)throw new Error('Notiz nach CM-Migration fremd verändert');
+          if(item.after!==null && current!==item.after)throw new Error(uiText("ui.note-changed-after-cm-migration"));
           const body=text=>text.replace(/^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?:\r?\n|$)/,'');
-          if(current!==item.raw&&body(current)!==body(item.raw))throw new Error('Notizinhalt wurde parallel verändert; Original im Backup');
+          if(current!==item.raw&&body(current)!==body(item.raw))throw new Error(uiText("ui.note-content-changed-in-parallel-original-in-backup"));
           if(item.after===null && current!==item.raw){
-            if(!item.expected||!same(extractRawFrontmatter(current),item.expected))throw new Error('Unbekannter Teil-Schreibzustand; Original im Backup, aktuelle Datei nicht überschrieben');
+            if(!item.expected||!same(extractRawFrontmatter(current),item.expected))throw new Error(uiText("ui.unknown-part-write-state-original-in-backup-current-file"));
           }
           if(current!==item.raw)await plugin.app.vault.modify(item.file,item.raw);
-          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error('Rückschreiben nicht verifiziert');
+          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error(uiText("ui.backlog-not-verified"));
         } catch(e){failures.push(item.path+': '+(e?.message||e));}
       }
       throw new Error('ID-Migration abgebrochen. '+(failures.length
-        ?'RÜCKABWICKLUNG UNVOLLSTÄNDIG ('+failures.slice(0,8).join('; ')+'). '
-        :'Bisherige Änderungen zurückgesetzt. ')+
-        'Sicherung der Originaldateien: '+notesBackup+'. Ursache: '+(error?.message||error));
+        ?uiText("ui.recovery-income-return")+failures.slice(0,8).join('; ')+'). '
+        :uiText("ui.reset-previous-changes"))+
+        uiText("ui.backup-of-the-original-files")+notesBackup+'. Ursache: '+(error?.message||error));
     }
   };
   const pending=plugin._saving.then(job);
@@ -958,7 +958,7 @@ async function cmgrCopyId(id) {
     await globalThis.navigator.clipboard.writeText(id);
     return;
   }
-  throw new Error('Zwischenablage nicht verfügbar.');
+  throw new Error(uiText("ui.intermediate-storage-not-available"));
 }
 
 function createButton(parent, text, callback, options = {}) {
@@ -1051,7 +1051,7 @@ class CategoryManagerPlugin extends Plugin {
         factory: (controller, containerEl) => new CmgrBasesTableView(controller, containerEl, this),
         options: () => [{
           type: 'dropdown',
-          displayName: 'Notizen pro Seite',
+          displayName: uiText("ui.notes-per-page"),
           key: 'cmgrPageSize',
           default: String(BASES_PAGE_SIZE),
           options: { '50': '50', '100': '100', '200': '200', '500': '500', '1000': '1000' }
@@ -1382,7 +1382,7 @@ class CategoryManagerPlugin extends Plugin {
     } catch (error) { notifyError(error); }
   }
   async saveBackup(kind = 'manual') {
-    if (!this.catalog) throw new Error('Katalog ist nicht verfügbar; Backup nicht erstellt.');
+    if (!this.catalog) throw new Error(uiText("ui.catalog-is-not-available-backup-is-not-created"));
     return cmgrWriteVerifiedBackup(this.app.vault.adapter, this.catalog, kind);
   }
   async listBackups() {
@@ -1394,10 +1394,10 @@ class CategoryManagerPlugin extends Plugin {
   async restoreBackup(fileName, expectedRevision) {
     const job = async () => {
       await this.suiteAssertCurrent?.();
-      if (this.cmgrUpdateInstalling || this.cmgrUpdateRestartRequired) throw new Error('Während des Updates keine Wiederherstellung.');
-      if (!this.catalog || this.revision !== expectedRevision) throw new Error('Der Katalog wurde inzwischen verändert. Bitte Wiederherstellung erneut prüfen.');
+      if (this.cmgrUpdateInstalling || this.cmgrUpdateRestartRequired) throw new Error(uiText("ui.no-recovery-during-the-update"));
+      if (!this.catalog || this.revision !== expectedRevision) throw new Error(uiText("ui.the-catalog-has-since-been-changed"));
       const next = await this.loadBackupForPreview(fileName);
-      if(this.catalog.identityMode==='names-v1'&&next.identityMode!=='names-v1')throw Error('Diese Sicherung gehört zum früheren ID-Modell. Das aktive Namensmodell wird dadurch nicht zurückgesetzt.');
+      if(this.catalog.identityMode==='names-v1'&&next.identityMode!=='names-v1')throw Error(uiText("ui.this-backup-is-part-of-the-previous-id-model"));
       await cmgrAssertBackupCompatibleWithNotes(this.app,next);
       await cmgrWriteVerifiedBackup(this.app.vault.adapter, this.catalog, 'pre-restore');
       await this.saveData(clone(next));
@@ -1414,9 +1414,9 @@ class CategoryManagerPlugin extends Plugin {
     // Schreiboperationen serialisieren, um parallele Dialoge ohne stille Überschreibungen zu behandeln.
     const job = async () => {
       await this.suiteAssertCurrent?.();
-      if (this.cmgrUpdateInstalling || this.cmgrUpdateRestartRequired) throw new Error('Während der Installation bzw. bis zum Neustart keine Änderungen am Katalog vornehmen.');
-      if (!this.catalog) throw new Error('Katalog ist nicht verfügbar.');
-      if (this.revision !== expectedRevision) throw new Error('Der Katalog wurde inzwischen geändert. Dialog erneut öffnen.');
+      if (this.cmgrUpdateInstalling || this.cmgrUpdateRestartRequired) throw new Error(uiText("ui.do-not-make-any-changes-to-the-catalog-during"));
+      if (!this.catalog) throw new Error(uiText("ui.the-catalog-is-not-available"));
+      if (this.revision !== expectedRevision) throw new Error(uiText("ui.the-catalog-has-since-been-changed-2"));
       assertCatalog(next);
       if (beforeWrite) await beforeWrite();
       if (!same(next, this.catalog)) await cmgrWriteVerifiedBackup(this.app.vault.adapter, this.catalog, 'automatic');
@@ -1439,7 +1439,7 @@ class CategoryManagerPlugin extends Plugin {
       // CAT/SUB is clicked immediately. Flush that note before taking the
       // guarded snapshot, including the native editor inside the VN modal.
       const pending=[];this.app.workspace?.iterateAllLeaves?.(leaf=>{const view=leaf.view;if(view instanceof MarkdownView&&view.file===file&&(view.dirty||view.savePromise))pending.push(view);});
-      if(pending.length>1)throw new Error('Mehrere ungespeicherte Ansichten derselben Notiz. Bitte zuerst speichern.');
+      if(pending.length>1)throw new Error(uiText("ui.multiple-unsave-views-of-the-same-note-please-save"));
       if(pending.length)await pending[0].save();
       const content = await this.app.vault.read(file);
       const fm = extractRawFrontmatter(content);
@@ -1476,7 +1476,7 @@ class CategoryManagerPlugin extends Plugin {
     if(this.catalog!==catalog||this.revision!==revision){if(this.catalog?.identityMode!=='names-v1')for(const path of paths)this._catalogDiscoveryPaths.add(path);return;}
     this._identityIssues ||= new Map();
     for(const path of paths)if(!plan.blocked.some(item=>item.path===path)&&!plan.ready.some(item=>item.path===path))this._identityIssues.delete(path);
-    for(const item of plan.ready)this._identityIssues.set(item.path,'IDs können nach einer Prüfung ergänzt oder berichtigt werden');
+    for(const item of plan.ready)this._identityIssues.set(item.path,uiText("ui.ids-can-be-supplemented-or-corrected-after-an-examination"));
     for(const item of plan.blocked)this._identityIssues.set(item.path,item.warnings.join('; '));
     // Startup and synchronized note receipt are passive. Keep findings for
     // explicit inspection; never prompt the user to migrate IDs from a scan.
@@ -1534,16 +1534,16 @@ class CategoryManagerPlugin extends Plugin {
 // API-Eingaben ausschließlich in noch vorhandene Markdown-Dateien auflösen.
 // Keine stillschweigende Abweichung auf aktive Notiz oder falsche Dateipfade.
 function cmgrResolveApiFiles(app, input) {
-  if (!Array.isArray(input) || !input.length) throw new Error('Bitte mindestens eine Notiz auswählen.');
-  if (input.length > 5000) throw new Error('Zu viele Notizen in einer Auswahl.');
+  if (!Array.isArray(input) || !input.length) throw new Error(uiText("ui.please-select-at-least-one-note"));
+  if (input.length > 5000) throw new Error(uiText("ui.too-many-notes-in-one-selection"));
   const seen = new Set();
   const files = [];
   for (const entry of input) {
     const path = typeof entry === 'string' ? entry : entry?.path;
-    if (typeof path !== 'string' || !path || path.includes('\0')) throw new Error('Ungültiger Notizpfad.');
+    if (typeof path !== 'string' || !path || path.includes('\0')) throw new Error(uiText("ui.invalid-note-path"));
     const file = app.vault.getAbstractFileByPath(path);
     if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md' || file.path !== path) {
-      throw new Error('Keine vorhandene Markdown-Notiz: ' + path);
+      throw new Error(uiText("ui.no-markdown-note-2") + path);
     }
     if (!seen.has(file.path)) { seen.add(file.path); files.push(file); }
   }
@@ -1558,11 +1558,11 @@ function extractRawFrontmatter(content) {
   for (let i = 1; i < lines.length; i++) {
     if (lines[i] === '---' || lines[i] === '...') { end = i; break; }
   }
-  if (end < 0) throw new Error('Frontmatter-Block ohne Abschluss erkannt; keine Änderung vorgenommen.');
+  if (end < 0) throw new Error(uiText("ui.frontmatter-block-detected-without-termination-no-change-made"));
   const yaml = lines.slice(1, end).join('\n');
   let fm;
   try { fm = parseYaml(yaml); }
-  catch (error) { throw new Error('YAML konnte nicht gelesen werden. Bitte Frontmatter prüfen.'); }
+  catch (error) { throw new Error(uiText("ui.yaml-could-not-be-read-please-check-front-matter")); }
   if (fm == null) return {};
   if (typeof fm !== 'object' || Array.isArray(fm)) throw new Error('Frontmatter muss ein YAML-Objekt sein.');
   return fm;
@@ -1624,7 +1624,7 @@ function cmgrCategoryBody(modal, root) {
   modal.categoryTabId ||= 'cmgr-category-'+(++cmgrAccessibleLabelCounter);
   modal.modalEl.addClass('cmgr-category-workspace');
   modal.modalEl.dataset.categoryPane=modal.categoryPane;
-  const tabs=root.createDiv({cls:'cmgr-category-tabs',attr:{role:'tablist','aria-label':'Kategorienbereich'}});
+  const tabs=root.createDiv({cls:'cmgr-category-tabs',attr:{role:'tablist','aria-label':uiText("ui.category-range")}});
   for(const key of ['CAT','SUB']){
     const button=createButton(tabs,key,()=>{
       modal.categoryPane=key;modal.render();
@@ -1661,16 +1661,16 @@ function cmgrNameSubGroups(catalog,catNames,selectedSubs=[],showAll=false){
 
 function cmgrAddDraftValue(catalog,key,raw,catNames=[]) {
   const name=labelFromInput(raw);
-  if(!name)throw Error('Bitte einen gültigen Namen mit höchstens 160 Zeichen eingeben.');
+  if(!name)throw Error(uiText("ui.please-enter-a-valid-name-with-maximum-160-characters"));
   if(key==='CAT')return addCat(catalog,name);
-  if(key!=='SUB')throw Error('Unbekannte Kategorienart.');
+  if(key!=='SUB')throw Error(uiText("ui.unknown-category-type"));
   const cats=catNames.map(name=>getCategory(catalog,name)).filter(Boolean);
   if(catalog.identityMode==='names-v1') {
-    if(NAME_MODEL.allSubs(catalog).some(sub=>keyOf(sub.name)===keyOf(name)))throw Error('Dieser SUB-Wert ist bereits vorhanden. Bitte direkt auswählen.');
+    if(NAME_MODEL.allSubs(catalog).some(sub=>keyOf(sub.name)===keyOf(name)))throw Error(uiText("ui.this-sub-value-already-exists"));
     if(cats.length===1)return addSub(catalog,cats[0].name,name);
     const sub={id:makeId(),name};(catalog.unassignedSubs||=[]).push(sub);return sub;
   }
-  if(cats.length!==1)throw Error('Bitte genau eine Hauptkategorie auswählen, um eine Unterkategorie anzulegen.');
+  if(cats.length!==1)throw Error(uiText("ui.please-select-exactly-one-main-category-to-create-a"));
   return addSub(catalog,cats[0].name,name);
 }
 
@@ -1751,7 +1751,7 @@ class NoteEditor extends Modal {
     catHead.createEl('strong', { text: uiText("ui.categories-cat-2") });
     const catTools = catPane.createDiv({ cls: 'cmgr-pane-tools' });
     const catSearch = catTools.createEl('input', { type: 'search', cls: 'cmgr-filter', placeholder: uiText("ui.search-cat") });
-    const catAdd = createButton(catTools, '', () => this.focusNewCategory('Neue Hauptkategorie'), { cls: 'cmgr-small-add' });
+    const catAdd = createButton(catTools, '', () => this.focusNewCategory('CAT'), { cls: 'cmgr-small-add' });
     setCmgrAccessibleName(catAdd, uiText("ui.creating-a-new-main-category"));
     catAdd.createSpan({ text: uiText("ui.new") }).setAttribute('aria-hidden', 'true');
     catSearch.value = this.catQuery || '';
@@ -1762,7 +1762,7 @@ class NoteEditor extends Modal {
         option.toggleClass('cmgr-hidden', !keyOf(option.getAttribute('data-label') || '').includes(keyOf(this.catQuery)));
       }
     });
-    if(this.newCategoryOpen==='CAT')this.renderAddRow(catPane,'Neue Hauptkategorie',name=>this.addDraftValue('CAT',name),'Anlegen',false);
+    if(this.newCategoryOpen==='CAT')this.renderAddRow(catPane,'CAT',name=>this.addDraftValue('CAT',name));
     const catList = catPane.createDiv({ cls: 'cmgr-selector-list' });
     const cats = this.draft.categories.slice().sort((a,b) => {
       const ax = this.cats.some(n => keyOf(n) === keyOf(a.name));
@@ -1797,11 +1797,11 @@ class NoteEditor extends Modal {
     if(this.draft.identityMode==='names-v1')createButton(subHead,this.showAllSubs?uiText("ui.associated-displays"):uiText("ui.show-all-of-them"),()=>{this.showAllSubs=!this.showAllSubs;this.render();},{cls:'cmgr-add-button'});
     const subTools = subPane.createDiv({ cls: 'cmgr-pane-tools' });
     const subSearch = subTools.createEl('input', { type: 'search', cls: 'cmgr-filter', placeholder: uiText("ui.search-sub") });
-    const subAdd = createButton(subTools, '', () => this.focusNewCategory('Neue Unterkategorie'), { cls: 'cmgr-small-add' });
+    const subAdd = createButton(subTools, '', () => this.focusNewCategory('SUB'), { cls: 'cmgr-small-add' });
     setCmgrAccessibleName(subAdd, uiText("ui.create-a-new-subcategory"));
     subAdd.createSpan({ text: uiText("ui.new") }).setAttribute('aria-hidden', 'true');
     subSearch.value = this.query;
-    setCmgrAccessibleName(subSearch,  'Unterkategorien suchen');
+    setCmgrAccessibleName(subSearch,  uiText("ui.search-subcategories"));
     subSearch.addEventListener('input', () => {
       const pos = subSearch.selectionStart;
       this.query = subSearch.value;
@@ -1810,7 +1810,7 @@ class NoteEditor extends Modal {
       if (fresh) { fresh.focus(); if (pos != null) try { fresh.setSelectionRange(pos,pos); } catch (_) {} }
     });
     if (keepSearchFocus) subSearch.focus();
-    if(this.newCategoryOpen==='SUB')this.renderAddRow(subPane,'Neue Unterkategorie',name=>this.addDraftValue('SUB',name),'Anlegen',false);
+    if(this.newCategoryOpen==='SUB')this.renderAddRow(subPane,'SUB',name=>this.addDraftValue('SUB',name));
     const subList = subPane.createDiv({ cls: 'cmgr-selector-list' });
     // Nur die SUB-Werte der in dieser Notiz ausgewählten Hauptkategorien
     // anbieten. Die vollständige CAT/SUB-Übersicht bleibt im Katalogdialog.
@@ -1942,36 +1942,35 @@ class NoteEditor extends Modal {
     try {
       const value=cmgrAddDraftValue(this.draft,key,name,this.cats);
       if(key==='CAT')this.cats.push(value.name);else this.subs.push(value.id);
-      delete this.newCategoryDraft[key==='CAT'?uiText("ui.new-main-category"):uiText("ui.new-subcategory")];
+      delete this.newCategoryDraft[key];
       this.newCategoryOpen=null;this.render();
     }catch(error){notifyError(error);}
   }
-  focusNewCategory(placeholder) {
-    const key=placeholder==='Neue Hauptkategorie'?'CAT':'SUB';
+  focusNewCategory(key) {
     this.newCategoryOpen=this.newCategoryOpen===key?null:key;this.render();
     const pane=this.contentEl.querySelector(key==='CAT'?'.cmgr-cat-pane':'.cmgr-sub-pane');
     const input=pane?.querySelector('.cmgr-add-row input');
     if(input){input.focus({preventScroll:true});queueMicrotask(()=>{if(input.isConnected)input.scrollIntoView({block:'center'});});}
   }
-  renderAddRow(parent, placeholder, onAdd, buttonLabel = 'Anlegen', focus = true) {
+  renderAddRow(parent, key, onAdd) {
+    const placeholder = uiText(key === PROPERTY_CAT ? 'ui.new-main-category' : 'ui.new-subcategory');
     const row = parent.createDiv({ cls: 'cmgr-add-row' });
     const input = row.createEl('input', { type: 'text', placeholder });
-    input.maxLength = 160;input.value=this.newCategoryDraft[placeholder]||'';input.addEventListener('input',()=>{this.newCategoryDraft[placeholder]=input.value;});
+    input.maxLength = 160;input.value=this.newCategoryDraft[key]||'';input.addEventListener('input',()=>{this.newCategoryDraft[key]=input.value;});
     const submit = () => { if (input.value.trim()) void onAdd(input.value); };
     input.addEventListener('keydown', (event) => { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
-    createButton(row, buttonLabel, submit, { cls: 'cmgr-add-confirm' });
-    if(focus)input.focus();
+    createButton(row, uiText('ui.settling'), submit, { cls: 'cmgr-add-confirm' });
   }
   async apply() {
     if (this.busy) return;
     const orphans = this.draft.identityMode==='names-v1'?[]:getOrphans(this.draft, this.cats, this.subs);
-    if (this.unresolvedSubs.length) {notifyError(new Error('Bitte vorhandene mehrdeutige SUB-Werte zuordnen oder ausdrücklich verwerfen.'));return;}
-    if (orphans.length && (this.identityMode||!this.allowOrphans)) { notifyError(new Error('Bitte unzugeordnete SUB-Werte prüfen.')); return; }
+    if (this.unresolvedSubs.length) {notifyError(new Error(uiText("ui.please-assign-or-explicitly-discard-existing-ambiguous-sub-values")));return;}
+    if (orphans.length && (this.identityMode||!this.allowOrphans)) { notifyError(new Error(uiText("ui.please-check-unassigned-sub-values"))); return; }
     this.busy = true;
     this.render();
     try {
-      if (this.plugin.revision !== this.startRevision) throw new Error('Katalog wurde geändert. Dialog schließen und erneut öffnen.');
-      if (this.app.vault.getAbstractFileByPath(this.file.path) !== this.file) throw new Error('Notiz ist nicht mehr verfügbar.');
+      if (this.plugin.revision !== this.startRevision) throw new Error(uiText("ui.catalog-has-been-changed-close-dialog-and-reopen-it"));
+      if (this.app.vault.getAbstractFileByPath(this.file.path) !== this.file) throw new Error(uiText("ui.note-is-no-longer-available"));
       const changedCatalog = !same(this.draft, this.plugin.catalog);
       // Es ist sicherer, zuerst neue Katalogeinträge zu persistieren: ein ggf. scheiternder
       // Notiz-Schreibvorgang hinterlässt höchstens einen unbenutzten Katalogeintrag.
@@ -1987,7 +1986,7 @@ class NoteEditor extends Modal {
       if(targetIdentity.status==='blocked'&&!legacyNameOnly)throw new Error(targetIdentity.warnings.join('; '));
       const newSubNames=this.identityMode?targetIdentity.subs.map(item=>item.name):this.subs;
       if(this.originalIdentity.status==='blocked'&&this.originalRaw){
-        if(await this.app.vault.read(this.file)!==this.originalRaw)throw new Error('Notiz seit dem Öffnen verändert. Bitte erneut öffnen.');
+        if(await this.app.vault.read(this.file)!==this.originalRaw)throw new Error(uiText("ui.note-changed-since-opening-please-reopen"));
         await cmgrCreateMigrationBackup(this.app.vault.adapter,{ready:[{path:this.file.path,raw:this.originalRaw}]});
       }
       if (!same(this.cats, this.originalCats) || !same(newSubNames, this.originalSubs) ||
@@ -1995,13 +1994,13 @@ class NoteEditor extends Modal {
           (this.originalLinked && this.originalIdentity.status==='blocked') ||
           (this.ensureFields&&Object.values(this.originalFieldPresence).some(present=>!present))) {
         await this.app.fileManager.processFrontMatter(this.file, (fm) => {
-          if(this.ensureFields&&['CAT','SUB'].some(key=>cmgrPropertyExists(fm,key)!==this.originalFieldPresence[key]))throw Error('CAT/SUB-Felder wurden seit dem Öffnen verändert. Bitte erneut öffnen.');
+          if(this.ensureFields&&['CAT','SUB'].some(key=>cmgrPropertyExists(fm,key)!==this.originalFieldPresence[key]))throw Error(uiText("ui.cat-sub-fields-have-been-changed-since-opening"));
           const latestCats = readValues(fm, PROPERTY_CAT);
           const latestSubs = readValues(fm, PROPERTY_SUB);
           if (!same(latestCats, this.originalCats) || !same(latestSubs, this.originalSubs) ||
               !same(readValues(fm,PROPERTY_CAT_IDS),this.initialCatIds) ||
               !same(readValues(fm,PROPERTY_SUB_IDS),this.initialSubIds)) {
-            throw new Error('CAT/SUB oder die gespeicherten IDs wurden seit dem Öffnen verändert. Nichts überschrieben; Dialog erneut öffnen.');
+            throw new Error(uiText("ui.cat-sub-or-the-stored-ids-have-been-changed"));
           }
           const originalIdentity=cmgrIdentityState(this.plugin.catalog,fm);
           // In a linked note native changes may have invalidated labels/IDs.
@@ -2015,7 +2014,7 @@ class NoteEditor extends Modal {
           writeProperty(fm, PROPERTY_SUB, newSubNames);
           if(!legacyNameOnly)cmgrWriteIdentityProperties(fm,targetIdentity);
           else if(cmgrPropertyExists(fm,PROPERTY_CAT_IDS)||cmgrPropertyExists(fm,PROPERTY_SUB_IDS))
-            throw new Error('Unklare Namen dürfen keine bestehenden ID-Zuordnungen überschreiben.');
+            throw new Error(uiText("ui.unclear-names-must-not-overwrite-existing-id-assignments"));
         });
       }
       new Notice(uiText("ui.categories-of") + this.file.basename + uiText("ui.accepted"));
@@ -2042,7 +2041,7 @@ function removedCatalogValues(before,after) {
 }
 async function checkCatalogDeletionUsage(app,names,catalog=null) {
   const references=[];
-  if(!catalog)throw new Error('Katalog für die gezielte Löschprüfung fehlt.');
+  if(!catalog)throw new Error(uiText("ui.catalog-for-targeted-deletion-testing-is-missing"));
   for(const file of app.vault.getMarkdownFiles()) {
     let edit;
     try {
@@ -2050,7 +2049,7 @@ async function checkCatalogDeletionUsage(app,names,catalog=null) {
       // Nur die tatsächliche Ziel-CAT/SUB prüfen. Fremde, ungeklärte
       // Unterkategorien dürfen eine ausdrückliche CAT-Löschung nie sperren.
       edit=cmgrDeletionEdit(catalog,fm,names);
-    }catch(error){throw new Error('Löschung nicht geprüft: Notiz „'+file.path+'“ konnte nicht sicher ausgewertet werden. '+(error?.message||error));}
+    }catch(error){throw new Error(uiText("ui.deletion-not-checked-note")+file.path+uiText("ui.could-not-be-safely-evaluated")+(error?.message||error));}
     if(!edit)continue;
     references.push({path:file.path,
       values:[...edit.removedCats,...edit.removedSubs],
@@ -2107,7 +2106,7 @@ function cmgrCatalogAfterDeletion(catalog,names) {
   const existingCatIds=new Set(catalog.categories.map(c=>c.id));
   const existingSubIds=new Set(catalog.categories.flatMap(c=>c.subs.map(s=>s.id)).concat(catalog.identityMode==='names-v1'?(catalog.unassignedSubs||[]).map(s=>s.id):[]));
   if([...catIds].some(id=>!existingCatIds.has(id))||[...subIds].some(id=>!existingSubIds.has(id)))
-    throw new Error('Katalogwert existiert nicht mehr. Bitte erneut öffnen.');
+    throw new Error(uiText("ui.catalog-value-no-longer-exists-please-reopen"));
   // Beim Entfernen einer CAT sind ihre SUBs automatisch einbezogen.
   for(const cat of catalog.categories)if(catIds.has(cat.id))for(const sub of cat.subs){if(catalog.identityMode==='names-v1'){if(!subIds.has(sub.id))(next.unassignedSubs||=[]).push(clone(sub));}else subIds.add(sub.id);}
   next.categories=next.categories.filter(cat=>!catIds.has(cat.id));
@@ -2187,8 +2186,8 @@ function cmgrDeletionEdit(catalog,fm,names) {
     identityMode:hasCatIds||hasSubIds};
 }
 async function cmgrOperationNotesBackup(adapter,oldCatalog,newCatalog,plan,operation,date=new Date()) {
-  if(!['deletion','rename'].includes(operation))throw new Error('Unbekannte Sicherungsoperation.');
-  const label=operation==='rename'?'Umbenennungssicherung':'Löschsicherung';
+  if(!['deletion','rename'].includes(operation))throw new Error(uiText("ui.unknown-backup-operation"));
+  const label=operation==='rename'?'Umbenennungssicherung':uiText("ui.deletion-backup");
   await cmgrEnsureBackupDirectory(adapter);
   const timestamp=date.toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'');
   const ms=String(date.getUTCMilliseconds()).padStart(3,'0');
@@ -2201,9 +2200,9 @@ async function cmgrOperationNotesBackup(adapter,oldCatalog,newCatalog,plan,opera
     const target=CMGR_BACKUP_DIR+'/'+base+(i?'-'+i:'')+'.json';
     if(!await adapter.exists(target)){path=target;break;}
   }
-  if(!path)throw new Error('Keine freie Datei für '+label+'.');
+  if(!path)throw new Error(uiText("ui.no-free-file-for")+label+'.');
   await adapter.write(path,payload);
-  if(await adapter.read(path)!==payload)throw new Error(label+' konnte nicht verifiziert werden: '+path);
+  if(await adapter.read(path)!==payload)throw new Error(label+uiText("ui.could-not-be-verified")+path);
   return path;
 }
 
@@ -2216,22 +2215,22 @@ async function cmgrDeletionNotesBackup(adapter,oldCatalog,newCatalog,plan,date=n
 async function executeCatalogDeletion(plugin,names,expectedRevision,expectedReferences) {
   const job=async()=>{
     await plugin.suiteAssertCurrent?.();
-    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error('Während eines Updates nicht löschen.');
-    if(plugin.revision!==expectedRevision)throw new Error('Katalog inzwischen geändert. Bitte Löschdialog erneut öffnen.');
+    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error(uiText("ui.do-not-delete-during-an-update"));
+    if(plugin.revision!==expectedRevision)throw new Error(uiText("ui.catalog-now-changed-please-reopen-delete-dialog"));
     const before=plugin.catalog;
     const next=cmgrCatalogAfterDeletion(before,names);
     const latest=await checkCatalogDeletionUsage(plugin.app,names,before);
     const expected=deletionApprovalEntries(names,expectedReferences);
     const actual=deletionApprovalEntries(names,latest);
     if([...expected].some(([key,value])=>actual.get(key)!==value)||expected.size!==actual.size)
-      throw new Error('Betroffene Notizen seit dem Bestätigungsdialog verändert. Bitte erneut prüfen.');
+      throw new Error(uiText("ui.affected-notes-changed-since-the-confirmation-dialog-please-check"));
     const plan=[];
     for(const ref of latest){
       const file=plugin.app.vault.getAbstractFileByPath(ref.path);
-      if(!file||file.extension!=='md')throw new Error('Notiz nicht mehr vorhanden: '+ref.path);
+      if(!file||file.extension!=='md')throw new Error(uiText("ui.note-no-longer-available")+ref.path);
       const raw=await plugin.app.vault.read(file);
       const edit=cmgrDeletionEdit(before,extractRawFrontmatter(raw),names);
-      if(!edit)throw new Error('Löschzuordnung inzwischen geändert: '+ref.path);
+      if(!edit)throw new Error(uiText("ui.deletion-assignment-now-changed")+ref.path);
       plan.push({path:ref.path,file,raw,edit});
     }
     // Sicherung auch bei null Notizen – für die Rekonstruktion des Katalogs.
@@ -2242,12 +2241,12 @@ async function executeCatalogDeletion(plugin,names,expectedRevision,expectedRefe
       for(const item of plan){
         if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file||
            await plugin.app.vault.read(item.file)!==item.raw)
-          throw new Error('Notiz während des Löschvorgangs verändert: '+item.path);
+          throw new Error(uiText("ui.note-changed-during-deletion")+item.path);
         const progress={...item,after:null};committed.push(progress);
         const write=plugin._nativeFrontmatterWriter||((file,callback)=>plugin.app.fileManager.processFrontMatter(file,callback));
         await write(item.file,fm=>{
           const current=cmgrDeletionEdit(before,fm,names);
-          if(!current||!same(current,item.edit))throw new Error('Notiz-Properties gleichzeitig geändert: '+item.path);
+          if(!current||!same(current,item.edit))throw new Error(uiText("ui.note-properties-simultaneously-modified")+item.path);
           writeProperty(fm,PROPERTY_CAT,item.edit.cats);
           writeProperty(fm,PROPERTY_SUB,item.edit.subs);
           if(item.edit.writeCatIds)writeProperty(fm,PROPERTY_CAT_IDS,item.edit.catIds);
@@ -2256,10 +2255,10 @@ async function executeCatalogDeletion(plugin,names,expectedRevision,expectedRefe
         progress.after=await plugin.app.vault.read(item.file);
         const fm=extractRawFrontmatter(progress.after);
         if(!same(readValues(fm,PROPERTY_CAT),item.edit.cats)||!same(readValues(fm,PROPERTY_SUB),item.edit.subs))
-          throw new Error('Schreibprüfung der CAT/SUB-Werte fehlgeschlagen: '+item.path);
+          throw new Error(uiText("ui.write-check-of-cat-sub-values-failed")+item.path);
         if((item.edit.writeCatIds&&!same(readValues(fm,PROPERTY_CAT_IDS),item.edit.catIds))||
            (item.edit.writeSubIds&&!same(readValues(fm,PROPERTY_SUB_IDS),item.edit.subIds)))
-          throw new Error('Schreibprüfung der gezielt entfernten IDs fehlgeschlagen: '+item.path);
+          throw new Error(uiText("ui.write-check-of-the-targeted-removed-ids-failed")+item.path);
       }
       // Der separate JSON-Katalog erhält wie bisher zusätzlich ein Auto-Backup.
       await cmgrWriteVerifiedBackup(plugin.app.vault.adapter,before,'automatic');
@@ -2275,17 +2274,17 @@ async function executeCatalogDeletion(plugin,names,expectedRevision,expectedRefe
       }
       for(const item of committed.reverse()){
         try{
-          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error('Notiz verschoben');
+          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error(uiText("ui.note-postponed"));
           const current=await plugin.app.vault.read(item.file);
-          if(item.after!==null&&current!==item.after)throw new Error('Seit CM-Schreibzugriff fremd verändert');
+          if(item.after!==null&&current!==item.after)throw new Error(uiText("ui.since-cm-write-access-has-been-changed-by-others"));
           if(current!==item.raw)await plugin.app.vault.modify(item.file,item.raw);
-          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error('Rückschreibprüfung fehlgeschlagen');
+          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error(uiText("ui.back-write-test-failed"));
         }catch(e){failures.push(item.path+': '+(e?.message||e));}
       }
-      throw new Error('Löschung abgebrochen. '+(failures.length
-        ?'RÜCKABWICKLUNG UNVOLLSTÄNDIG: '+failures.slice(0,8).join('; ')+'. '
-        :'Bisherige Änderungen wiederhergestellt. ')+
-        'Sicherung: '+backup+'. Ursache: '+(error?.message||error));
+      throw new Error(uiText("ui.cancellation-terminated")+(failures.length
+        ?uiText("ui.recovery-income")+failures.slice(0,8).join('; ')+'. '
+        :uiText("ui.restored-previous-changes"))+
+        uiText("ui.safety")+backup+'. Ursache: '+(error?.message||error));
     }
   };
   const pending=plugin._saving.then(job);plugin._saving=pending.catch(()=>{});return pending;
@@ -2297,23 +2296,23 @@ async function executeCatalogDeletion(plugin,names,expectedRevision,expectedRefe
 function makeCatalogRename(catalog, property, oldName, newRaw) {
   const next=clone(catalog);
   const name=labelFromInput(newRaw);
-  if(!name)throw new Error('Bitte einen gültigen neuen Namen eingeben.');
+  if(!name)throw new Error(uiText("ui.please-enter-a-valid-new-name"));
   if(property===PROPERTY_CAT){
     const cat=getCategory(next,oldName);
-    if(!cat)throw new Error('Die Hauptkategorie existiert nicht mehr.');
-    if(keyOf(name)===keyOf(cat.name))throw new Error('Bitte einen anderen Namen eingeben.');
-    if(getCategory(next,name))throw new Error('Diese Hauptkategorie existiert bereits.');
+    if(!cat)throw new Error(uiText("ui.the-main-category-no-longer-exists"));
+    if(keyOf(name)===keyOf(cat.name))throw new Error(uiText("ui.please-enter-another-name"));
+    if(getCategory(next,name))throw new Error(uiText("ui.this-main-category-already-exists"));
     cat.name=name;
   }else if(property===PROPERTY_SUB){
     let hit=cmgrFindSubById(next,oldName);
     if(!hit){const owner=getSubOwner(next,oldName);const sub=owner?.subs.find(s=>keyOf(s.name)===keyOf(oldName));if(owner&&sub)hit={cat:owner,sub};}
-    if(!hit)throw new Error('Unterkategorie konnte nicht eindeutig bestimmt werden. Bitte ID verwenden.');
-    if(keyOf(name)===keyOf(hit.sub.name))throw new Error('Bitte einen anderen Namen eingeben.');
+    if(!hit)throw new Error(uiText("ui.subcategory-could-not-be-clearly-identified-please-use-id"));
+    if(keyOf(name)===keyOf(hit.sub.name))throw new Error(uiText("ui.please-enter-another-name"));
     if(hit.cat.subs.some(s=>s.id!==hit.sub.id&&keyOf(s.name)===keyOf(name)))
-      throw new Error('Diese Unterkategorie existiert bereits innerhalb von „'+hit.cat.name+'“.');
-    if(next.identityMode!=='ids-v1' && getSubOwner(next,name))throw new Error('Diese Unterkategorie existiert bereits.');
+      throw new Error(uiText("ui.this-subcategory-already-exists-within")+hit.cat.name+'“.');
+    if(next.identityMode!=='ids-v1' && getSubOwner(next,name))throw new Error(uiText("ui.this-subcategory-already-exists"));
     hit.sub.name=name;
-  }else throw new Error('Ungültige Eigenschaft.');
+  }else throw new Error(uiText("ui.invalidity"));
   assertCatalog(next);
   return {name,next};
 }
@@ -2352,24 +2351,24 @@ async function scanCatalogRename(app,property,oldName,newName,catalog=null) {
   const matches=[];
   const mode=property===PROPERTY_SUB&&catalog?.identityMode==='ids-v1';
   const target=mode?cmgrFindSubById(catalog,oldName):null;
-  if(mode&&!target)throw new Error('Unterkategorie-ID nicht vorhanden.');
+  if(mode&&!target)throw new Error(uiText("ui.subcategory-id-not-available"));
   for(const file of app.vault.getMarkdownFiles()){
     let raw,fm;
     try{raw=await app.vault.read(file);fm=extractRawFrontmatter(raw);}
-    catch(error){throw new Error('Vorprüfung abgebrochen bei „'+file.path+'“: '+(error?.message||error));}
+    catch(error){throw new Error(uiText("ui.preliminary-test-aborted-at")+file.path+'“: '+(error?.message||error));}
     if(mode){
       if(!cmgrSubRenameCandidate(catalog,fm,target))continue;
       let state;
       try{state=cmgrIdentityState(catalog,fm);}
-      catch(error){throw new Error('Unklare Zuordnung der ausgewählten SUB in „'+file.path+'“: '+(error?.message||error));}
-      if(state.status==='blocked')throw new Error('Unklare Zuordnung der ausgewählten SUB in „'+file.path+'“. Bitte diese betroffene Notiz prüfen: '+state.warnings.join('; '));
+      catch(error){throw new Error(uiText("ui.unclear-assignment-of-the-selected-sub-in")+file.path+'“: '+(error?.message||error));}
+      if(state.status==='blocked')throw new Error(uiText("ui.unclear-assignment-of-the-selected-sub-in")+file.path+uiText("ui.please-check-this-affected-note")+state.warnings.join('; '));
       if(state.subs.some(sub=>sub.id===target.sub.id))matches.push({file,path:file.path,raw});
     }else{
       // Legacy names are identities: a value already used elsewhere could
       // become associated with this category merely by changing the catalogue.
       let values;
-      try{values=readValues(fm,property);}catch(error){throw new Error('Vorprüfung abgebrochen bei „'+file.path+'“: '+(error?.message||error));}
-      if(values.some(value=>keyOf(value)===keyOf(newName)))throw new Error('Der neue Wert ist bereits in „'+file.path+'“ vorhanden. Bitte zuerst bereinigen.');
+      try{values=readValues(fm,property);}catch(error){throw new Error(uiText("ui.preliminary-test-aborted-at")+file.path+'“: '+(error?.message||error));}
+      if(values.some(value=>keyOf(value)===keyOf(newName)))throw new Error(uiText("ui.the-new-value-is-already-in")+file.path+uiText("ui.existing-please-clean-up-first"));
       if(values.some(value=>keyOf(value)===keyOf(oldName)))matches.push({file,path:file.path,raw});
     }
   }
@@ -2377,46 +2376,46 @@ async function scanCatalogRename(app,property,oldName,newName,catalog=null) {
 }
 async function executeCatalogRename(plugin, property, oldName, newRaw, expectedRevision, expectedMatches) {
   if(plugin.catalog?.identityMode==='names-v1'){
-    if(plugin.revision!==expectedRevision)throw Error('Katalog seit der Vorschau verändert.');
+    if(plugin.revision!==expectedRevision)throw Error(uiText("ui.the-catalog-has-changed-since-the-preview-2"));
     const {name}=makeCatalogRename(plugin.catalog,property,oldName,newRaw),catRenames={},renames={};
     if(property===PROPERTY_CAT){const cat=getCategory(plugin.catalog,oldName);catRenames[cat.id]=name;}else{const hit=cmgrFindSubById(plugin.catalog,oldName);renames[hit.sub.id]=name;}
     const plan=await NAME_MODEL.plan(plugin,renames,{},catRenames,true);
-    if(expectedMatches){const expected=expectedMatches.map(x=>x.path).sort(),actual=plan.entries.filter(e=>e.changed).map(e=>e.path).sort();if(!same(expected,actual))throw Error('Betroffene Notizen seit der Vorschau verändert.');}
+    if(expectedMatches){const expected=expectedMatches.map(x=>x.path).sort(),actual=plan.entries.filter(e=>e.changed).map(e=>e.path).sort();if(!same(expected,actual))throw Error(uiText("ui.affected-notes-have-changed-since-the-preview"));}
     return (await NAME_MODEL.apply(plugin,plan)).changed;
   }
 
   const job=async()=>{
     await plugin.suiteAssertCurrent?.();
-    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error('Während eines Updates nicht umbenennen.');
-    if(plugin.revision!==expectedRevision)throw new Error('Katalog inzwischen geändert. Bitte Vorschau erneut öffnen.');
+    if(plugin.cmgrUpdateInstalling||plugin.cmgrUpdateRestartRequired)throw new Error(uiText("ui.do-not-rename-during-an-update"));
+    if(plugin.revision!==expectedRevision)throw new Error(uiText("ui.catalog-now-changed-please-reopen-preview"));
     const {name,next}=makeCatalogRename(plugin.catalog,property,oldName,newRaw);
     const mode=property===PROPERTY_SUB&&plugin.catalog.identityMode==='ids-v1';
     const matches=await scanCatalogRename(plugin.app,property,oldName,name,plugin.catalog);
     if(matches.length!==expectedMatches.length||matches.some((m,i)=>m.path!==expectedMatches[i].path||m.raw!==expectedMatches[i].raw))
-      throw new Error('Betroffene Notizen haben sich seit der Vorschau verändert. Erneut prüfen.');
+      throw new Error(uiText("ui.affected-notes-have-changed-since-the-preview-check-again"));
     await cmgrWriteVerifiedBackup(plugin.app.vault.adapter,plugin.catalog,'automatic');
     await cmgrOperationNotesBackup(plugin.app.vault.adapter,plugin.catalog,next,matches,'rename');
     const changed=[];
     try{
       for(const {file,path,raw} of matches){
         if(plugin.app.vault.getAbstractFileByPath(path)!==file||await plugin.app.vault.read(file)!==raw)
-          throw new Error('Notiz während des Vorgangs verändert: '+path);
+          throw new Error(uiText("ui.note-changed-during-the-process")+path);
         changed.push({file,path,raw});
         const write=plugin._nativeFrontmatterWriter||((file,callback)=>plugin.app.fileManager.processFrontMatter(file,callback));
         await write(file,fm=>{
           const values=readValues(fm,property);
           if(mode){
             const oldState=cmgrIdentityState(plugin.catalog,fm);
-            if(!['linked','ready'].includes(oldState.status))throw new Error('SUB-ID nicht zuordenbar: '+path);
+            if(!['linked','ready'].includes(oldState.status))throw new Error(uiText("ui.sub-id-not-assignable")+path);
             const ids=oldState.subs.map(s=>s.id);
             const at=ids.indexOf(oldName);
-            if(at<0)throw new Error('Ausgewählte SUB-ID nicht mehr in Notiz: '+path);
+            if(at<0)throw new Error(uiText("ui.selected-sub-id-no-longer-in-note")+path);
             values[at]=name;
             writeProperty(fm,property,values);
             cmgrWriteIdentityProperties(fm,oldState);
           }else{
             if(!values.some(v=>keyOf(v)===keyOf(oldName))||values.some(v=>keyOf(v)===keyOf(name)))
-              throw new Error('Property hat sich verändert: '+path);
+              throw new Error(uiText("ui.property-has-changed")+path);
             writeProperty(fm,property,values.map(v=>keyOf(v)===keyOf(oldName)?name:v));
           }
         });
@@ -2424,11 +2423,11 @@ async function executeCatalogRename(plugin, property, oldName, newRaw, expectedR
         if(mode){
           const result=cmgrIdentityState(next,after);
           if(result.status!=='linked'||!result.subs.some(s=>s.id===oldName&&keyOf(s.name)===keyOf(name)))
-            throw new Error('ID-Schreibprüfung fehlgeschlagen: '+path);
+            throw new Error(uiText("ui.id-writing-check-failed")+path);
         }else{
           const result=readValues(after,property);
           if(result.some(v=>keyOf(v)===keyOf(oldName))||!result.some(v=>keyOf(v)===keyOf(name)))
-            throw new Error('Schreibprüfung fehlgeschlagen: '+path);
+            throw new Error(uiText("ui.write-test-failed")+path);
         }
       }
       await plugin.saveData(clone(next));plugin.catalog=clone(next);plugin.revision++;cmgrNotifyCatalogChanged(plugin);
@@ -2437,13 +2436,13 @@ async function executeCatalogRename(plugin, property, oldName, newRaw, expectedR
       const failures=[];
       for(const item of changed.reverse()){
         try{
-          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error('Datei verschoben');
+          if(plugin.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error(uiText("ui.file-moved"));
           await plugin.app.vault.modify(item.file,item.raw);
-          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error('Rückschreibprüfung fehlgeschlagen');
+          if(await plugin.app.vault.read(item.file)!==item.raw)throw new Error(uiText("ui.back-write-test-failed"));
         }catch(e){failures.push(item.path);console.error('[Category Manager] Rename rollback:',e);}
       }
-      if(failures.length)throw new Error('Umbenennung fehlgeschlagen; RÜCKABWICKLUNG UNVOLLSTÄNDIG: '+failures.slice(0,8).join(', ')+'. Bitte Vault-Backup prüfen. Ursache: '+(error?.message||error));
-      throw new Error('Umbenennung abgebrochen, ursprüngliche Notizen wiederhergestellt: '+(error?.message||error));
+      if(failures.length)throw new Error(uiText("ui.renaming-failed-recovery-income")+failures.slice(0,8).join(', ')+uiText("ui.check-vault-backup-cause")+(error?.message||error));
+      throw new Error(uiText("ui.rename-cancelled-original-notes-restored")+(error?.message||error));
     }
   };
   const pending=plugin._saving.then(job);plugin._saving=pending.catch(()=>{});return pending;
@@ -2480,7 +2479,7 @@ class CatalogRenameModal extends Modal {
     if (this.busy) return;
     this.busy=true; execute.disabled=true;
     try {
-      if (this.plugin.revision !== this.revision) throw new Error('Katalog inzwischen geändert. Dialog neu öffnen.');
+      if (this.plugin.revision !== this.revision) throw new Error(uiText("ui.catalog-now-changed-reopen-dialog"));
       const {name} = makeCatalogRename(this.plugin.catalog,this.property,this.oldName,raw);
       const matches=await scanCatalogRename(this.app,this.property,this.oldName,name,this.plugin.catalog);
       if (labelFromInput(raw) !== labelFromInput(this.newName ?? raw)) { this.preview=null; status.textContent=uiText("ui.the-name-changed-during-the-check-check"); return; }
@@ -2643,9 +2642,9 @@ class CmgrIdentityAuditModal extends Modal {
     root.createEl('p',{text:uiText("ui.notes-checked-clear-matches-needs-review-without", {0: (report.total), 1: (report.ready), 2: (report.blocked), 3: (report.skipped)})});
     root.createEl('p',{cls:'cmgr-hint',text:uiText("ui.this-report-is-read-only-it-leaves")});
     const raw = [
-      'Kategorien – CAT/SUB-Vorprüfung',
-      'Notizen: '+report.total, 'Eindeutig: '+report.ready,
-      'Zu prüfen: '+report.blocked, '',
+      uiText("ui.categories-cat-sub-pre-examination"),
+      uiText("ui.notes-7")+report.total, 'Eindeutig: '+report.ready,
+      uiText("ui.to-be-checked")+report.blocked, '',
       ...report.problems.map(item=>item.path+' – '+item.warnings.join(' | '))
     ].join('\n');
     const box=root.createEl('textarea',{cls:'cmgr-audit-report'});box.readOnly=true;box.value=raw;box.spellcheck=false;
@@ -2733,7 +2732,7 @@ function cmgrRenderId(row, id) {
     try { await cmgrCopyId(id); new Notice(uiText("ui.catalog-id-copied")); }
     catch (error) { notifyError(error); }
   }, { cls: 'cmgr-id-copy' });
-  setCmgrAccessibleName(button, 'ID ' + id + ' kopieren');
+  setCmgrAccessibleName(button, uiText('catalog.copyId', {id}));
 }
 
 // Read-only SUB usage from Obsidian's metadata cache; never mutate notes/catalog.
@@ -2824,7 +2823,7 @@ class CatalogModal extends Modal {
       }
     });
     setCmgrAccessibleName(createButton(catTools, uiText("ui.new"), () => { this.editCat = !this.editCat; this.render(); }, { cls: 'cmgr-add-button cmgr-small-add', disabled: this.busy }), uiText("ui.creating-a-new-main-category"));
-    if (this.editCat) this.renderAdd(left, 'Neue Hauptkategorie', (name) => {
+    if (this.editCat) this.renderAdd(left, uiText('ui.new-main-category'), (name) => {
       addCat(this.draft, name);
       const newCat = getCategory(this.draft, labelFromInput(name));
       this.selectedCatIds = new Set(newCat ? [newCat.id] : []);this.showAllCatalogSubs=false;
@@ -2856,10 +2855,10 @@ class CatalogModal extends Modal {
       if (this.showIds) cmgrRenderId(primary, cat.id);
       const rename = createButton(row, '', () => this.openRename(PROPERTY_CAT, cat.name), { cls: 'cmgr-catalog-rename', disabled: this.busy });
         setIcon(rename, 'pencil'); rename.createSpan({cls:'cmgr-action-label',text:uiText("ui.rename")});
-      setCmgrAccessibleName(rename, 'Hauptkategorie „' + cat.name + '“ umbenennen');
+      setCmgrAccessibleName(rename, uiText('catalog.renameCat', {name: cat.name}));
       const remove = createButton(row, '', () => void this.askRemoveCategory(cat.name), { cls: 'cmgr-catalog-remove', disabled: this.busy });
         setIcon(remove, 'trash-2'); remove.createSpan({cls:'cmgr-action-label',text:uiText("ui.delete")});
-      setCmgrAccessibleName(remove,  'Hauptkategorie „' + cat.name + uiText("ui.delete-3"));
+      setCmgrAccessibleName(remove,  uiText('catalog.deleteCat', {name: cat.name}));
     }
     if (!this.draft.categories.length) catList.createDiv({ cls: 'cmgr-hint', text: uiText("ui.no-categories-yet-select-new-to-add-2") });
 
@@ -2883,7 +2882,7 @@ class CatalogModal extends Modal {
       this.editSubFor = this.editSubFor === singleCat.name ? null : singleCat.name;
       this.render();
     }, { cls: 'cmgr-add-button cmgr-small-add', disabled: !singleCat || this.busy }), uiText("ui.create-a-new-subcategory-select-exactly-one"));
-    if (singleCat && this.editSubFor === singleCat.name) this.renderAdd(right, 'Neue Unterkategorie für ' + singleCat.name, (name) => {
+    if (singleCat && this.editSubFor === singleCat.name) this.renderAdd(right, uiText('ui.new-subcategory-for', { name: singleCat.name }), (name) => {
       addSub(this.draft, singleCat.name, name); this.editSubFor = null; this.render();
     });
     const sublist = right.createDiv({ cls: 'cmgr-selector-list' });
@@ -2906,10 +2905,10 @@ class CatalogModal extends Modal {
         if(this.showIds)cmgrRenderId(primary,sub.id);
         const rename=createButton(row,'',()=>this.openRename(PROPERTY_SUB,this.draft.identityMode==='ids-v1'?sub.id:sub.name),{cls:'cmgr-catalog-rename',disabled:this.busy});
         setIcon(rename, 'pencil'); rename.createSpan({cls:'cmgr-action-label',text:uiText("ui.rename")});
-        setCmgrAccessibleName(rename,'Unterkategorie „'+sub.name+'“ aus „'+groupCat.name+'“ umbenennen');
+        setCmgrAccessibleName(rename,uiText('catalog.renameSub', {name: sub.name, cat: groupCat.name}));
         const remove=createButton(row,'',()=>void this.askRemoveSub(groupCat.name,sub.name),{cls:'cmgr-catalog-remove',disabled:this.busy});
         setIcon(remove, 'trash-2'); remove.createSpan({cls:'cmgr-action-label',text:uiText("ui.delete")});
-        setCmgrAccessibleName(remove,'Unterkategorie „'+sub.name+'“ aus „'+groupCat.name+uiText("ui.delete-3"));
+        setCmgrAccessibleName(remove,uiText('catalog.deleteSub', {name: sub.name, cat: groupCat.name}));
       }
     }
     if (this.showAllCatalogSubs && pendingSubs.length) {
@@ -2917,8 +2916,8 @@ class CatalogModal extends Modal {
       section.createDiv({cls:'cmgr-catalog-context',text:uiText("ui.without-cat")+pendingSubs.length+' SUB'});
       for(const sub of pendingSubs.slice().sort((a,b)=>sortDe(a.name,b.name))){
         const row=section.createDiv({cls:'cmgr-catalog-entry'});
-        row.setAttribute('data-label',sub.name+' Ohne CAT');
-        if(this.subSearch&&!keyOf(sub.name+' Ohne CAT').includes(keyOf(this.subSearch)))row.addClass('cmgr-hidden');
+        row.setAttribute('data-label',sub.name+uiText("ui.without-cat-2"));
+        if(this.subSearch&&!keyOf(sub.name+uiText("ui.without-cat-2")).includes(keyOf(this.subSearch)))row.addClass('cmgr-hidden');
         const primary=this.showIds?row.createDiv({cls:'cmgr-catalog-main'}):row;
         this.renderSubUsage(primary,sub,subUsage);
         if(this.showIds)cmgrRenderId(primary,sub.id);
@@ -3008,10 +3007,10 @@ class CatalogModal extends Modal {
     if(this.busy)return;
     this.busy=true;this.render();
     try{
-      if(this.baseRevision!==this.plugin.revision)throw new Error('Katalog inzwischen geändert. Dialog erneut öffnen.');
+      if(this.baseRevision!==this.plugin.revision)throw new Error(uiText("ui.catalog-now-changed-reopen-dialog-2"));
       const removed=removedCatalogValues(this.plugin.catalog,this.draft);
       if(removed.catIds.length||removed.subIds.length)
-        throw new Error('Löschungen bitte über „Löschen“ durchführen, damit betroffene Notizen aktualisiert werden.');
+        throw new Error(uiText("ui.please-perform-deletions-via-delete-to-update-affected-notes"));
       if(!same(this.plugin.catalog,this.draft))await this.plugin.saveCatalog(this.draft,this.baseRevision);
       // Der Katalogdialog bleibt geöffnet: Nach dem Speichern bildet der neue
       // Katalogstand die Basis für weitere Änderungen und spätere Saves.
@@ -3234,7 +3233,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     const handle = header.createSpan({ cls: 'cmgr-bases-resize-handle' });
     handle.setAttribute('role', 'separator');
     handle.setAttribute('aria-orientation', 'vertical');
-    setCmgrAccessibleName(handle,  'Spaltenbreite zwischen ' + name + uiText("ui.changes"));
+    setCmgrAccessibleName(handle,  uiText('catalog.resizeColumns', {name}));
     handle.setAttribute('title', uiText("ui.drag-to-resize-the-column-or-use"));
     handle.tabIndex = 0;
     handle.addEventListener('keydown', (event) => {
@@ -3400,7 +3399,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
   updateSelectionControls(updateVisibleCheckboxes = false) {
     if (this.selectionCountEl) {
       const count = this.selectedPaths.size;
-      const next = this.selectionTotal + ' Notizen · ' + count + ' ausgewählt';
+      const next = this.selectionTotal + uiText("ui.notes-3") + count + uiText("ui.selected");
       if (this.selectionCountEl.textContent !== next) this.selectionCountEl.textContent = next;
     }
     const any = this.selectedPaths.size > 0;
@@ -3509,7 +3508,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     group.createEl('col', { cls: 'cmgr-bases-col-action' }).style.width = '9%';
     this.applyColumnWidths();
     const head = table.createEl('thead').createEl('tr');
-    ['#', '', 'Notiz', 'Ordner', 'CAT', 'SUB', ''].forEach((label,index)=>{
+    ['#', '', uiText("ui.note"), uiText("ui.folder"), 'CAT', 'SUB', ''].forEach((label,index)=>{
       const th=head.createEl('th');
       if (index===0) { th.addClass('cmgr-bases-row-number'); th.setAttribute('title',uiText("ui.row-number-in-the-filtered-and-sorted")); }
       if (index>=3 && index<=5) this.addColumnResizeHandle(head.children[index-1],index-3,table);
@@ -3522,7 +3521,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       const button=createButton(th,label,()=>this.setSort(column),{cls:'cmgr-bases-sort cmgr-bases-sort-'+column+(active?' cmgr-bases-sort-active':'')});
       button.createSpan({cls:'cmgr-bases-sort-indicator',text:active?(direction==='asc'?'↑':'↓'):'↕'});
       button.setAttribute('title',uiText("ui.after")+label+uiText("ui.sort-ascending-descending-bases-order"));
-      setCmgrAccessibleName(button, label+' sortieren'+(active?' ('+(direction==='asc'?'aufsteigend':'absteigend')+')':''));
+      setCmgrAccessibleName(button, uiText(active ? (direction === 'asc' ? 'catalog.sortedAscending' : 'catalog.sortedDescending') : 'catalog.sortColumn', {label}));
       // Auch der kleine Innenabstand des TH ist anklickbar; Resize-Griffe
       // und der Button selbst lösen nie ein zweites Sortieren aus.
       th.addEventListener('click',event=>{
@@ -3536,7 +3535,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       const row = body.createEl('tr');
       const number = this.page * this.pageSize + i + 1;
       const numberCell = row.createEl('td', { cls: 'cmgr-bases-row-number', text: String(number) });
-      setCmgrAccessibleName(numberCell,  'Zeile ' + number);
+      setCmgrAccessibleName(numberCell,  uiText('catalog.rowNumber', {number}));
       const selectCell = row.createEl('td', { cls: 'cmgr-bases-select-cell' });
       const select = selectCell.createEl('input', { type: 'checkbox' });
       select.checked = this.selectedPaths.has(file.path);
@@ -3672,18 +3671,18 @@ function vtnAssetPositionedCover(text) {
 function vtnAssetPositionedFrontmatter(text, cachedEntries) {
   if (!Array.isArray(cachedEntries) || cachedEntries.length === 0) return [];
   const yaml = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
-  if (!yaml) throw new Error('YAML-Links können nicht anhand des gespeicherten Notiztexts geprüft werden.');
+  if (!yaml) throw new Error(uiText("ui.yaml-links-cannot-be-checked-against-the-saved-notebook"));
   const block = yaml[1], blockOffset = yaml[0].indexOf(block), used = new Set(), results = [];
   const covers = vtnAssetPositionedCover(text);
   for (const cached of cachedEntries) {
     const key = cached?.key, raw = vtnAssetLinkPath(cached?.link);
     if (typeof key !== 'string' || !key || !raw)
-      throw new Error('YAML-Link ohne eindeutigen Property-Schlüssel oder Pfad.');
+      throw new Error(uiText("ui.yaml-link-without-a-unique-property-key-or-path"));
     // Cover already has a source-position-verified parser. Never re-use the
     // separate frontmatterLinks position (it can be property-relative).
     if (key.toLocaleLowerCase('en-US') === 'cover') {
       if (covers.length !== 1 || vtnAssetLinkPath(covers[0].link) !== raw)
-        throw new Error('Cover-Link in YAML stimmt nicht mit der gespeicherten Notiz überein.');
+        throw new Error(uiText("ui.cover-link-in-yaml-does-not-match-the-saved"));
       continue;
     }
     const candidates = [];
@@ -3702,7 +3701,7 @@ function vtnAssetPositionedFrontmatter(text, cachedEntries) {
       }
     }
     if (candidates.length !== 1)
-      throw new Error(`YAML-Link in „${key}“ ist nicht eindeutig im gespeicherten Notiztext auffindbar.`);
+      throw new Error(uiText("ui.yaml-link-in-is-not-uniquely-found-in-the", [key]));
     used.add(candidates[0].position.start.offset);
     results.push({entry:candidates[0],kind:'frontmatter'});
   }
@@ -3711,11 +3710,11 @@ function vtnAssetPositionedFrontmatter(text, cachedEntries) {
 
 function vtnCaptureNoteAssets(app, note, text) {
   if (!isMarkdownFile(note)) return null;
-  if (typeof text !== 'string') throw new Error('Notizinhalt kann nicht geprüft werden.');
+  if (typeof text !== 'string') throw new Error(uiText("ui.note-content-cannot-be-checked"));
   const cache = app.metadataCache?.getFileCache?.(note);
-  if (!cache) throw new Error('Obsidian hat die Linkinformationen dieser Notiz noch nicht ermittelt. Bitte kurz warten oder „Anhänge zuordnen“ deaktivieren.');
+  if (!cache) throw new Error(uiText("ui.obsidian-has-not-yet-identified-the-link-information-in"));
   if (typeof app.metadataCache?.getFirstLinkpathDest !== 'function')
-    throw new Error('Der Linkresolver von Obsidian ist nicht verfügbar.');
+    throw new Error(uiText("ui.obsidian-s-link-resolver-is-not-available"));
   const seen = new Map(), positions = new Map();
   const types = [ ...(Array.isArray(cache.embeds) ? cache.embeds : []).map(entry => ({entry, kind:'embed'})),
     ...(Array.isArray(cache.links) ? cache.links : []).map(entry => ({entry,kind:'link'})),
@@ -3728,11 +3727,11 @@ function vtnCaptureNoteAssets(app, note, text) {
     try { dest = app.metadataCache.getFirstLinkpathDest(raw, note.path); } catch (_) { /* fail closed below */ }
     if (!(dest instanceof TFile)) {
       if (kind !== 'link' || VTN_ASSET_EXTENSION.test(raw))
-        throw new Error(`Anhang konnte nicht eindeutig aufgelöst werden: ${entry.link}`);
+        throw new Error(uiText("ui.attachment-could-not-be-clearly-resolved", [entry.link]));
       continue;
     }
     if (isMarkdownFile(dest)) continue;
-    if (!vtnAssetPathSafe(dest.path)) throw new Error(`Unzulässiger Anhangspfad: ${dest.path}`);
+    if (!vtnAssetPathSafe(dest.path)) throw new Error(uiText("ui.inadmissible-trail", [dest.path]));
     // A cache entry can refer to an earlier auto-saved version. Never use its
     // link resolution if the token at the stated offset now names another file.
     const tokenStart = entry?.position?.start?.offset;
@@ -3744,16 +3743,16 @@ function vtnCaptureNoteAssets(app, note, text) {
     const actualLink = wiki ? wiki[1] : markdown ? markdown[1].replace(/^<|>$/g, '')
       : kind === 'cover' ? /^\[\[([^\]\r\n]+)\]\]$/.exec(token)?.[1] : null;
     if (!actualLink || vtnAssetLinkPath(actualLink) !== raw)
-      throw new Error('Obsidians Linkindex ist für diese Notiz nicht aktuell. Bitte erneut versuchen.');
+      throw new Error(uiText("ui.obsidian-s-link-index-is-not-current-for-this"));
     // Validate the link's exact token in the saved source *before* any move.
     const probe = vtnAssetTokenEdit(text, entry, note.path, dest.path);
-    if (!probe) throw new Error(`Anhangsverknüpfung kann nicht sicher aktualisiert werden: ${entry.link}`);
+    if (!probe) throw new Error(uiText("ui.attachment-link-cannot-be-safely-updated", [entry.link]));
     if (positions.has(probe.start)) {
-      if (positions.get(probe.start).dest !== dest) throw new Error('Widersprüchliche Anhangsverknüpfung.');
+      if (positions.get(probe.start).dest !== dest) throw new Error(uiText("ui.contradictory-attachment-link"));
       continue;
     }
     for (const existing of positions.values()) if (probe.start < existing.end && existing.start < probe.end)
-      throw new Error('Überlappende Anhangsverknüpfungen.');
+      throw new Error(uiText("ui.overlapping-attachment-links"));
     const record = {entry, kind, dest, originalPath:dest.path, start:probe.start, end:probe.end, token:probe.old};
     positions.set(probe.start, record);
     seen.set(dest.path, dest);
@@ -3764,12 +3763,12 @@ function vtnAssetEditorGuard(app, path, text) {
   const leaves = app.workspace?.getLeavesOfType?.('markdown');
   const views = Array.isArray(leaves) ? leaves.map(l => l?.view).filter(v => v?.file?.path === path) : [];
   if (!views.length) return {view:null, issue:null};
-  if (views.length !== 1) return {view:null,issue:'Die Notiz ist mehrfach geöffnet. Automatische Linkänderung ist gesperrt.'};
+  if (views.length !== 1) return {view:null,issue:uiText("ui.the-note-is-open-multiple-times-automatic-link-change")};
   const view=views[0], editor=view.editor;
   if (typeof editor?.getValue !== 'function' || typeof editor?.offsetToPos !== 'function' ||
       typeof editor?.replaceRange !== 'function' || typeof view.save !== 'function')
-    return {view:null,issue:'Für die geöffnete Notiz ist keine sichere Editor-Aktualisierung verfügbar.'};
-  if (editor.getValue() !== text) return {view:null,issue:'Editor und gespeicherte Notiz stimmen derzeit nicht überein. Die Anhangszuordnung wurde zum Schutz der Änderungen gestoppt.'};
+    return {view:null,issue:uiText("ui.there-is-no-secure-editor-update-available-for-the")};
+  if (editor.getValue() !== text) return {view:null,issue:uiText("ui.editor-and-saved-note-currently-do-not-match-and")};
   return {view,issue:null};
 }
 // Ensure an edited Markdown note is durably saved before collecting its
@@ -3779,13 +3778,13 @@ function vtnAssetEditorGuard(app, path, text) {
 function vtnAssetApplyEdits(text,edits) {
   let next=text;
   for(const edit of edits) {
-    if(next.slice(edit.start,edit.end)!==edit.old)throw new Error('Linkposition während der Verarbeitung verändert.');
+    if(next.slice(edit.start,edit.end)!==edit.old)throw new Error(uiText("ui.link-position-changed-during-processing"));
     next=next.slice(0,edit.start)+edit.replacement+next.slice(edit.end);
   }
   return next;
 }
 async function vtnAssetSHA(buffer) {
-  if (!globalThis.crypto?.subtle) throw new Error('Sichere Prüfsummen sind nicht verfügbar.');
+  if (!globalThis.crypto?.subtle) throw new Error(uiText("ui.secure-checksums-are-not-available"));
   const hash = await globalThis.crypto.subtle.digest('SHA-256',buffer);
   return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
 }
@@ -3835,34 +3834,34 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
   };
   if (typeof app.vault.trash !== 'function' || typeof app.vault.getFiles !== 'function' ||
       typeof app.vault.getMarkdownFiles !== 'function')
-    return keepAll('Für die vollständige Sicherheitsprüfung fehlen Obsidian-Funktionen.');
+    return keepAll(uiText("ui.for-the-complete-security-check-obsidian-functions-are-missing"));
   try {
     const noteNow = await app.vault.read(preview.note);
     const expected = vtnAssetApplyEdits(preview.text,preview.edits);
     if (noteNow !== expected || vtnAssetEditorGuard(app,preview.note.path,expected).issue)
-      return keepAll('Die verschobene Notiz hat sich während der Zuordnung verändert.');
+      return keepAll(uiText("ui.the-shifted-note-has-changed-during-the-assignment"));
     const inventory=app.vault.getFiles();
     const markdown=app.vault.getMarkdownFiles();
     if (!Array.isArray(inventory) || !Array.isArray(markdown) ||
         markdown.length !== inventory.filter(f => f instanceof TFile && f.extension.toLowerCase()==='md').length ||
         markdown.some(f => !inventory.includes(f)))
-      return keepAll('Der Vault-Dateiindex ist unvollständig.');
+      return keepAll(uiText("ui.the-vault-file-index-is-incomplete"));
     const textFiles=inventory.filter(f => f instanceof TFile && VTN_CLEANUP_TEXT_TYPES.has(f.extension.toLowerCase()));
     const evidence=new Map(rows.map(row=>[row.source.path,null]));
     const snapshot=inventory.map(f=>[f,f.path,f.stat?.mtime,f.stat?.size]);
     // Dirty editors may contain links not yet present on disk.
     const open=app.workspace?.getLeavesOfType?.('markdown');
-    if (!Array.isArray(open)) return keepAll('Geöffnete Editoren konnten nicht geprüft werden.');
+    if (!Array.isArray(open)) return keepAll(uiText("ui.opened-editors-could-not-be-checked"));
     for (const leaf of open) {
       const view=leaf?.view;
       if (!(view?.file instanceof TFile) || !view.file.path.endsWith('.md')) continue;
       if (typeof view.editor?.getValue !== 'function' ||
           view.editor.getValue() !== await app.vault.read(view.file))
-        return keepAll('Eine geöffnete Notiz enthält nicht gespeicherte Änderungen.');
+        return keepAll(uiText("ui.an-open-note-contains-unsaved-changes"));
     }
     for (const doc of textFiles) {
       if (!Number.isSafeInteger(doc.stat?.size) || doc.stat.size > 8*1024*1024)
-        return keepAll(`Textdatei nicht vollständig prüfbar: ${doc.path}`);
+        return keepAll(uiText("ui.text-file-not-fully-verifiable", [doc.path]));
       const content=await app.vault.read(doc);
       for (const row of rows) {
         if (evidence.get(row.source.path)) continue;
@@ -3870,13 +3869,13 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
           // The moved note now intentionally refers to the new file, which
           // commonly has the same basename. Detect remaining explicit old paths.
           if (vtnCleanupTextIncludes(content,row.source.path))
-            evidence.set(row.source.path,`Alter Dateipfad weiterhin in ${doc.path} enthalten.`);
+            evidence.set(row.source.path,uiText("ui.old-file-path-still-included-in", [doc.path]));
           continue;
         }
         if (vtnCleanupTextIncludes(content,row.source.name) ||
             vtnCleanupTextIncludes(content,row.source.path) ||
             vtnCleanupPossibleExtensionlessLink(content,row.source))
-          evidence.set(row.source.path,`Mögliche weitere Verwendung in ${doc.path}.`);
+          evidence.set(row.source.path,uiText("ui.possible-further-use-in", [doc.path]));
       }
       // The just-moved note's final saved text was verified above and its old
       // paths were checked directly. Obsidian may not yet have indexed the new
@@ -3892,7 +3891,7 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
             (cache.links != null && !Array.isArray(cache.links)) ||
             (cache.embeds != null && !Array.isArray(cache.embeds)) ||
             (cache.frontmatterLinks != null && !Array.isArray(cache.frontmatterLinks)))
-          return keepAll(`Metadaten für ${doc.path} sind nicht vollständig.`);
+          return keepAll(uiText("ui.metadata-for-is-not-complete", [doc.path]));
         for (const entry of [...(cache.links||[]),...(cache.embeds||[]),...(cache.frontmatterLinks||[])]) {
           for(const row of rows) {
             if (doc === preview.note || evidence.get(row.source.path)) continue;
@@ -3900,7 +3899,7 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
             if (!name) continue;
             let resolved;
             try { resolved=app.metadataCache.getFirstLinkpathDest(name,doc.path); } catch (_) { resolved=null; }
-            if (resolved === row.source) evidence.set(row.source.path,`Weiterer Link in ${doc.path}.`);
+            if (resolved === row.source) evidence.set(row.source.path,uiText("ui.another-link-in", [doc.path]));
           }
         }
       }
@@ -3909,38 +3908,38 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
     if (!Array.isArray(afterInventory) || afterInventory.length !== snapshot.length ||
         snapshot.some(([f,path,mtime,size]) => !afterInventory.includes(f) || f.path!==path ||
           f.stat?.mtime!==mtime || f.stat?.size!==size))
-      return keepAll('Während der Referenzprüfung haben sich Dateien verändert.');
+      return keepAll(uiText("ui.during-the-reference-check-files-have-changed"));
     for (const row of rows) {
       const original=row.source, path=original.path;
       const retain=reason=>result.retained.push({path,reason});
       const extension=original.extension.toLowerCase();
       if (!vnVtnOwnedMoveSource(app,preview.oldNotePath,path)) {
-        retain('Fremde Quelle oder zentraler Anhangsordner: Original bleibt erhalten.');continue;
+        retain(uiText("ui.foreign-source-or-central-attachment-folder-original-remains"));continue;
       }
       if (evidence.get(path)) {retain(evidence.get(path));continue;}
       if (!VTN_CLEANUP_SAFE_EXTENSIONS.has(extension) || path.split('/').includes('.obsidian') ||
           path.split('/').includes('.trash')) {
-        retain('Dateityp oder geschützter Pfad wird nicht automatisch bereinigt.');continue;
+        retain(uiText("ui.file-type-or-protected-path-is-not-automatically-cleaned"));continue;
       }
       try {
         if (app.vault.getAbstractFileByPath(path)!==original ||
             original.stat?.size!==row.size || original.stat?.mtime!==row.mtime)
-          throw new Error('Originaldatei wurde verändert.');
+          throw new Error(uiText("ui.original-file-has-been-modified"));
         const copy=app.vault.getAbstractFileByPath(row.target);
         if (!(copy instanceof TFile) || await vtnAssetSHA(await app.vault.readBinary(copy))!==copiedDigests.get(path))
-          throw new Error('Die neue Anhangskopie konnte nicht mehr verifiziert werden.');
+          throw new Error(uiText("ui.the-new-attachment-copy-could-no-longer-be-verified"));
         const source=await app.vault.readBinary(original);
         if (source.byteLength!==row.size || await vtnAssetSHA(source)!==copiedDigests.get(path))
-          throw new Error('Originaldatei stimmt nicht mehr mit der Kopie überein.');
+          throw new Error(uiText("ui.original-file-no-longer-matches-the-copy"));
         if (await app.vault.read(preview.note)!==expected ||
             vtnAssetEditorGuard(app,preview.note.path,expected).issue)
-          throw new Error('Die Notiz oder ihr Editor hat sich verändert.');
+          throw new Error(uiText("ui.the-note-or-its-editor-has-changed"));
         // A changed or newly introduced Markdown/Canvas reference invalidates
         // the earlier whole-vault scan. Retain rather than racing a write.
         const now=app.vault.getFiles();
         if (!Array.isArray(now) || now.length!==snapshot.length ||
             snapshot.some(([f,p,m,size])=>!now.includes(f)||f.path!==p||f.stat?.mtime!==m||f.stat?.size!==size))
-          throw new Error('Vault-Dateien wurden seit der Referenzprüfung verändert.');
+          throw new Error(uiText("ui.vault-files-have-been-modified-since-the-reference-check"));
         await app.vault.trash(original,false); // Local, reversible Obsidian trash.
         result.trashed.push(path);
         // The deliberate trash event changed inventory; update the expected
@@ -3960,8 +3959,8 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
 // durch dieselbe reversible VTN-Referenzprüfung in Obsidians Papierkorb gelegt.
 async function cmgrPrepareSafeMove(app, file, to) {
   if (!isMarkdownFile(file) || app.vault.getAbstractFileByPath(file.path) !== file)
-    throw new Error('Quelle ist keine gültige Markdown-Datei mehr.');
-  if (!vtnAssetPathSafe(to) || !to.endsWith('.md')) throw new Error('Ungültiger Zielpfad.');
+    throw new Error(uiText("ui.source-is-no-longer-a-valid-markdown-file"));
+  if (!vtnAssetPathSafe(to) || !to.endsWith('.md')) throw new Error(uiText("ui.invalid-destination-path"));
   const oldPath = file.path;
   const oldStat = {size:file.stat?.size, mtime:file.stat?.mtime};
   const text = await app.vault.read(file);
@@ -3973,23 +3972,23 @@ async function cmgrPrepareSafeMove(app, file, to) {
   if (typeof adapter?.exists !== 'function' || typeof adapter?.list !== 'function' ||
       typeof vault.createBinary !== 'function' || typeof vault.readBinary !== 'function' ||
       typeof app.fileManager?.renameFile !== 'function')
-    throw new Error('Eine benötigte Obsidian-Dateioperation ist nicht verfügbar.');
+    throw new Error(uiText("ui.a-required-obsidian-file-operation-is-not-available"));
   const folderObject = assetFolder ? vault.getAbstractFileByPath(assetFolder) : vault.getRoot();
-  if (folderObject && !(folderObject instanceof TFolder)) throw new Error('Der Zielpfad für Anhänge ist keine Ordnerstruktur.');
+  if (folderObject && !(folderObject instanceof TFolder)) throw new Error(uiText("ui.the-destination-path-for-attachments-is-not-a-folder"));
   // Hier werden keine ungesicherten Dateinamen auf gut Glück überschrieben.
   const physicalFolderExists = await adapter.exists(assetFolder || '/');
-  if (!folderObject && physicalFolderExists) throw new Error('Nicht indizierter Anhangsordner am Ziel. Keine automatische Änderung.');
+  if (!folderObject && physicalFolderExists) throw new Error(uiText("ui.unindexed-attachment-folder-at-destination-no-automatic-change"));
   const existing = folderObject ? await adapter.list(assetFolder || '/') : {files:[],folders:[]};
   if (!Array.isArray(existing.files) || !Array.isArray(existing.folders))
-    throw new Error('Der Inhalt des Anhang-Zielordners kann nicht geprüft werden.');
+    throw new Error(uiText("ui.the-contents-of-the-destination-attachment-folder-cannot-be"));
   const taken = new Set([...existing.files,...existing.folders].map(p=>vtnMoveFoldedName(p.split('/').pop())));
   const rows=[], targets=new Map(), edits=[];
   const noteBase = to.split('/').pop().replace(/\.md$/i,'');
   for (const source of recovery.files) {
     if (vault.getAbstractFileByPath(source.path) !== source || !isVaultFile(source))
-      throw new Error('Anhang ist inzwischen nicht verfügbar: '+source.path);
+      throw new Error(uiText("ui.attachment-is-not-available-now")+source.path);
     if (!Number.isSafeInteger(source.stat?.size) || source.stat.size > VTN_ASSET_LIMIT)
-      throw new Error('Anhang zu groß oder Größe unbekannt (max. 64 MiB): '+source.path);
+      throw new Error(uiText("ui.attachment-too-large-or-size-unknown-max-64-mib")+source.path);
     let candidate = source.name;
     if (taken.has(vtnMoveFoldedName(candidate))) candidate = noteBase+'--'+candidate;
     const dot=candidate.lastIndexOf('.'), stem=dot>0?candidate.slice(0,dot):candidate, ext=dot>0?candidate.slice(dot):'';
@@ -3998,11 +3997,11 @@ async function cmgrPrepareSafeMove(app, file, to) {
     const target=assetFolder ? assetFolder+'/'+candidate : candidate;
     if (!vtnAssetPathSafe(target) || target===source.path ||
         vault.getAbstractFileByPath(target) || await adapter.exists(target))
-      throw new Error('Unsicherer Anhang-Zielpfad: '+target);
+      throw new Error(uiText("ui.uncertain-attachment-destination-path")+target);
     taken.add(vtnMoveFoldedName(candidate));
     const bytes=await vault.readBinary(source);
     if (bytes.byteLength!==source.stat.size || vault.getAbstractFileByPath(source.path)!==source)
-      throw new Error('Anhang wurde während der Prüfung verändert: '+source.path);
+      throw new Error(uiText("ui.appendix-modified-during-test")+source.path);
     const digest=await vtnAssetSHA(bytes);
     targets.set(source.path,target);
     rows.push({source,target,copy:true,size:source.stat.size,mtime:source.stat.mtime,digest});
@@ -4011,15 +4010,15 @@ async function cmgrPrepareSafeMove(app, file, to) {
     const path=targets.get(record.originalPath);
     const edit=vtnAssetTokenEdit(text,record.entry,to,path);
     if (!edit || edit.start!==record.start || edit.end!==record.end || edit.old!==record.token)
-      throw new Error('Anhangsreferenz lässt sich nicht zuverlässig umschreiben: '+record.originalPath);
+      throw new Error(uiText("ui.attachment-reference-cannot-be-reliably-described")+record.originalPath);
     edits.push(edit);
   }
   edits.sort((a,b)=>b.start-a.start);
   for(let i=1;i<edits.length;i++) if(edits[i].end>edits[i-1].start)
-    throw new Error('Überlappende Anhangs-Referenzen.');
+    throw new Error(uiText("ui.overlapping-attachment-references"));
   if (vault.getAbstractFileByPath(oldPath)!==file || file.stat?.mtime!==oldStat.mtime ||
       file.stat?.size!==oldStat.size || await vault.read(file)!==text)
-    throw new Error('Die Quelldatei wurde bei der Anhangsprüfung verändert.');
+    throw new Error(uiText("ui.the-source-file-has-been-changed-during-the-attachment"));
   return {file, oldPath, to, oldStat, text, guard, recovery, rows, edits, assetFolder};
 }
 
@@ -4031,7 +4030,7 @@ async function cmgrCleanupStage(app, rows) {
     try {
       const target=app.vault.getAbstractFileByPath(row.target);
       if (!(target instanceof TFile) || await vtnAssetSHA(await app.vault.readBinary(target))!==row.digest)
-        throw new Error('Kopie verändert oder nicht gefunden');
+        throw new Error(uiText("ui.copy-altered-or-not-found"));
       await app.vault.trash(target,false);
     } catch(error) {retained.push(row.target+' ('+(error?.message||String(error))+')');}
   }
@@ -4050,61 +4049,61 @@ async function cmgrMoveNoteAndAssets(app, file, to) {
     const folderEntries = await adapter.list(toFolder);
     if (!Array.isArray(folderEntries?.files) || !Array.isArray(folderEntries?.folders) ||
         [...folderEntries.files,...folderEntries.folders].some(p=>vtnMoveFoldedName(p.split('/').pop())===vtnMoveFoldedName(file.name)))
-      throw new Error('Der Zieldateiname ist belegt oder konnte nicht geprüft werden.');
+      throw new Error(uiText("ui.the-target-filename-is-occupied-or-could-not-be"));
     if (vault.getAbstractFileByPath(to) || await adapter.exists(to))
-      throw new Error('Am Ziel existiert bereits eine gleichnamige Notiz.');
+      throw new Error(uiText("ui.at-the-destination-already-exists-a-note-of-the"));
     if (plan.rows.length && plan.assetFolder && !vault.getAbstractFileByPath(plan.assetFolder)) {
-      if (await adapter.exists(plan.assetFolder)) throw new Error('Der Anhangsordner wurde inzwischen belegt.');
+      if (await adapter.exists(plan.assetFolder)) throw new Error(uiText("ui.the-attachment-folder-has-now-been-occupied"));
       await vault.createFolder(plan.assetFolder);
     }
     for (const row of plan.rows) {
       if (vault.getAbstractFileByPath(row.source.path)!==row.source ||
           row.source.stat?.size!==row.size || row.source.stat?.mtime!==row.mtime ||
           await adapter.exists(row.target))
-        throw new Error('Anhang oder Ziel wurde seit der Prüfung verändert: '+row.source.path);
+        throw new Error(uiText("ui.attachment-or-target-has-been-modified-since-testing")+row.source.path);
       // Nur einen Anhang gleichzeitig im Arbeitsspeicher halten, auch bei
       // bildreichen Notizen mit vielen sehr großen Originaldateien.
       const bytes=await vault.readBinary(row.source);
       if (bytes.byteLength!==row.size || await vtnAssetSHA(bytes)!==row.digest)
-        throw new Error('Anhang seit der SHA-256-Prüfung verändert: '+row.source.path);
+        throw new Error(uiText("ui.appendix-modified-since-sha-256-test")+row.source.path);
       const written=await vault.createBinary(row.target,bytes);
       staged.push(row);
       if (!isVaultFile(written) || written.path!==row.target ||
           await vtnAssetSHA(await vault.readBinary(written))!==row.digest)
-        throw new Error('Die Anhangskopie konnte nicht verifiziert werden: '+row.target);
+        throw new Error(uiText("ui.the-attachment-copy-could-not-be-verified")+row.target);
     }
     if (vault.getAbstractFileByPath(plan.oldPath)!==file ||
         file.stat?.mtime!==plan.oldStat.mtime || file.stat?.size!==plan.oldStat.size ||
         await vault.read(file)!==plan.text || vtnAssetEditorGuard(app,plan.oldPath,plan.text).issue ||
         vault.getAbstractFileByPath(to) || await adapter.exists(to))
-      throw new Error('Die Quelldatei oder das Ziel hat sich vor dem Verschieben verändert.');
+      throw new Error(uiText("ui.the-source-file-or-destination-changed-before-moving"));
     await app.fileManager.renameFile(file,to);
     renamed=true;
     if (vault.getAbstractFileByPath(to)!==file || await vault.read(file)!==plan.text)
-      throw new Error('Die verschobene Notiz konnte nicht unverändert verifiziert werden.');
+      throw new Error(uiText("ui.the-moved-note-could-not-be-verified-unchanged"));
     const resultText=vtnAssetApplyEdits(plan.text,plan.edits);
     if (plan.edits.length) {
       const currentGuard=vtnAssetEditorGuard(app,to,plan.text);
       if (currentGuard.issue || (plan.guard.view && currentGuard.view !== plan.guard.view))
-        throw new Error(currentGuard.issue || 'Der geöffnete Editor ist nach der Verschiebung nicht mehr eindeutig zugeordnet.');
+        throw new Error(currentGuard.issue || uiText("ui.the-open-editor-is-no-longer-clearly-assigned-after"));
       if (currentGuard.view) {
         const editor=currentGuard.view.editor;
         for (const edit of plan.edits) {
           if (editor.getValue().slice(edit.start,edit.end)!==edit.old)
-            throw new Error('Editor-Linkposition inzwischen verändert.');
+            throw new Error(uiText("ui.editor-link-position-has-changed"));
           editor.replaceRange(edit.replacement,editor.offsetToPos(edit.start),editor.offsetToPos(edit.end));
         }
-        if (editor.getValue()!==resultText) throw new Error('Editorinhalt stimmt nach der Anpassung nicht überein.');
+        if (editor.getValue()!==resultText) throw new Error(uiText("ui.editor-content-does-not-match-after-the-adjustment"));
         await currentGuard.view.save();
       } else {
-        if (typeof vault.process !== 'function') throw new Error('Atomare Markdown-Aktualisierung nicht verfügbar.');
+        if (typeof vault.process !== 'function') throw new Error(uiText("ui.atomic-markdown-update-not-available"));
         await vault.process(file, current => {
-          if (current!==plan.text) throw new Error('Markdown seit der Prüfung verändert.');
+          if (current!==plan.text) throw new Error(uiText("ui.markdown-has-changed-since-the-exam"));
           return vtnAssetApplyEdits(current,plan.edits);
         });
       }
     }
-    if (await vault.read(file)!==resultText) throw new Error('Die neuen Anhangslinks wurden nicht korrekt gespeichert.');
+    if (await vault.read(file)!==resultText) throw new Error(uiText("ui.the-new-attachment-links-were-not-stored-correctly"));
     rewritten=true;
     const preview={note:file,text:plan.text,edits:plan.edits,
       rows:plan.rows,oldNotePath:plan.oldPath};
@@ -4119,26 +4118,26 @@ async function cmgrMoveNoteAndAssets(app, file, to) {
   if (renamed && !rewritten) {
     try {
       if (vault.getAbstractFileByPath(to)!==file || vault.getAbstractFileByPath(plan.oldPath))
-        throw new Error('Notiz oder alter Pfad seit Fehler geändert');
+        throw new Error(uiText("ui.note-or-old-path-since-error-changed"));
       const value=await vault.read(file);
       if (value!==plan.text) {
         if (value!==vtnAssetApplyEdits(plan.text,plan.edits))
-          throw new Error('Inhalt während des Fehlers verändert');
+          throw new Error(uiText("ui.content-changed-during-the-error"));
         await vault.process(file,c=>{
-          if(c!==value)throw new Error('Inhalt erneut verändert');
+          if(c!==value)throw new Error(uiText("ui.content-changed-again"));
           return plan.text;
         });
       }
       await app.fileManager.renameFile(file,plan.oldPath);
       if (vault.getAbstractFileByPath(plan.oldPath)!==file || await vault.read(file)!==plan.text)
-        throw new Error('Rückverschiebung nicht verifiziert');
+        throw new Error(uiText("ui.return-not-verified"));
       renamed=false;
     } catch(error) {rollbackError=error;}
   }
   const leftovers=!renamed ? await cmgrCleanupStage(app,staged) : staged.map(row=>row.target);
   const message = failure?.message||String(failure);
-  if (renamed) throw new Error(message+'; KRITISCH: Notiz steht ggf. bereits am Ziel. Kopien und Originalanhänge wurden behalten. Rückverschiebung nicht möglich: '+(rollbackError?.message||'unklar')+'. Eintrag vor weiteren Batch-Schritten prüfen.');
-  throw new Error(message+(leftovers.length?'; gesicherte Kopien verblieben: '+leftovers.join(', '):'')+'. Ursprüngliche Notiz und Anhänge erhalten.');
+  if (renamed) throw Object.assign(new Error(message+uiText("ui.critical-note-may-already-be-at-the-destination-copies")+(rollbackError?.message||'unklar')+uiText("ui.check-entry-before-further-batch-steps")), {code: 'PKM_MOVE_ROLLBACK_FAILED'});
+  throw new Error(message+(leftovers.length?uiText("ui.backup-copies-remain")+leftovers.join(', '):'')+uiText("ui.original-note-and-attachments-received"));
 }
 
 // Sicherer Batch-Move mit existierenden Ordnern, sichtbarer Vorschau und
@@ -4234,9 +4233,9 @@ class CmgrMoveModal extends Modal {
       for (const item of plan) {
         if (item.status !== 'ready') continue;
         try {
-          if (!getMoveFolder(this.app.vault, this.destination)) throw new Error('Zielordner existiert nicht mehr');
-          if (this.app.vault.getAbstractFileByPath(item.from) !== item.file || item.file.path !== item.from) throw new Error('Quelldatei wurde zwischenzeitlich geändert');
-          if (this.app.vault.getAbstractFileByPath(item.to)) throw new Error('Am Ziel ist inzwischen eine Datei mit gleichem Namen vorhanden');
+          if (!getMoveFolder(this.app.vault, this.destination)) throw new Error(uiText("ui.destination-folder-no-longer-exists"));
+          if (this.app.vault.getAbstractFileByPath(item.from) !== item.file || item.file.path !== item.from) throw new Error(uiText("ui.source-file-has-since-been-changed"));
+          if (this.app.vault.getAbstractFileByPath(item.to)) throw new Error(uiText("ui.at-the-target-there-is-now-a-file-with"));
           const result = await cmgrMoveNoteAndAssets(this.app, item.file, item.to);
           moved.push(result);
           const retained = result.retained?.length || 0;
@@ -4246,8 +4245,8 @@ class CmgrMoveModal extends Modal {
           this.assetTrashed += trashed;
         } catch (error) {
           failures.push(item.from+' → '+item.to+': '+(error.message || String(error)));
-          if (String(error?.message||'').includes('KRITISCH')) {
-            failures.push('Die weiteren Verschiebungen wurden nach dem kritischen Fehler gestoppt.');
+          if (error?.code === 'PKM_MOVE_ROLLBACK_FAILED') {
+            failures.push(uiText("ui.the-further-shifts-were-stopped-after-the-critical-error"));
             break;
           }
         }
@@ -4284,11 +4283,11 @@ function modifyBulkValues(catalog, currentCats, currentSubs, property, operation
   if (operation === 'add') changed = old.some(v => keyOf(v) === keyOf(value)) ? old : [...old, value];
   else if (operation === 'remove') changed = old.filter(v => keyOf(v) !== keyOf(value));
   else if (operation === 'replace') changed = [value];
-  else throw new Error('Unbekannte Mehrfachaktion.');
+  else throw new Error(uiText("ui.unknown-bulk-action"));
   const cats = property === PROPERTY_CAT ? changed : initialCats;
   const subs = property === PROPERTY_SUB ? changed : initialSubs;
   const orphans = getOrphans(catalog, cats, subs);
-  if (orphans.length) return { status: 'blocked', reason: 'SUB ohne passende CAT-Zuordnung: ' + orphans.join(', '), cats, subs };
+  if (orphans.length) return { status: 'blocked', reason: uiText("ui.sub-has-no-matching-cat-assignment") + orphans.join(', '), cats, subs };
   if (same(cats, initialCats) && same(subs, initialSubs)) return { status: 'unchanged', cats, subs };
   return { status: 'changed', cats, subs };
 }
@@ -4307,36 +4306,36 @@ function applyBulkOperation(existing, operation, selected) {
   }
   if (operation === 'remove') return existing.filter(value => !keys.has(keyOf(value)));
   if (operation === 'replace') return selected.slice();
-  throw new Error('Unbekannte Aktion für Mehrfachbearbeitung.');
+  throw new Error(uiText("ui.unknown-action-for-multiple-processing"));
 }
 function validateBulkPlan(catalog, plan) {
-  if (!catalog) throw new Error('Kategorienkatalog nicht verfügbar.');
+  if (!catalog) throw new Error(uiText("ui.categories-not-available"));
   const validOperations = new Set(['keep','ensure','add','remove','replace']);
   let active = false;
   for (const key of [PROPERTY_CAT, PROPERTY_SUB]) {
     const part = plan[key];
     if (!part || !validOperations.has(part.operation) || !Array.isArray(part.values)) {
-      throw new Error('Ungültige Mehrfachaktion für ' + key + '.');
+      throw new Error(uiText("ui.invalid-multiple-action-for") + key + '.');
     }
     if (part.operation === 'keep') continue;
     if (part.operation === 'ensure') {
-      if (part.values.length) throw new Error('Leere Eigenschaft darf keine Wertauswahl enthalten.');
+      if (part.values.length) throw new Error(uiText("ui.empty-property-must-not-contain-a-value-selection"));
       active = true; continue;
     }
-    if (!part.values.length) throw new Error('Bitte für ' + key + ' mindestens einen Wert auswählen.');
+    if (!part.values.length) throw new Error(uiText("ui.please-for") + key + uiText("ui.select-at-least-one-value"));
     active = true;
     const used = new Set();
     for (const name of part.values) {
       const value = labelFromInput(name);
-      if (!value || used.has(keyOf(value))) throw new Error('Ungültige oder doppelte Auswahl für ' + key + '.');
+      if (!value || used.has(keyOf(value))) throw new Error(uiText("ui.invalid-or-duplicate-selection-for") + key + '.');
       used.add(keyOf(value));
       if (catalog.identityMode!=='names-v1'&&(key === PROPERTY_CAT ? !getCategory(catalog, value) :
           !(catalog.identityMode==='ids-v1' ? cmgrFindSubById(catalog,value) : getSubOwner(catalog,value)))) {
-        throw new Error('Wert nicht im Katalog gefunden: ' + value);
+        throw new Error(uiText("ui.value-not-found-in-the-catalog") + value);
       }
     }
   }
-  if (!active) throw new Error('Bitte CAT/SUB-Werte auswählen oder eine fehlende Eigenschaft ohne Wert anlegen.');
+  if (!active) throw new Error(uiText("ui.please-select-cat-sub-values-or-create-a-missing"));
 }
 function modifyBulkPlan(catalog, currentCats, currentSubs, plan, currentSubIds = null) {
   const cats = applyBulkOperation(currentCats, plan.CAT.operation, plan.CAT.values);
@@ -4351,7 +4350,7 @@ function modifyBulkPlan(catalog, currentCats, currentSubs, plan, currentSubIds =
   }
   const subs = applyBulkOperation(currentSubs, plan.SUB.operation, plan.SUB.values);
   const orphans = getOrphans(catalog, cats, subs);
-  if (orphans.length) return { status: 'blocked', reason: 'SUB ohne passende CAT-Zuordnung: ' + orphans.join(', '), cats, subs };
+  if (orphans.length) return { status: 'blocked', reason: uiText("ui.sub-has-no-matching-cat-assignment") + orphans.join(', '), cats, subs };
   if (same(cats, currentCats) && same(subs, currentSubs)) return { status: 'unchanged', cats, subs };
   return { status: 'changed', cats, subs };
 }
@@ -4408,12 +4407,12 @@ class CmgrBulkModal extends Modal {
   // Für neue SUB wird die gewählte Hauptkategorie im Batch mit ergänzt,
   // damit keine Notiz eine ungültige SUB/CAT-Kombination erhält.
   createNewValue(key, rawName, catName = '') {
-    if (this.busy) throw new Error('Während der Prüfung können keine Werte angelegt werden.');
-    if (this.plugin.revision !== this.catalogRevision) throw new Error('Der Katalog wurde zwischenzeitlich geändert. Dialog bitte neu öffnen.');
+    if (this.busy) throw new Error(uiText("ui.no-values-can-be-applied-during-the-test"));
+    if (this.plugin.revision !== this.catalogRevision) throw new Error(uiText("ui.the-catalog-has-been-changed-in-the-meantime"));
     const part = this.plan[key];
-    if (!part || part.operation === 'remove') throw new Error('Für neue Werte bitte die Aktion „Ergänzen“ oder „Ersetzen“ wählen.');
+    if (!part || part.operation === 'remove') throw new Error(uiText("ui.for-new-values-please-select-the-action-supplement-or"));
     if (key === PROPERTY_SUB && this.plan.CAT.operation === 'remove') {
-      throw new Error('Neue SUB-Werte können nicht angelegt werden, solange CAT auf „Entfernen“ steht.');
+      throw new Error(uiText("ui.new-sub-values-cannot-be-created-as-long-as"));
     }
     // Alles zunächst auf Kopien prüfen: eine fehlgeschlagene Eingabe ändert weder
     // den Katalog-Entwurf noch die bereits gewählte Batch-Aktion.
@@ -4424,11 +4423,11 @@ class CmgrBulkModal extends Modal {
     else if (key === PROPERTY_SUB) {
       var createdSub=addSub(nextDraft, catName, name);
       const cat = getCategory(nextDraft, catName);
-      if (!cat) throw new Error('Bitte eine Hauptkategorie auswählen.');
+      if (!cat) throw new Error(uiText("ui.please-select-a-main-category"));
       const catPlan = nextPlan.CAT;
       if (['keep','ensure'].includes(catPlan.operation)) catPlan.operation = 'add';
       if (!catPlan.values.some(v => keyOf(v) === keyOf(cat.name))) catPlan.values.push(cat.name);
-    } else throw new Error('Unbekannte Eigenschaft.');
+    } else throw new Error(uiText("ui.unknown-property"));
     const selectedValue=key===PROPERTY_SUB&&nextDraft.identityMode==='ids-v1'?createdSub.id:name;
     if (['keep','ensure'].includes(nextPlan[key].operation)) nextPlan[key].operation = 'add';
     if (!nextPlan[key].values.some(v => keyOf(v) === keyOf(selectedValue))) nextPlan[key].values.push(selectedValue);
@@ -4546,7 +4545,7 @@ class CmgrBulkModal extends Modal {
       });
       const search = pane.createEl('input', {type:'search', cls:'cmgr-bulk-search cmgr-bulk-search-full',
         placeholder: isSub ? uiText("ui.search-for-subcategories") : uiText("ui.search-for-main-categories")});
-      setCmgrAccessibleName(search, isSub ? 'Unterkategorien suchen' : 'Hauptkategorien suchen');
+      setCmgrAccessibleName(search, isSub ? uiText("ui.search-subcategories") : uiText("ui.search-main-categories"));
       search.value = this.queries[key];
       if (this.creating[key]) this.renderNewValueRow(pane,key);
       const options = pane.createDiv({cls:'cmgr-bulk-options'});
@@ -4618,7 +4617,7 @@ class CmgrBulkModal extends Modal {
         label.createSpan({text:key});
         const select=label.createEl('select');
         setCmgrAccessibleName(select,uiText("ui.action-for")+key);
-        for (const [value,text] of [['add',uiText("ui.additional")],['replace','Ersetzen'],['remove','Entfernen']]) {
+        for (const [value,text] of [['add',uiText("ui.additional")],['replace',uiText("ui.replace")],['remove',uiText("ui.removal")]]) {
           const option=select.createEl('option',{text});option.value=value;
         }
         select.value=this.selectedModes[key];
@@ -4675,16 +4674,16 @@ class CmgrBulkModal extends Modal {
   async preflight(plan) {
     validateBulkPlan(this.draft,plan);
     if(this.plugin.revision!==this.catalogRevision)
-      throw new Error('Der Kategorienkatalog wurde geändert. Bitte den Dialog neu öffnen.');
+      throw new Error(uiText("ui.the-catalog-of-categories-has-been-changed"));
     const entries=[],blocked=[];
     for(const file of this.files) {
       try {
-        if(this.app.vault.getAbstractFileByPath(file.path)!==file)throw new Error('Notiz nicht mehr verfügbar');
+        if(this.app.vault.getAbstractFileByPath(file.path)!==file)throw new Error(uiText("ui.note-no-longer-available-2"));
         const raw=await this.app.vault.read(file), fm=extractRawFrontmatter(raw);
         const currentCats=readValues(fm,PROPERTY_CAT),currentSubs=readValues(fm,PROPERTY_SUB);
         readValues(fm,PROPERTY_CAT_IDS);readValues(fm,PROPERTY_SUB_IDS);
         const identity=cmgrIdentityState(this.draft,fm);
-        if(identity.status==='blocked')throw new Error('CAT/SUB-Zuordnung nicht eindeutig: '+identity.warnings.join('; '));
+        if(identity.status==='blocked')throw new Error(uiText("ui.cat-sub-assignment-not-clear")+identity.warnings.join('; '));
         const result=modifyBulkPlan(this.draft,currentCats,currentSubs,plan,identity.subs.map(s=>s.id));
         if(result.status==='blocked')throw new Error(result.reason);
         const nextFm=clone(fm);
@@ -4727,7 +4726,7 @@ class CmgrBulkModal extends Modal {
       if(!same(this.preview.draft,this.draft) || this.preview.signature!==cmgrBulkPreviewSignature(checked,plan) ||
          checked.entries.some(item=>this.preview.entries.find(old=>old.file.path===item.file.path)?.file!==item.file)) {
         this.preview=null;
-        throw new Error('Notizen oder Auswahl wurden nach der Vorschau geändert. Bitte erneut prüfen.');
+        throw new Error(uiText("ui.notes-or-selections-have-been-changed-after-the-preview"));
       }
       const changed=checked.entries.filter(item=>item.status==='changed');
       if(!changed.length)return;
@@ -4736,12 +4735,12 @@ class CmgrBulkModal extends Modal {
         catalogSaved=true;this.catalogRevision=this.plugin.revision;
       }
       for(const item of changed) {
-        if(this.app.vault.getAbstractFileByPath(item.file.path)!==item.file)throw new Error('Notiz nicht mehr verfügbar: '+item.file.path);
+        if(this.app.vault.getAbstractFileByPath(item.file.path)!==item.file)throw new Error(uiText("ui.note-no-longer-available-3")+item.file.path);
         committed.push(item);
         const write=this.plugin._nativeFrontmatterWriter||((file,callback)=>this.app.fileManager.processFrontMatter(file,callback));
         await write(item.file,fm=>{
-          if(this.plugin.revision!==this.catalogRevision)throw new Error('Katalog während des Speicherns geändert.');
-          if(!same(cmgrBulkSnapshot(fm),item.before))throw new Error('Eigenschaften zwischenzeitlich verändert: '+item.file.path);
+          if(this.plugin.revision!==this.catalogRevision)throw new Error(uiText("ui.catalog-changed-during-storage"));
+          if(!same(cmgrBulkSnapshot(fm),item.before))throw new Error(uiText("ui.properties-changed-in-the-meantime")+item.file.path);
           for(const key of [PROPERTY_CAT,PROPERTY_SUB,PROPERTY_CAT_IDS,PROPERTY_SUB_IDS])
             cmgrRestoreIdentityProperties(fm,item.nextFm,key);
         });
@@ -4754,12 +4753,12 @@ class CmgrBulkModal extends Modal {
       const rollbackFailures=[];
       for(const item of committed.reverse()) {
         try {
-          if(this.app.vault.getAbstractFileByPath(item.file.path)!==item.file)throw new Error('Notiz verschoben oder gelöscht');
+          if(this.app.vault.getAbstractFileByPath(item.file.path)!==item.file)throw new Error(uiText("ui.note-moved-or-deleted"));
           const restore=this.plugin._nativeFrontmatterWriter||((file,callback)=>this.app.fileManager.processFrontMatter(file,callback));
           await restore(item.file,fm=>{
             const live=cmgrBulkSnapshot(fm);
             if(same(live,item.before))return;
-            if(!same(live,item.after))throw new Error('Seit dem Schreiben erneut verändert; nicht überschrieben');
+            if(!same(live,item.after))throw new Error(uiText("ui.changed-again-since-writing-not-overwritten"));
             for(const key of [PROPERTY_CAT,PROPERTY_SUB,PROPERTY_CAT_IDS,PROPERTY_SUB_IDS])
               cmgrRestoreIdentityProperties(fm,item.originalFm,key);
           });
@@ -4767,13 +4766,13 @@ class CmgrBulkModal extends Modal {
       }
       if(catalogSaved && !rollbackFailures.length) {
         try {
-          if(this.plugin.revision!==this.catalogRevision)throw new Error('Katalog inzwischen verändert');
+          if(this.plugin.revision!==this.catalogRevision)throw new Error(uiText("ui.the-catalog-has-changed"));
           await this.plugin.saveCatalog(oldCatalog,this.catalogRevision,null,false);this.catalogRevision=this.plugin.revision;
-        }catch(rollbackError){rollbackFailures.push('Katalog: '+(rollbackError.message||String(rollbackError)));}
+        }catch(rollbackError){rollbackFailures.push(uiText("ui.catalogue")+(rollbackError.message||String(rollbackError)));}
       }
       if(catalogSaved)cmgrNotifyCatalogChanged(this.plugin);
       this.preview=null;
-      this.errorMessage='Nicht gespeichert: '+(error.message||String(error))+
+      this.errorMessage=uiText("ui.not-stored")+(error.message||String(error))+
         (rollbackFailures.length?uiText("ui.attention-rewinding-is-not-complete"):committed.length?uiText("ui.already-written-properties-have-been-reset"):'');
       this.errorItems=rollbackFailures;
     }finally{this.busy=false;if(!this.closed)this.render();}
@@ -4790,14 +4789,14 @@ class CmgrPropertyBatch {
     this.catalogFingerprint=JSON.stringify(plugin.catalog);
     this.records=files.map(file=>({file,path:file.path}));this.operations={CAT:new Map(),SUB:new Map()};this.emptyFields={CAT:false,SUB:false};this.previews=new WeakMap();
   }
-  assertRevision(){if(this.plugin.revision!==this.catalogRevision||JSON.stringify(this.plugin.catalog)!==this.catalogFingerprint)throw new Error('Der Kategorienkatalog wurde geändert. Bitte den Eigenschaftsdialog neu öffnen.');}
+  assertRevision(){if(this.plugin.revision!==this.catalogRevision||JSON.stringify(this.plugin.catalog)!==this.catalogFingerprint)throw new Error(uiText("ui.the-category-catalog-has-been-changed-please-reopen-the"));}
   async read(record){
-    if(this.app.vault.getAbstractFileByPath(record.path)!==record.file)throw new Error('Notiz verschoben, ersetzt oder nicht mehr vorhanden.');
+    if(this.app.vault.getAbstractFileByPath(record.path)!==record.file)throw new Error(uiText("ui.note-moved-replaced-or-no-longer-exists"));
     const raw=await this.app.vault.read(record.file);let dirty=false;
     const inspect=leaf=>{const view=leaf?.view;if(view?.file===record.file&&(view.dirty||view.savePromise||(typeof view.getViewData==='function'&&view.getViewData()!==raw)))dirty=true;};
     if(this.app.workspace?.iterateAllLeaves)this.app.workspace.iterateAllLeaves(inspect);
     else for(const leaf of this.app.workspace?.getLeavesOfType?.('markdown')||[])inspect(leaf);
-    if(dirty)throw new Error('Ungespeicherte Notiz: Bitte zuerst im Editor speichern.');
+    if(dirty)throw new Error(uiText("ui.unsaved-note-please-save-to-the-editor-first"));
     const fm=extractRawFrontmatter(raw),identity=cmgrIdentityState(this.catalog,fm);
     if(identity.status==='blocked')throw new Error('CAT/SUB-Zuordnung unklar: '+identity.warnings.join('; '));
     return{...record,raw,fm,identity};
@@ -4806,14 +4805,14 @@ class CmgrPropertyBatch {
     this.assertRevision();this.states=[];
     for(const record of this.records)try{this.states.push(await this.read(record));}catch(error){this.states.push({...record,error:error.message});}
   }
-  create(key,raw){this.assertRevision();if(this.catalog.identityMode!=='names-v1'||!['CAT','SUB'].includes(key))throw Error('Neue Werte sind hier im Namensmodell verfügbar.');const name=labelFromInput(raw);if(!name)throw Error('Bitte einen gültigen Namen eingeben.');let value=key==='CAT'?getCategory(this.catalog,name):NAME_MODEL.allSubs(this.catalog).find(sub=>keyOf(sub.name)===keyOf(name));if(!value){value={id:(key==='CAT'?'name-cat:':'name-sub:')+keyOf(name),name,...(key==='CAT'?{subs:[]}:{})};if(key==='CAT')this.catalog.categories.push(value);else(this.catalog.unassignedSubs||=[]).push(value);}this.set(key,value.id,true);return value;}
+  create(key,raw){this.assertRevision();if(this.catalog.identityMode!=='names-v1'||!['CAT','SUB'].includes(key))throw Error(uiText("ui.new-values-are-available-here-in-the-name-model"));const name=labelFromInput(raw);if(!name)throw Error(uiText("ui.please-enter-a-valid-name"));let value=key==='CAT'?getCategory(this.catalog,name):NAME_MODEL.allSubs(this.catalog).find(sub=>keyOf(sub.name)===keyOf(name));if(!value){value={id:(key==='CAT'?'name-cat:':'name-sub:')+keyOf(name),name,...(key==='CAT'?{subs:[]}:{})};if(key==='CAT')this.catalog.categories.push(value);else(this.catalog.unassignedSubs||=[]).push(value);}this.set(key,value.id,true);return value;}
   token(){return JSON.stringify([this.catalogRevision,this.catalog.identityMode==='names-v1'?this.catalog:null,this.emptyFields,...['CAT','SUB'].map(key=>[...this.operations[key]].sort((a,b)=>a[0].localeCompare(b[0])))]);}
   hasChanges(){return this.operations.CAT.size+this.operations.SUB.size>0||this.emptyFields.CAT||this.emptyFields.SUB;}
   reset(){this.operations.CAT.clear();this.operations.SUB.clear();this.emptyFields={CAT:false,SUB:false};}
-  ensure(key,enabled=true){this.assertRevision();if(!['CAT','SUB'].includes(key)||typeof enabled!=='boolean')throw new Error('Ungültige leere Eigenschaft.');this.emptyFields[key]=enabled;}
+  ensure(key,enabled=true){this.assertRevision();if(!['CAT','SUB'].includes(key)||typeof enabled!=='boolean')throw new Error(uiText("ui.invalid-empty-property"));this.emptyFields[key]=enabled;}
   find(key,id){return key==='CAT'?this.catalog.categories.find(cat=>cat.id===id):key==='SUB'?(this.catalog.identityMode==='names-v1'?NAME_MODEL.allSubs(this.catalog).find(s=>s.id===id):cmgrFindSubById(this.catalog,id)?.sub):null;}
   set(key,id,checked){
-    this.assertRevision();if(!this.find(key,id)||typeof checked!=='boolean')throw new Error('Ungültige Kategorieauswahl.');
+    this.assertRevision();if(!this.find(key,id)||typeof checked!=='boolean')throw new Error(uiText("ui.invalid-category-selection"));
     const count=this.states.filter(state=>!state.error&&state.identity[key==='CAT'?'cats':'subs'].some(value=>value.id===id)).length;
     if((checked&&count===this.records.length)||(!checked&&count===0))this.operations[key].delete(id);else this.operations[key].set(id,checked);
     if(this.catalog.identityMode!=='names-v1'&&key==='CAT'&&!checked)for(const [subId,add]of this.operations.SUB)if(add&&cmgrFindSubById(this.catalog,subId)?.cat.id===id)this.operations.SUB.delete(subId);
@@ -4852,10 +4851,10 @@ class CmgrPropertyBatch {
       const state=await this.read(record),nextFm=this.next(state),changes=[];
       for(const field of [PROPERTY_CAT,PROPERTY_SUB]){const before=readValues(state.fm,field),after=readValues(nextFm,field);if(!same(cmgrBulkSnapshot(state.fm,field),cmgrBulkSnapshot(nextFm,field)))changes.push({field,before:{exists:cmgrPropertyExists(state.fm,field),kind:'text-list',values:before},afterExists:true,after});}
       const extras=additional?.plan?.(clone(nextFm))||[];
-      if(!Array.isArray(extras))throw new Error('Ungültige weitere Eigenschaftsänderung.');
+      if(!Array.isArray(extras))throw new Error(uiText("ui.invalid-further-property-change"));
       for(const action of extras){
-        if(typeof action.field!=='string'||[PROPERTY_CAT,PROPERTY_SUB,PROPERTY_CAT_IDS,PROPERTY_SUB_IDS].some(key=>keyOf(key)===keyOf(action.field)))throw new Error('CAT/SUB und IDs dürfen nur über die Kategorieauswahl geändert werden.');
-        if(action.afterExists){if(!Array.isArray(action.after)||action.after.some(value=>typeof value!=='string'))throw new Error('Ungültiger Eigenschaftswert.');Object.defineProperty(nextFm,action.field,{value:[...action.after],enumerable:true,writable:true,configurable:true});}else delete nextFm[action.field];changes.push(clone(action));
+        if(typeof action.field!=='string'||[PROPERTY_CAT,PROPERTY_SUB,PROPERTY_CAT_IDS,PROPERTY_SUB_IDS].some(key=>keyOf(key)===keyOf(action.field)))throw new Error(uiText("ui.cat-sub-and-ids-may-only-be-changed-via"));
+        if(action.afterExists){if(!Array.isArray(action.after)||action.after.some(value=>typeof value!=='string'))throw new Error(uiText("ui.invalid-property-value"));Object.defineProperty(nextFm,action.field,{value:[...action.after],enumerable:true,writable:true,configurable:true});}else delete nextFm[action.field];changes.push(clone(action));
       }
       const status=same(state.fm,nextFm)?'unchanged':'changed';entries.push({...state,nextFm,status});rows.push({path:record.path,status:status==='changed'?'change':'unchanged',changes});
     }catch(error){rows.push({path:record.path,status:'skipped',message:error.message});}}
@@ -4864,9 +4863,9 @@ class CmgrPropertyBatch {
   async apply(preview,additional=null){
     const job=async()=>{
       this.assertRevision();await this.plugin.suiteAssertCurrent?.();
-      const known=this.previews.get(preview);if(!known||known!==this.signature(preview))throw new Error('Die Vorschau ist nicht mehr gültig. Bitte erneut prüfen.');
+      const known=this.previews.get(preview);if(!known||known!==this.signature(preview))throw new Error(uiText("ui.the-preview-is-no-longer-valid"));
       const fresh=await this.preview(additional);
-      if(this.signature(fresh)!==known)throw new Error('Notizen oder Auswahl seit der Vorschau verändert. Bitte erneut prüfen.');
+      if(this.signature(fresh)!==known)throw new Error(uiText("ui.notes-or-selections-since-the-preview-changed"));
       const changed=fresh.entries.filter(item=>item.status==='changed'),committed=[];
       const skipped=fresh.rows.filter(row=>row.status==='skipped');
       const result={changed:0,unchanged:fresh.entries.length-changed.length,skipped:skipped.length,errors:skipped.map(row=>row.path+': '+row.message)};
@@ -4878,19 +4877,19 @@ class CmgrPropertyBatch {
       try{
         for(const item of changed){
           this.assertRevision();await this.plugin.suiteAssertCurrent?.();
-          if(this.app.vault.getAbstractFileByPath(item.path)!==item.file||await this.app.vault.read(item.file)!==item.raw)throw new Error('Notiz während des Speicherns verändert: '+item.path);
+          if(this.app.vault.getAbstractFileByPath(item.path)!==item.file||await this.app.vault.read(item.file)!==item.raw)throw new Error(uiText("ui.note-changed-during-saving")+item.path);
           committed.push(item);
-          await write(item.file,fm=>{this.assertRevision();if(!same(fm,item.fm))throw new Error('Eigenschaften gleichzeitig verändert: '+item.path);patch(fm,item.fm,item.nextFm);});
-          if(!same(extractRawFrontmatter(await this.app.vault.read(item.file)),item.nextFm))throw new Error('Speicherprüfung fehlgeschlagen: '+item.path);
+          await write(item.file,fm=>{this.assertRevision();if(!same(fm,item.fm))throw new Error(uiText("ui.properties-simultaneously-changed")+item.path);patch(fm,item.fm,item.nextFm);});
+          if(!same(extractRawFrontmatter(await this.app.vault.read(item.file)),item.nextFm))throw new Error(uiText("ui.memory-check-failed")+item.path);
           result.changed++;
         }
       }catch(error){
         const failures=[];
         for(const item of committed.reverse())try{
-          this.assertRevision();if(this.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error('Notiz verschoben');await this.plugin.suiteAssertCurrent?.();
-          await write(item.file,fm=>{if(same(fm,item.fm))return;if(!same(fm,item.nextFm))throw new Error('Fremde Eigenschaften bleiben erhalten');patch(fm,item.nextFm,item.fm);});
+          this.assertRevision();if(this.app.vault.getAbstractFileByPath(item.path)!==item.file)throw new Error(uiText("ui.note-postponed"));await this.plugin.suiteAssertCurrent?.();
+          await write(item.file,fm=>{if(same(fm,item.fm))return;if(!same(fm,item.nextFm))throw new Error(uiText("ui.foreign-properties-are-retained"));patch(fm,item.nextFm,item.fm);});
         }catch(rollback){failures.push(item.path+': '+rollback.message);}
-        throw new Error((failures.length?'Rückabwicklung unvollständig: '+failures.join('; '):'Bisherige Änderungen zurückgesetzt.')+' Ursache: '+error.message+' Originale gesichert: '+result.notesBackup);
+        throw new Error((failures.length?uiText("ui.reversal-incomplete")+failures.join('; '):uiText("ui.reset-previous-changes-2"))+' Ursache: '+error.message+uiText("ui.originals-backed-up")+result.notesBackup);
       }
       this.reset();await this.load();return result;
     };
@@ -4915,7 +4914,7 @@ class CmgrNameMigrationModal extends Modal {
     for(const item of p.blocked){
      const row=issues.createDiv({cls:'cmgr-warning pkm-name-issue'});row.createEl('strong',{text:item.kind==='filter'?uiText("ui.collection")+item.path:item.path});row.createDiv({text:item.reason});
      if(item.kind==='filter'){
-      row.createDiv({text:uiText("ui.affected-sub-filter")+item.names.join(' · ')+' ('+({contains:'enthält',not_contains:'enthält nicht',exists:'vorhanden',missing:'fehlt',empty:'leer'}[item.operator]||item.operator)+')'});
+      row.createDiv({text:uiText("ui.affected-sub-filter")+item.names.join(' · ')+' ('+({contains:uiText("ui.contains"),not_contains:uiText("ui.does-not-contain"),exists:'vorhanden',missing:'fehlt',empty:'leer'}[item.operator]||item.operator)+')'});
       row.createEl('p',{text:uiText("ui.you-can-change-this-filter-only-notes")});
       const select=row.createEl('select');select.setAttribute('aria-label',uiText("ui.correct-sub-filters")+item.path);select.disabled=this.busy;
       select.createEl('option',{text:uiText("ui.choose-an-option"),value:''});

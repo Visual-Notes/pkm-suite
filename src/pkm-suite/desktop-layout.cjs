@@ -58,7 +58,7 @@ class DesktopLayout{
   this.pendingRepair=(async()=>{await Promise.resolve();let replacement;try{
    if(this.suite.stopping||!this.vn||this.data.noteCardOpenMode==='modal')return;
    replacement=ws.createLeafBySplit(nav,'vertical',true);
-   if(!replacement||replacement===nav)throw Error('Keine getrennte Sammlungsansicht verfügbar.');
+   if(!replacement||replacement===nav)throw Error(uiText("ui.no-separate-collection-view-available"));
    await replacement.setViewState({...nav.getViewState(),active:false});
    if(this.suite.stopping){replacement.detach?.();return;}
    nav.detach?.();
@@ -111,7 +111,7 @@ class DesktopLayout{
  async manual(values){
   const vn=this.vn,data=this.data;if(!data)return;
   values=Object.fromEntries(Object.entries(values).map(([key,value])=>{
-   if(!['filesWidth','navWidth'].includes(key)||!Number.isFinite(value))throw Error('Ungültige Spaltenbreite.');
+   if(!['filesWidth','navWidth'].includes(key)||!Number.isFinite(value))throw Error(uiText("ui.invalid-column-width"));
    return[key,Math.round(clamp(value,key==='filesWidth'?160:220,key==='filesWidth'?500:540))];
   }));
   const previous={desktopLayoutMode:data.desktopLayoutMode,desktopManualWidths:data.desktopManualWidths,filesWidth:data.filesWidth,navWidth:data.navWidth};
