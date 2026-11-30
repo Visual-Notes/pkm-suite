@@ -22415,11 +22415,20 @@ class EventCalendarPlugin extends Plugin {
     this.calendarModal=new CalendarModal(this.app,this);this.calendarModal.open();
   }
   async openCalendarTab(){
-    const leaves=this.app.workspace.getLeavesOfType(VIEW_TYPE);
-    if(leaves.length){this.app.workspace.revealLeaf(leaves[0]);return;}
-    const leaf=this.app.workspace.getLeaf('tab');
-    await leaf.setViewState({type:VIEW_TYPE,active:true});
-    this.app.workspace.revealLeaf(leaf);
+    const workspace = this.app.workspace;
+    const mobile = isMobileCalendar();
+    let leaf = workspace.getLeavesOfType(VIEW_TYPE)
+      .find(candidate => !mobile || candidate.getRoot?.() === workspace.rootSplit);
+    if (!leaf) {
+      leaf = workspace.getLeaf('tab');
+      await leaf.setViewState({type: VIEW_TYPE, active: true});
+    }
+    await workspace.revealLeaf(leaf);
+    if (mobile) {
+      workspace.leftSplit?.collapse?.();
+      workspace.rightSplit?.collapse?.();
+      workspace.setActiveLeaf?.(leaf, {focus: false});
+    }
   }
   refreshViews(){for(const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE))leaf.view.scheduleReload?.();this.calendarModal?.scheduleReload();}
   async prepareDefaultFolder(){
