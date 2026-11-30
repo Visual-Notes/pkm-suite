@@ -1569,13 +1569,13 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 /* 0.1.5: Scoped responsive calendar dialog, independent of Obsidian modal width caps. */
 /* Parent can carry an Obsidian/theme --modal-max-width clamp. */
-.modal-container.ec-calendar-host {--modal-max-width:none;max-width:100vw!important;width:100vw!important;}
+.modal-container.ec-calendar-host {--modal-max-width:none;max-width:100vw;width:100vw;}
 .modal.ec-calendar-modal {
   --modal-max-width:none;
   width: min(96vw, calc(100vw - 24px));
-  max-width: calc(100vw - 24px) !important;
+  max-width: calc(100vw - 24px);
   height: min(96vh, calc(100vh - 24px));
-  max-height: calc(100vh - 24px) !important;
+  max-height: calc(100vh - 24px);
   padding: 18px 22px 20px;
   overflow: hidden;
   box-sizing: border-box;
@@ -1593,7 +1593,7 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .ec-calendar-modal .ec-calendar-resize:hover{color:var(--text-normal);background:var(--background-modifier-hover);}
 .modal.ec-note-modal {
   --modal-max-width:none;
-  width:min(860px,calc(100vw - 40px));max-width:calc(100vw - 40px) !important;
+  width:min(860px,calc(100vw - 40px));max-width:calc(100vw - 40px);
   min-height:260px;max-height:min(82vh,900px);
   overflow:hidden;padding:22px 26px;
 }
@@ -1676,11 +1676,13 @@ Hidden also means not focusable, clickable, or read by screen readers */
    Width is isolated to this single modal and respects Obsidian themes. */
 .modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
   --modal-max-width: none;
-  height: auto !important;
-  max-height: calc(100vh - 32px) !important;
+  height: auto;
   box-sizing: border-box;
   padding: 20px 24px;
   overflow: auto;
+}
+.modal-container .modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
+  max-height: calc(100vh - 32px);
 }
 .ec-event-edit-modal .modal-content {
   width:100%;max-width:100%;margin:0;overflow:visible;
@@ -1694,8 +1696,8 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 /* 0.1.7 – Terminmaske 800px, unabhängig von der Kalenderfensterbreite. */
 .modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
-  width: min(800px, calc(100vw - 32px)) !important;
-  max-width: calc(100vw - 32px) !important;
+  width: min(800px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
 }
 
 /* Slight weekend shading for month and time-grid views. The selector is
@@ -2019,11 +2021,11 @@ Hidden also means not focusable, clickable, or read by screen readers */
    Keep the editable date segments at the left edge without touching the
    right-hand picker hit target or its custom calendar icon. */
 .ec-event-edit-modal .tk-date-wrap input[type="date"] {
-  text-indent:0 !important;
+  text-indent:0;
 }
 .ec-event-edit-modal .tk-date-wrap input[type="date"]::-webkit-datetime-edit,
 .ec-event-edit-modal .tk-date-wrap input[type="date"]::-webkit-datetime-edit-fields-wrapper {
-  padding:0 !important;margin:0 !important;
+  padding:0;margin:0;
 }
 
 /* 0.1.12: a restrained, lighter primary action in the event editor.
