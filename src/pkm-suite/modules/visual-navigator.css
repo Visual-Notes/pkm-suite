@@ -274,17 +274,16 @@
   border-color: #d9d9d9;
   font-weight: 600;
 }
-/* VN 0.1.155: show the entire active container path without modifying
-   the existing group border, click targets or rendering lifecycle. */
-.ovn-root .ovn-container.is-active-ancestor {
+/* Show the active container path on phones. */
+:where(body.is-mobile) .ovn-root .ovn-container.is-active-ancestor {
   background: color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt));
   font-weight: 600;
 }
-.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor {
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor {
   background: color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt));
 }
-.ovn-root .ovn-container.has-color.is-active-ancestor,
-.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
+:where(body.is-mobile) .ovn-root .ovn-container.has-color.is-active-ancestor,
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
   background: color-mix(in srgb, var(--ovn-container-accent) 9%,
     color-mix(in srgb, var(--background-modifier-hover) 62%, var(--background-primary-alt)));
 }
@@ -294,13 +293,13 @@
    Place these selectors after the general/color-tinted active state rules
    so custom-color annotations cannot override the selected gray fill. */
 body.theme-light .ovn-root .ovn-container.is-selected,
-body.theme-light .ovn-root .ovn-container.is-active-ancestor,
+body.theme-light:where(.is-mobile) .ovn-root .ovn-container.is-active-ancestor,
 body.theme-light .ovn-root .ovn-container.has-color.is-selected,
-body.theme-light .ovn-root .ovn-container.has-color.is-active-ancestor,
+body.theme-light:where(.is-mobile) .ovn-root .ovn-container.has-color.is-active-ancestor,
 body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-selected,
-body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor,
+body.theme-light:where(.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-active-ancestor,
 body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-selected,
-body.theme-light .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
+body.theme-light:where(.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.has-color.is-active-ancestor {
   background: #e9e9e9;
 }
 /* VN 0.1.273: top-level group TITLES only in the light theme.
@@ -3496,10 +3495,10 @@ body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > 
  background:var(--background-primary);
 }
 
-/* The active group stays recognizable with a medium text weight. Hover on
-   an open group's borderless header accents its existing outer frame only. */
-.ovn-root .ovn-container.is-node:is(.is-active-ancestor,.is-selected) {font-weight:500;}
-.ovn-root .ovn-container-branch.is-expanded:has(> .ovn-container-row > .ovn-container:hover) {
+/* Desktop reserves the accent for the selected row. */
+.ovn-root .ovn-container.is-node.is-selected,
+:where(body.is-mobile) .ovn-root .ovn-container.is-node.is-active-ancestor {font-weight:500;}
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded:has(> .ovn-container-row > .ovn-container:hover) {
  border-color:color-mix(in srgb,var(--ovn-navigation-active-accent) 90%,#000 10%);
 }
 
@@ -3513,17 +3512,20 @@ body.is-mobile .ovn-root .ovn-container-branch:not(.is-expanded) > .ovn-containe
  background:color-mix(in srgb,var(--ovn-container-accent) 9%,var(--background-primary-alt));
 }
 
-/* Tint only the title band; the expanded area retains its neutral surface. */
-.ovn-root .ovn-container-branch.is-expanded {
+/* Keep the existing expanded group styling on phones. */
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded {
  --ovn-open-group-background:color-mix(in srgb,var(--ovn-navigation-active-accent) 14%,var(--background-primary));
  border-color:var(--ovn-navigation-active-accent);
 }
-body.theme-light .ovn-root .ovn-container-branch.is-expanded {--ovn-open-group-background:#e6eaee;}
-.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
+body.theme-light:where(.is-mobile) .ovn-root .ovn-container-branch.is-expanded {--ovn-open-group-background:#e6eaee;}
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
  background:var(--ovn-open-group-background);
  font-weight:500;
 }
-.ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node > :is(.ovn-container-name,.ovn-container-icon,.ovn-container-chevron) {
+.ovn-root .ovn-container-branch.is-expanded:has(> .ovn-container-row > .ovn-container.is-selected) {
+ border-color:var(--ovn-navigation-active-accent);
+}
+:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node > :is(.ovn-container-name,.ovn-container-icon,.ovn-container-chevron) {
  color:var(--ovn-navigation-active-accent)!important;
 }
 
