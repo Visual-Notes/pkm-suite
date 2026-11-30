@@ -1,4 +1,5 @@
 'use strict';
+const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolder: folderCleanupTargetFolder } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
@@ -155,57 +156,6 @@ async function vnVtnOpenBasePopout(app, file, suggestedSize = null) {
 // getAvailablePathForAttachment() may create a missing directory. Neither API
 // is appropriate for inspection. Actual writes keep using Obsidian's attachment
 // API with their separate collision and safety checks.
-function vnVtnAssetFolder(app, notePath) {
-  const preference = app?.vault?.getConfig?.('attachmentFolderPath');
-  if (typeof preference !== 'string')
-    throw new Error('Obsidians Einstellung für den Anhangsordner ist nicht verfügbar.');
-  if (typeof notePath !== 'string' || !notePath || notePath.startsWith('/') ||
-      notePath.includes('\\') || notePath.split('/').some(p => !p || p === '.' || p === '..'))
-    throw new Error('Ungültiger Notizpfad für die Anhangsordnerprüfung.');
-  if (preference.includes('\\') || /[{}]/.test(preference) ||
-      (preference.startsWith('/') && preference !== '/'))
-    throw new Error('Nicht unterstützter Anhangsordner in den Obsidian-Einstellungen.');
-  const slash = notePath.lastIndexOf('/');
-  const noteFolder = slash < 0 ? '' : notePath.slice(0, slash);
-  let path;
-  if (preference === '/' || preference === '') path = '';
-  else if (preference === '.' || preference === './') path = noteFolder;
-  else if (preference.startsWith('./'))
-    path = [noteFolder, preference.slice(2)].filter(Boolean).join('/');
-  else path = preference;
-  if (path.startsWith('/') || path.includes('\\') ||
-      (path && path.split('/').some(p => !p || p === '.' || p === '..')))
-    throw new Error('Ungültiger Anhangsordner in den Obsidian-Einstellungen.');
-  return path;
-}
-// Ownership eligibility for cleaning an original after a note move:
-// determine local attachment ancestry from the note's PREVIOUS path, not
-// solely from getNewFileParent(), which can disagree with the actual source
-// after a move. This only admits a cleanup CANDIDATE; the full vault-wide
-// reference, file identity and content checks still decide whether to trash.
-// Unknown, global and other notes' attachment folders remain excluded.
-function vnVtnOwnedMoveSource(app, oldNotePath, sourcePath) {
-  if (!oldNotePath || !sourcePath || typeof sourcePath !== 'string') return false;
-  const slash = oldNotePath.lastIndexOf('/');
-  const noteDirectory = slash < 0 ? '' : oldNotePath.slice(0, slash);
-  const sourceSlash = sourcePath.lastIndexOf('/');
-  if (sourceSlash < 0) return false;
-  const sourceDirectory = sourcePath.slice(0, sourceSlash);
-  if (!sourceDirectory || sourcePath.split('/').some(p => !p || p === '.' || p === '..')) return false;
-  // Existing VN/VTN notes already use a dedicated _assets directory. Its
-  // exact path remains provable even when Obsidian now reports a different
-  // attachment destination. Never infer ownership from a filename alone.
-  const previousLocalAssets = noteDirectory ? noteDirectory + '/_assets' : '_assets';
-  if (noteDirectory && sourceDirectory === previousLocalAssets) return true;
-  // Preserve support for other explicitly configured note-local subfolders,
-  // while continuing to protect shared/central attachment directories.
-  let configured;
-  try { configured = vnVtnAssetFolder(app, oldNotePath); }
-  catch (_) { return false; }
-  return !!noteDirectory && !!configured && configured !== noteDirectory &&
-    configured.startsWith(noteDirectory + '/') &&
-    sourceDirectory === configured;
-}
 
 const VIEW_TYPE = 'visual-navigator-view';
 const SCHEMA_VERSION = 1;
@@ -3953,23 +3903,6 @@ function vnNoteTrashStableHash(value) {
   for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
   return (hash>>>0).toString(16);
 }
-function vnNoteTrashLocalAssetOwnership(app, notePath, assetPath) {
-  if(typeof notePath!=='string' || !notePath.endsWith('.md') ||
-     typeof assetPath!=='string' || assetPath.split('/').some(p=>!p || p==='.' || p==='..'))return false;
-  const slash=notePath.lastIndexOf('/');
-  // Root-level notes cannot prove private ownership of a vault-wide _assets.
-  if(slash<1)return false;
-  const noteDir=notePath.slice(0,slash);
-  const sourceDir=assetPath.slice(0,assetPath.lastIndexOf('/'));
-  if(!sourceDir || assetPath.split('/').includes('.obsidian') ||
-     assetPath.split('/').includes('.trash'))return false;
-  if(sourceDir===noteDir+'/_assets')return true;
-  const pref=app.vault.getConfig?.('attachmentFolderPath');
-  if(typeof pref!=='string' || !pref.startsWith('./') || pref==='./')return false;
-  const suffix=pref.slice(2);
-  if(!suffix || suffix.includes('\\') || suffix.split('/').some(p=>!p||p==='.'||p==='..'))return false;
-  return sourceDir===noteDir+'/'+suffix;
-}
 function vnNoteTrashTargetFromLink(raw) {
   if(typeof raw!=='string')return null;
   let text=raw.trim();
@@ -4160,7 +4093,7 @@ async function vnNoteTrashAssetPreview(app, file, storedText) {
   const targets=[];
   for(const dest of found.values()) {
     if(!VN_NOTE_TRASH_ATTACHMENT_EXTENSIONS.has(dest.extension.toLowerCase()) ||
-       !vnNoteTrashLocalAssetOwnership(app,file.path,dest.path)){
+       !vnVtnOwnedMoveSource(app,file.path,dest.path)){
       result.retained.push({path:dest.path,reason:uiText("ui.attachment-ownership-is-unclear-or-the-file")});
     }else targets.push(dest);
   }
@@ -5961,8 +5894,8 @@ function physicalNoteMovePath(sourcePath, folderPath) {
 
 // v0.1.47 – read-only inspection of assets for the selected Markdown note.
 // No attachment is moved, copied or edited at this stage. The underscore in
-// '_assets' is not special: Obsidian exposes it as a standard TFolder.
-function noteAssetsFolderPath(notePath, folderName = '_assets', app = null) {
+// The target comes from the vault's configured attachment location.
+function noteAssetsFolderPath(notePath, folderName = '', app = null) {
   if (app) return vnVtnAssetFolder(app, notePath);
   const slash = String(notePath).lastIndexOf('/');
   return `${slash < 0 ? '' : notePath.slice(0,slash+1)}${folderName}`;
@@ -6098,7 +6031,7 @@ function movedAssetEntryDestination(app,entry,type,note,recovery,rawTarget) {
   return {file,recovered:false};
 }
 
-function inspectNoteAssets(app, noteFile, folderName = '_assets', recovery = null, sourceText = null, resolvedFolder = null) {
+function inspectNoteAssets(app, noteFile, folderName = '', recovery = null, sourceText = null, resolvedFolder = null) {
   const folderPath = resolvedFolder === null ? noteAssetsFolderPath(noteFile.path, folderName, app) : resolvedFolder;
   const folder = folderPath ? app.vault.getAbstractFileByPath(folderPath) : app.vault.getRoot();
   const folderExists = folder instanceof TFolder;
@@ -6313,7 +6246,7 @@ function assetReferenceAnalysis(app, noteFile, inventory) {
   for(const item of inventory.links)users.get(item.path).add(noteFile.path);
   return {available:true, complete:unavailable.length===0, unavailable, users};
 }
-function planNoteAssetOrganization(app,noteFile,folderName='_assets',scanned=null,recovery=null,moveContext=false,sourceText=null,resolvedFolder=null) {
+function planNoteAssetOrganization(app,noteFile,folderName='',scanned=null,recovery=null,moveContext=false,sourceText=null,resolvedFolder=null) {
   const inventory=scanned || inspectNoteAssets(app,noteFile,folderName,recovery,sourceText,resolvedFolder);
   const usage=assetReferenceAnalysis(app,noteFile,inventory);
   const targetFolder=resolvedFolder === null ? noteAssetsFolderPath(noteFile.path,folderName,app) : resolvedFolder;
@@ -6336,7 +6269,7 @@ function planNoteAssetOrganization(app,noteFile,folderName='_assets',scanned=nul
     let targetPath=asset.path;
     if(operation==='copy'||operation==='move') {
       let fileName=asset.file.name;
-      // Copy within the same _assets folder needs a new name. Existing
+      // Copy within the same attachment folder needs a new name. Existing
       // target collisions also use the selected note's name as a prefix.
       if(occupied.has(fileName.toLocaleLowerCase()) || (local&&operation==='copy'))
         fileName=`${noteFile.basename}--${asset.file.name}`;
@@ -6522,7 +6455,7 @@ async function prepareNoteAssetCopies(app,notePath,recovery=null,moveContext=fal
   if(!assetPathIsSafe(nativePath))throw new Error('Obsidians Anhangsziel ist ungültig.');
   const nativeFolder=nativePath.includes('/')?nativePath.slice(0,nativePath.lastIndexOf('/')):'';
   const safeRecovery=recovery?.noteText===text ? recovery : null;
-  const plan=planNoteAssetOrganization(app,note,'_assets',null,safeRecovery,moveContext,text,nativeFolder);
+  const plan=planNoteAssetOrganization(app,note,undefined,null,safeRecovery,moveContext,text,nativeFolder);
   const blockers=[];
   if(!plan.inventory.cacheAvailable)blockers.push('Die Metadaten der Notiz sind unvollständig.');
   // A demonstrably pre-existing broken link is not evidence that a DIFFERENT,
@@ -6749,7 +6682,7 @@ class NoteAssetsOrganizationModal extends Modal {
 }
 
 // v0.1.70 – Independent, READ-ONLY folder attachment inventory. This is not
-// the per-note _assets organizer; it never calls a write or VN store API.
+// the attachment organizer; it never calls a write or VN store API.
 const FOLDER_SCAN_BATCH_SIZE = 160;
 const FOLDER_SCAN_DISPLAY_LIMIT = 100;
 function folderScanLinkTarget(raw) {
@@ -7321,19 +7254,6 @@ class FolderAttachmentsResultsModal extends Modal {
 // v0.1.71 — Opt-in, multi-stage folder cleanup. No writes before final confirmation.
 // The operation is deliberately fail-closed: originals are only sent to trash
 // after verifiable copies, link rewrites and a fresh reference scan.
-function folderCleanupTargetFolder(app,notePath) {
-  const pref=app.vault.getConfig?.('attachmentFolderPath');
-  if(typeof pref!=='string') throw new Error('Obsidians Einstellung für den Anhangsordner ist nicht verfügbar.');
-  if(/[{}]/.test(pref))throw new Error('Dynamische Anhangsordner mit Platzhaltern können nicht sicher aufgelöst werden.');
-  const parent=notePath.includes('/')?notePath.slice(0,notePath.lastIndexOf('/')):'';
-  let result;
-  if(pref==='/' || pref==='') result='';
-  else if(pref==='.' || pref==='./')result=parent;
-  else if(pref.startsWith('./'))result=[parent,pref.slice(2)].filter(Boolean).join('/');
-  else result=pref;
-  if(result && !assetPathIsSafe(result))throw new Error('Der in Obsidian eingestellte Anhangspfad ist nicht sicher verwendbar.');
-  return result;
-}
 function folderCleanupPreviewSignature(model) {
   return JSON.stringify({folderPath:model.folderPath,recursive:model.recursive,
     files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.eligible]),
@@ -7702,7 +7622,7 @@ class NoteAssetsInspectionModal extends Modal {
       this.contentEl.append(el('p','ovn-asset-muted',
         uiText("ui.additional-in-the-attachment-folder-are-not", {0: (state.otherFiles.length), 1: (state.otherFiles.length===1?'Element':'Elemente')})));
     }
-    const plan=planNoteAssetOrganization(this.app,file,'_assets',state);
+    const plan=planNoteAssetOrganization(this.app,file,undefined,state);
     this.contentEl.append(el('h4','',uiText("ui.attachments-assignment-and-preview")));
     if(!plan.usage.available) this.contentEl.append(el('p','ovn-form-error',uiText("ui.other-notes-could-not-be-checked-the")));
     else if(!plan.usage.complete) this.contentEl.append(el('p','ovn-form-error',
@@ -7754,9 +7674,9 @@ function noteMoveNeedsAssetReview(app, file) {
     // An incomplete scan must not be mistaken for an asset-free note.
     // Let the security preview show its blockers and offer 'Erneut prüfen'.
     if (!inventory.cacheAvailable || inventory.unresolved.length) return true;
-    // Shared assets already in the target _assets folder still require an
+    // Shared assets already in the destination folder still require an
     // independent copy when the note is being organized.
-    const plan=planNoteAssetOrganization(app,file,'_assets',inventory,null,true);
+    const plan=planNoteAssetOrganization(app,file,undefined,inventory,null,true);
     return plan.rows.some(row => row.operation !== 'keep');
   } catch (_) { return true; }
 }
@@ -8978,7 +8898,6 @@ async function writeOpenEditorCover(app,note,view,before,expected,current){
 
 // Obsidian determines the attachment destination, including the Vault root,
 // the note's folder, its configured subfolder or an arbitrary Vault folder.
-// This is deliberately NOT the hard-coded _assets path used by older VN tools.
 async function coverAttachmentDestination(app,notePath,filename) {
   if(typeof app.fileManager?.getAvailablePathForAttachment!=='function')
     throw new Error('Obsidians native Anhangsordner-Auflösung ist nicht verfügbar.');
@@ -9769,13 +9688,19 @@ class VisualNavigatorView extends ItemView {
     this.divider.hidden=mobile;
   }
 
+  mobileScreenScroller(screen) {
+    if (screen !== 'notes') return this.treeEl;
+    return this.contentEl.ownerDocument.defaultView?.matchMedia('(orientation: landscape)').matches
+      ? this.contentEl : this.cardsEl;
+  }
+
   showMobileScreen(screen,recordHistory=true) {
     if(!vnIsMobile())return;
     this.mobileScroll ||= {collections:0,notes:0};
     const previous=this.mobileScreen||'collections';
     if(recordHistory && screen==='notes' && previous!=='notes' && this.leaf?.getHistoryState && this.leaf?.recordHistory)
       this.leaf.recordHistory(this.leaf.getHistoryState());
-    const old=previous==='notes'?this.cardsEl:this.treeEl;
+    const old=this.mobileScreenScroller(previous);
     if(old && !old.closest('[hidden]'))this.mobileScroll[previous]=old.scrollTop;
     this.mobileScreen=screen==='notes'?'notes':'collections';
     const hiding=this.mobileScreen==='notes'?this.navPane:this.cardPane;
@@ -9787,7 +9712,7 @@ class VisualNavigatorView extends ItemView {
     this.mobileScreenFrame=requestAnimationFrame(()=>{
       this.mobileScreenFrame=0;
       if(!this.contentEl.isConnected || this.mobileScreen!==expected)return;
-      const scroller=expected==='notes'?this.cardsEl:this.treeEl;
+      const scroller=this.mobileScreenScroller(expected);
       if(scroller)scroller.scrollTop=this.mobileScroll[expected]||0;
       this.syncResponsiveCardColumns();
     });
@@ -12338,7 +12263,8 @@ function vnRefreshMobileDrawerControls(plugin) {
     old?.row.remove();old?.hint?.remove();
     const row=document.createElement('div');row.className='ovn-mobile-drawer-toolbar';
     const files=vnMobileFilesButton(plugin);row.append(files,vnMobileHomeButton(plugin));
-    files.setAttribute('aria-pressed','true');row.querySelector('.ovn-mobile-home:not(.ovn-mobile-files)').setAttribute('aria-pressed','false');
+    files.setAttribute('aria-pressed',String(drawer===plugin.app.workspace.leftSplit));
+    row.querySelector('.ovn-mobile-home:not(.ovn-mobile-files)').setAttribute('aria-pressed','false');
     const hint=document.createElement('div');hint.className='ovn-mobile-drawer-recovery';hint.textContent=uiText("ui.no-sidebar-view-selected-open-overview-or");hint.hidden=!isEmpty;
     inner.prepend(row,hint);controls.set(drawer,{row,hint,files});
   }
@@ -13469,7 +13395,7 @@ async function duplicateMarkdownNote(app, sourcePath, target = null) {
     .map(({file}) => [file.path, file]));
   // Check the native index as well. Unknown placement or syntax must not
   // leave the duplicate pointing to an attachment owned by the source.
-  const inventory = inspectNoteAssets(app, source, '_assets', null, text);
+  const inventory = inspectNoteAssets(app, source, undefined, null, text);
   if (inventory.links.some(({file}) => !/\.(?:md|base|canvas)$/i.test(file.name) && !assets.has(file.path)))
     throw Error(uiText('collections.duplicateAttachmentLink'));
   const targets = new Map();
@@ -13494,7 +13420,7 @@ async function duplicateMarkdownNote(app, sourcePath, target = null) {
       checkTarget();
       const file = assets.get(original);
       if (vault.getAbstractFileByPath(original) !== file) throw Error(uiText('collections.duplicateSourceChanged'));
-      if (!vault.getAbstractFileByPath(targetFolder)) {
+      if (targetFolder && !vault.getAbstractFileByPath(targetFolder)) {
         try { await vault.createFolder(targetFolder); }
         catch (error) { if (!(vault.getAbstractFileByPath(targetFolder) instanceof TFolder)) throw error; }
       }

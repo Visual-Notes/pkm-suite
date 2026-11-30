@@ -1,4 +1,5 @@
 'use strict';
+const {attachmentFolder, attachmentFolderOrNull} = require('./attachment-location.cjs');
 // Shared asset ownership service extracted from the Suite's VN/VTN/LMS sources.
 // Ports retain native file identity and the acquiring module's Notice implementation.
 // Per-app coordinator key, reference counting and all safety checks are unchanged.
@@ -35,13 +36,14 @@ function exclusiveResolve(app, note, raw, syntax='wiki', includeDocuments=false)
   const vaultPath=exclusiveNormalize(value);
   const relativePath=value.startsWith('/') ? null :
     exclusiveNormalize((parent ? parent + '/' : '') + value);
-  const localAssetPath=value.includes('/') ? null :
-    exclusiveNormalize((parent ? parent + '/' : '') + '_assets/' + value);
+  const attachmentDir=attachmentFolderOrNull(app,note.path);
+  const localAssetPath=attachmentDir && !value.includes('/')
+    ? exclusiveNormalize(attachmentDir + '/' + value) : null;
   // Markdown, HTML and CSS URLs are relative to the source note. Wiki links
-  // generally use the Obsidian resolver or vault paths. Do not mistake a
-  // root _assets/file.jpg for the sibling X/_assets/file.jpg of X/Note.md.
+  // generally use Obsidian's resolver or explicit vault paths.
   const relativeFirst=syntax!=='wiki' || value.startsWith('./') ||
-    value.startsWith('../') || value.startsWith('_assets/');
+    value.startsWith('../') || (parent && attachmentDir?.startsWith(parent+'/') &&
+      value.startsWith(attachmentDir.slice(parent.length+1)+'/'));
   const order=relativeFirst ? [relativePath,vaultPath,localAssetPath] :
     [vaultPath,localAssetPath,relativePath];
   let file=null;
@@ -190,15 +192,14 @@ function exclusiveOpenEditor(app, path, stored) {
   return {view};
 }
 async function exclusiveTarget(app, note, source, allocated) {
-  const parent=note.path.includes('/') ? note.path.slice(0,note.path.lastIndexOf('/')) : '';
-  const folder=parent ? parent + '/_assets' : '_assets';
+  const folder=attachmentFolder(app,note.path);
   const basename=source.name.replace(/\.[^.]+$/,'');
   const ext=source.name.slice(basename.length);
   const noteSlug=note.basename.replace(/[^\p{L}\p{N}_-]+/gu,'-').slice(0,36) || 'Notiz';
   for (let count=1;count<=10000;count++) {
     const suffix=String(count).padStart(3,'0');
     const name=`${basename}--${noteSlug}-${suffix}${ext}`;
-    const candidate=folder+'/'+name;
+    const candidate=folder ? folder+'/'+name : name;
     if (!exclusiveSafePath(candidate)) throw new Error('Ungültiger Zielpfad');
     if (!allocated.has(candidate) && !app.vault.getAbstractFileByPath(candidate) &&
         !(await app.vault.adapter.exists(candidate))) {
@@ -285,12 +286,14 @@ function exclusiveCoordinator(app) {
           throw new Error('Quellanhang wurde während des Kopierens ersetzt');
         const content=await app.vault.readBinary(copy.source);
         if(!content?.byteLength)throw new Error(`Anhang konnte nicht gelesen werden: ${copy.sourcePath}`);
-        const folder=app.vault.getAbstractFileByPath(copy.folder);
-        if(!folder) {
-          try { await app.vault.createFolder(copy.folder); } catch(error) {
-            if(!app.vault.getAbstractFileByPath(copy.folder)) throw error;
-          }
-        } else if(!(folder instanceof TFolder)) throw new Error('Der _assets-Pfad ist keine Mappe');
+        if (copy.folder) {
+          const folder=app.vault.getAbstractFileByPath(copy.folder);
+          if(!folder) {
+            try { await app.vault.createFolder(copy.folder); } catch(error) {
+              if(!(app.vault.getAbstractFileByPath(copy.folder) instanceof TFolder)) throw error;
+            }
+          } else if(!(folder instanceof TFolder)) throw new Error('Der Anhangspfad ist kein Ordner.');
+        }
         if(app.vault.getAbstractFileByPath(copy.path) || await app.vault.adapter.exists(copy.path))
           throw new Error('Asset-Zieldatei inzwischen vorhanden');
         const written=await app.vault.createBinary(copy.path,content);

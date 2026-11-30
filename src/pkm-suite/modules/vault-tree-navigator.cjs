@@ -1,4 +1,5 @@
 'use strict';
+const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
@@ -228,57 +229,6 @@ function vtnBasePopoutMayCloseOnEscape(event, leaf, workspace, popoutDoc) {
 // getAvailablePathForAttachment() may create a missing directory. Neither API
 // is appropriate for inspection. Actual writes keep using Obsidian's attachment
 // API with their separate collision and safety checks.
-function vnVtnAssetFolder(app, notePath) {
-  const preference = app?.vault?.getConfig?.('attachmentFolderPath');
-  if (typeof preference !== 'string')
-    throw new Error('Obsidians Einstellung für den Anhangsordner ist nicht verfügbar.');
-  if (typeof notePath !== 'string' || !notePath || notePath.startsWith('/') ||
-      notePath.includes('\\') || notePath.split('/').some(p => !p || p === '.' || p === '..'))
-    throw new Error('Ungültiger Notizpfad für die Anhangsordnerprüfung.');
-  if (preference.includes('\\') || /[{}]/.test(preference) ||
-      (preference.startsWith('/') && preference !== '/'))
-    throw new Error('Nicht unterstützter Anhangsordner in den Obsidian-Einstellungen.');
-  const slash = notePath.lastIndexOf('/');
-  const noteFolder = slash < 0 ? '' : notePath.slice(0, slash);
-  let path;
-  if (preference === '/' || preference === '') path = '';
-  else if (preference === '.' || preference === './') path = noteFolder;
-  else if (preference.startsWith('./'))
-    path = [noteFolder, preference.slice(2)].filter(Boolean).join('/');
-  else path = preference;
-  if (path.startsWith('/') || path.includes('\\') ||
-      (path && path.split('/').some(p => !p || p === '.' || p === '..')))
-    throw new Error('Ungültiger Anhangsordner in den Obsidian-Einstellungen.');
-  return path;
-}
-// Ownership eligibility for cleaning an original after a note move:
-// determine local attachment ancestry from the note's PREVIOUS path, not
-// solely from getNewFileParent(), which can disagree with the actual source
-// after a move. This only admits a cleanup CANDIDATE; the full vault-wide
-// reference, file identity and content checks still decide whether to trash.
-// Unknown, global and other notes' attachment folders remain excluded.
-function vnVtnOwnedMoveSource(app, oldNotePath, sourcePath) {
-  if (!oldNotePath || !sourcePath || typeof sourcePath !== 'string') return false;
-  const slash = oldNotePath.lastIndexOf('/');
-  const noteDirectory = slash < 0 ? '' : oldNotePath.slice(0, slash);
-  const sourceSlash = sourcePath.lastIndexOf('/');
-  if (sourceSlash < 0) return false;
-  const sourceDirectory = sourcePath.slice(0, sourceSlash);
-  if (!sourceDirectory || sourcePath.split('/').some(p => !p || p === '.' || p === '..')) return false;
-  // Existing VN/VTN notes already use a dedicated _assets directory. Its
-  // exact path remains provable even when Obsidian now reports a different
-  // attachment destination. Never infer ownership from a filename alone.
-  const previousLocalAssets = noteDirectory ? noteDirectory + '/_assets' : '_assets';
-  if (noteDirectory && sourceDirectory === previousLocalAssets) return true;
-  // Preserve support for other explicitly configured note-local subfolders,
-  // while continuing to protect shared/central attachment directories.
-  let configured;
-  try { configured = vnVtnAssetFolder(app, oldNotePath); }
-  catch (_) { return false; }
-  return !!noteDirectory && !!configured && configured !== noteDirectory &&
-    configured.startsWith(noteDirectory + '/') &&
-    sourceDirectory === configured;
-}
 
 const VIEW_TYPE = 'vault-tree-navigator-view';
 const DEFAULT_SETTINGS = Object.freeze({
@@ -2978,7 +2928,7 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
         retain('Fremde Quelle oder zentraler Anhangsordner: Original bleibt erhalten.');continue;
       }
       if (evidence.get(path)) {retain(evidence.get(path));continue;}
-      // Files in a verified private note-local _assets directory are not
+      // Files in a verified note-local attachment directory are not
       // restricted to a handful of media extensions. This also handles ZIP,
       // DMG, JPL and other explicitly linked binary packages. Protect actual
       // native documents/system files and all non-owned paths instead.
@@ -3426,16 +3376,12 @@ class VaultTreeMoveModal extends Modal {
 
 }
 
-// VTN 0.1.115: When a note is trashed, its own explicitly referenced files
-// in the sibling _assets folder go into local .trash as well. Do not use the
+// VTN 0.1.115: When a note is trashed, its explicitly linked, verified local attachments go into local .trash as well. Do not use the
 // strict move/rewrite engine here: deletion does not rewrite any link tokens.
 // Other notes' assets in the same directory are never deleted by folder scan.
-function vtnNoteTrashLocalAsset(note, file) {
+function vtnNoteTrashLocalAsset(app, note, file) {
   if (!isMarkdownFile(note) || !(file instanceof TFile) || !vtnAssetPathSafe(file.path)) return false;
-  const parent = note.path.includes('/') ? note.path.slice(0, note.path.lastIndexOf('/')) : '';
-  const folder = parent ? `${parent}/_assets` : '_assets';
-  const directory = file.path.includes('/') ? file.path.slice(0, file.path.lastIndexOf('/')) : '';
-  return directory === folder && !['md','base','canvas'].includes(file.extension.toLowerCase()) &&
+  return vnVtnOwnedMoveSource(app,note.path,file.path) && !['md','base','canvas'].includes(file.extension.toLowerCase()) &&
     !file.path.split('/').some(part => part === '.obsidian' || part === '.trash');
 }
 function vtnTrashNormalizeLinkPath(path) {
@@ -3455,16 +3401,16 @@ function vtnTrashResolveNoteLocalAsset(app, note, raw) {
   if (!link) return null;
   const parent = note.path.includes('/') ? note.path.slice(0, note.path.lastIndexOf('/')) : '';
   const paths = [];
-  // Both vault-relative links (TEST/_assets/image.png) and note-relative links
-  // (_assets/image.png, ./_assets/image.png) are used in existing vaults.
+  // Try explicit vault and note paths before a bare-name fallback.
   paths.push(vtnTrashNormalizeLinkPath(link.replace(/^\/+/, '')));
   if (!link.startsWith('/')) paths.push(vtnTrashNormalizeLinkPath(parent ? parent + '/' + link : link));
   // Obsidian wikilinks often consist of just the filename.
-  if (!link.includes('/')) paths.push(vtnTrashNormalizeLinkPath((parent ? parent + '/' : '') + '_assets/' + link));
+  const attachmentDir = attachmentFolderOrNull(app,note.path);
+  if (attachmentDir && !link.includes('/')) paths.push(attachmentDir + '/' + link);
   for (const path of paths) {
     if (!path) continue;
     const file = app.vault.getAbstractFileByPath(path);
-    if (vtnNoteTrashLocalAsset(note,file)) return file;
+    if (vtnNoteTrashLocalAsset(app,note,file)) return file;
   }
   return null;
 }
@@ -3484,7 +3430,7 @@ function vtnTrashNoteLinkedAssets(app, note, text) {
   // HTML media links used by some imported notes.
   const html = /\b(?:src|href)\s*=\s*["']([^"'\r\n]+)["']/gi;
   while ((match=html.exec(text))) add(match[1]);
-  // File-valued YAML properties can also refer to a local _assets file.
+  // File-valued YAML properties can also refer to a local attachment.
   const yaml = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
   if (yaml) {
     const prop = /^\s*(?:cover|image|thumbnail|banner|poster)\s*:\s*["']?([^"'\s#]+)["']?/gmi;

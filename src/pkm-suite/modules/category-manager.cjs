@@ -1,4 +1,5 @@
 'use strict';
+const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource } = require('../attachment-location.cjs');
 
 /* Category Manager 0.2.50 – eigenständiges Obsidian-Plugin, ohne Laufzeit-Abhängigkeiten zu VN/LMS. */
 const { getLanguage, Plugin, Modal, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
@@ -3609,57 +3610,6 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
 function isMarkdownFile(file) { return file instanceof TFile && file.extension.toLowerCase() === 'md'; }
 function isVaultFile(file) { return file instanceof TFile; }
 function vtnMoveFoldedName(name) { return name.normalize('NFC').toLocaleLowerCase('en-US'); }
-function vnVtnAssetFolder(app, notePath) {
-  const preference = app?.vault?.getConfig?.('attachmentFolderPath');
-  if (typeof preference !== 'string')
-    throw new Error('Obsidians Einstellung für den Anhangsordner ist nicht verfügbar.');
-  if (typeof notePath !== 'string' || !notePath || notePath.startsWith('/') ||
-      notePath.includes('\\') || notePath.split('/').some(p => !p || p === '.' || p === '..'))
-    throw new Error('Ungültiger Notizpfad für die Anhangsordnerprüfung.');
-  if (preference.includes('\\') || /[{}]/.test(preference) ||
-      (preference.startsWith('/') && preference !== '/'))
-    throw new Error('Nicht unterstützter Anhangsordner in den Obsidian-Einstellungen.');
-  const slash = notePath.lastIndexOf('/');
-  const noteFolder = slash < 0 ? '' : notePath.slice(0, slash);
-  let path;
-  if (preference === '/' || preference === '') path = '';
-  else if (preference === '.' || preference === './') path = noteFolder;
-  else if (preference.startsWith('./'))
-    path = [noteFolder, preference.slice(2)].filter(Boolean).join('/');
-  else path = preference;
-  if (path.startsWith('/') || path.includes('\\') ||
-      (path && path.split('/').some(p => !p || p === '.' || p === '..')))
-    throw new Error('Ungültiger Anhangsordner in den Obsidian-Einstellungen.');
-  return path;
-}
-// Ownership eligibility for cleaning an original after a note move:
-// determine local attachment ancestry from the note's PREVIOUS path, not
-// solely from getNewFileParent(), which can disagree with the actual source
-// after a move. This only admits a cleanup CANDIDATE; the full vault-wide
-// reference, file identity and content checks still decide whether to trash.
-// Unknown, global and other notes' attachment folders remain excluded.
-function vnVtnOwnedMoveSource(app, oldNotePath, sourcePath) {
-  if (!oldNotePath || !sourcePath || typeof sourcePath !== 'string') return false;
-  const slash = oldNotePath.lastIndexOf('/');
-  const noteDirectory = slash < 0 ? '' : oldNotePath.slice(0, slash);
-  const sourceSlash = sourcePath.lastIndexOf('/');
-  if (sourceSlash < 0) return false;
-  const sourceDirectory = sourcePath.slice(0, sourceSlash);
-  if (!sourceDirectory || sourcePath.split('/').some(p => !p || p === '.' || p === '..')) return false;
-  // Existing VN/VTN notes already use a dedicated _assets directory. Its
-  // exact path remains provable even when Obsidian now reports a different
-  // attachment destination. Never infer ownership from a filename alone.
-  const previousLocalAssets = noteDirectory ? noteDirectory + '/_assets' : '_assets';
-  if (noteDirectory && sourceDirectory === previousLocalAssets) return true;
-  // Preserve support for other explicitly configured note-local subfolders,
-  // while continuing to protect shared/central attachment directories.
-  let configured;
-  try { configured = vnVtnAssetFolder(app, oldNotePath); }
-  catch (_) { return false; }
-  return !!noteDirectory && !!configured && configured !== noteDirectory &&
-    configured.startsWith(noteDirectory + '/') &&
-    sourceDirectory === configured;
-}
 
 const VTN_ASSET_LIMIT = 64 * 1024 * 1024;
 const VTN_ASSET_EXTENSION = /\.(?:png|jpe?g|gif|svg|webp|bmp|avif|tiff?|heic|pdf|mp3|wav|m4a|ogg|flac|mp4|mov|webm|zip|css)$/i;
@@ -4008,7 +3958,6 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
 // CM-batch staging: Anhangskopien entstehen vor der Notizverschiebung.
 // Im Erfolgsfall werden ausschließlich verifizierte, unbenutzte Originale
 // durch dieselbe reversible VTN-Referenzprüfung in Obsidians Papierkorb gelegt.
-// Für jede verschobene Notiz liegt der neue Asset-Ordner auf gleicher Ebene.
 async function cmgrPrepareSafeMove(app, file, to) {
   if (!isMarkdownFile(file) || app.vault.getAbstractFileByPath(file.path) !== file)
     throw new Error('Quelle ist keine gültige Markdown-Datei mehr.');
@@ -4019,18 +3968,18 @@ async function cmgrPrepareSafeMove(app, file, to) {
   const guard = vtnAssetEditorGuard(app, oldPath, text);
   if (guard.issue) throw new Error(guard.issue);
   const recovery = vtnCaptureNoteAssets(app, file, text);
-  const assetFolder = (to.includes('/') ? to.slice(0,to.lastIndexOf('/'))+'/' : '') + '_assets';
+  const assetFolder = vnVtnAssetFolder(app, to);
   const vault = app.vault, adapter=vault.adapter;
   if (typeof adapter?.exists !== 'function' || typeof adapter?.list !== 'function' ||
       typeof vault.createBinary !== 'function' || typeof vault.readBinary !== 'function' ||
       typeof app.fileManager?.renameFile !== 'function')
     throw new Error('Eine benötigte Obsidian-Dateioperation ist nicht verfügbar.');
-  const folderObject = vault.getAbstractFileByPath(assetFolder);
-  if (folderObject && !(folderObject instanceof TFolder)) throw new Error('Der Zielpfad für _assets ist keine Ordnerstruktur.');
+  const folderObject = assetFolder ? vault.getAbstractFileByPath(assetFolder) : vault.getRoot();
+  if (folderObject && !(folderObject instanceof TFolder)) throw new Error('Der Zielpfad für Anhänge ist keine Ordnerstruktur.');
   // Hier werden keine ungesicherten Dateinamen auf gut Glück überschrieben.
-  const physicalFolderExists = await adapter.exists(assetFolder);
-  if (!folderObject && physicalFolderExists) throw new Error('Nicht indizierter _assets-Ordner am Ziel. Keine automatische Änderung.');
-  const existing = folderObject ? await adapter.list(assetFolder) : {files:[],folders:[]};
+  const physicalFolderExists = await adapter.exists(assetFolder || '/');
+  if (!folderObject && physicalFolderExists) throw new Error('Nicht indizierter Anhangsordner am Ziel. Keine automatische Änderung.');
+  const existing = folderObject ? await adapter.list(assetFolder || '/') : {files:[],folders:[]};
   if (!Array.isArray(existing.files) || !Array.isArray(existing.folders))
     throw new Error('Der Inhalt des Anhang-Zielordners kann nicht geprüft werden.');
   const taken = new Set([...existing.files,...existing.folders].map(p=>vtnMoveFoldedName(p.split('/').pop())));
@@ -4046,7 +3995,7 @@ async function cmgrPrepareSafeMove(app, file, to) {
     const dot=candidate.lastIndexOf('.'), stem=dot>0?candidate.slice(0,dot):candidate, ext=dot>0?candidate.slice(dot):'';
     let next=2;
     while (taken.has(vtnMoveFoldedName(candidate))) candidate=stem+'-'+next++ + ext;
-    const target=assetFolder+'/'+candidate;
+    const target=assetFolder ? assetFolder+'/'+candidate : candidate;
     if (!vtnAssetPathSafe(target) || target===source.path ||
         vault.getAbstractFileByPath(target) || await adapter.exists(target))
       throw new Error('Unsicherer Anhang-Zielpfad: '+target);
@@ -4104,8 +4053,8 @@ async function cmgrMoveNoteAndAssets(app, file, to) {
       throw new Error('Der Zieldateiname ist belegt oder konnte nicht geprüft werden.');
     if (vault.getAbstractFileByPath(to) || await adapter.exists(to))
       throw new Error('Am Ziel existiert bereits eine gleichnamige Notiz.');
-    if (plan.rows.length && !vault.getAbstractFileByPath(plan.assetFolder)) {
-      if (await adapter.exists(plan.assetFolder)) throw new Error('_assets wurde inzwischen belegt.');
+    if (plan.rows.length && plan.assetFolder && !vault.getAbstractFileByPath(plan.assetFolder)) {
+      if (await adapter.exists(plan.assetFolder)) throw new Error('Der Anhangsordner wurde inzwischen belegt.');
       await vault.createFolder(plan.assetFolder);
     }
     for (const row of plan.rows) {

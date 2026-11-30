@@ -1,3 +1,4 @@
+const { isNoteLocalAttachment: lmsTrashLocalAssetOwnership } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const lmsPdfWidth=require('../pdf-width.cjs');
 const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColor}=require('../backdrop.cjs');
@@ -19,6 +20,7 @@ const DEFAULT_GRID_COLUMNS = 2;
 const DEFAULT_YOUTUBE_WIDTH_MODE = 'native'; // Native Obsidian sizing until opted in.
 const DEFAULT_YOUTUBE_FIXED_WIDTH = 800;
 const DEFAULT_YOUTUBE_POSTER_ENABLED = true; // One-click thumbnail preview, no changes to Markdown.
+const MOBILE_BLOCK_MENU_DELAY = 500;
 function lmsYoutubeSizingMode(value) {
   return ['native', 'fixed', 'fluid'].includes(value) ? value : DEFAULT_YOUTUBE_WIDTH_MODE;
 }
@@ -1636,7 +1638,7 @@ async function lmsWebSaveThumbnail(app, sourceFile, remoteUrl) {
   const ext = lmsWebImageExtension(bytes);
   if (!ext) throw new Error('Das Vorschaubild hat kein unterstütztes, sicheres Bildformat.');
   // Obsidian chooses the actual attachment folder for THIS note, including
-  // folder-relative or vault-global settings. Never assume '_assets'.
+  // folder-relative or vault-global settings.
   const target = await app.fileManager.getAvailablePathForAttachment(`lms-web-preview.${ext}`, sourceFile.path);
   if (app.vault.getAbstractFileByPath(target)) throw new Error('Vorschaubild-Ziel bereits vorhanden.');
   const file = await app.vault.createBinary(target, response.arrayBuffer);
@@ -2692,23 +2694,6 @@ function lmsTrashStableHash(value) {
   let hash=2166136261;
   for(let i=0;i<value.length;i++)hash=Math.imul(hash^value.charCodeAt(i),16777619);
   return (hash>>>0).toString(16);
-}
-function lmsTrashLocalAssetOwnership(app, notePath, assetPath) {
-  if(typeof notePath!=='string' || !notePath.endsWith('.md') ||
-     typeof assetPath!=='string' || assetPath.split('/').some(p=>!p || p==='.' || p==='..'))return false;
-  const slash=notePath.lastIndexOf('/');
-  // Root-level notes cannot prove private ownership of a vault-wide _assets.
-  if(slash<1)return false;
-  const noteDir=notePath.slice(0,slash);
-  const sourceDir=assetPath.slice(0,assetPath.lastIndexOf('/'));
-  if(!sourceDir || assetPath.split('/').includes('.obsidian') ||
-     assetPath.split('/').includes('.trash'))return false;
-  if(sourceDir===noteDir+'/_assets')return true;
-  const pref=app.vault.getConfig?.('attachmentFolderPath');
-  if(typeof pref!=='string' || !pref.startsWith('./') || pref==='./')return false;
-  const suffix=pref.slice(2);
-  if(!suffix || suffix.includes('\\') || suffix.split('/').some(p=>!p||p==='.'||p==='..'))return false;
-  return sourceDir===noteDir+'/'+suffix;
 }
 function lmsTrashTargetFromLink(raw) {
   if(typeof raw!=='string')return null;
@@ -10993,7 +10978,7 @@ const editorExtension = [
         if (event.type === 'pointerdown') {
           if(this.mobileTouch)return;
           event.preventDefault();event.stopPropagation();
-          this.mobileTouch={id:event.pointerId};
+          this.mobileTouch={id:event.pointerId,time:event.timeStamp,x:event.clientX,y:event.clientY,moved:false};
           this.onMouseDown(mouse('mousedown',1));
           this.mobileTouch.doc=this.view.state.doc;
           try{this.overlay.setPointerCapture(event.pointerId);}catch(_){}
@@ -11004,9 +10989,18 @@ const editorExtension = [
         if(event.type==='pointercancel'||event.type==='lostpointercapture'||this.view.state.doc!==start.doc){
           this.mobileTouch=null;this.pendingMove=null;this.drag=null;this.cancelMoveDrag();this.stopAutoScroll();return;
         }
+        const dx=event.clientX-start.x,dy=event.clientY-start.y;
+        if(dx*dx+dy*dy>=25)start.moved=true;
         if(event.type==='pointermove')this.onMouseMove(mouse('mousemove',1));
         if(event.type==='pointerup'){
-          this.mobileTouch=null;this.onMouseUp(mouse('mouseup',0));this.stopAutoScroll();
+          this.mobileTouch=null;
+          if(!start.moved && !this.moveDrag && event.timeStamp-start.time>=MOBILE_BLOCK_MENU_DELAY){
+            // Wait for release: even a long hold may turn into a block drag.
+            this.pendingMove=null;
+            this.drag=null;
+            this.onContextMenu(mouse('contextmenu',0));
+          } else this.onMouseUp(mouse('mouseup',0));
+          this.stopAutoScroll();
           try{this.overlay.releasePointerCapture(event.pointerId);}catch(_){}
         }
       };
@@ -14474,6 +14468,8 @@ const editorExtension = [
     // obwohl die eigentliche Mausfläche als Overlay über dem Editor liegt.
     event.preventDefault();
     event.stopPropagation();
+    if(this.mobileSurface && (this.mobileTouch || event.pointerType==='touch' ||
+        event.sourceCapabilities?.firesTouchEvents))return;
 
     // Eine eventuell vorhandene native Browser-Textauswahl darf die LMS-
     // Darstellung beim Kontextmenü nicht überlagern. Die CodeMirror-Auswahl

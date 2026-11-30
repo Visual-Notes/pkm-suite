@@ -1421,7 +1421,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   color: var(--text-success, var(--text-accent));
 }
 
-/* v0.1.50 – read-only cross-note usage and proposed _assets destinations. */
+/* Read-only cross-note usage and proposed attachment destinations. */
 .ovn-asset-inspection-modal .ovn-asset-plan-list { max-height:min(320px,34vh); }
 .ovn-asset-inspection-modal .ovn-asset-target { overflow-wrap:anywhere; margin-top:5px; font-size:var(--font-ui-smaller); color:var(--text-normal); }
 .ovn-asset-inspection-modal .ovn-asset-operation { font-weight:600; color:var(--text-normal); }
@@ -3191,6 +3191,25 @@ body.is-mobile .ovn-root .ovn-cards-pane > .ovn-cards-header {
 body.is-mobile .ovn-root .ovn-nav-pane > .ovn-header {padding-inline-start:21px;}
 body.is-mobile .ovn-root .ovn-tree {padding-inline:12px;}
 body.is-mobile .ovn-root .ovn-cards-scroll {padding-inline:12px;}
+
+@media (orientation: landscape) {
+  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] {
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-shell {
+    height: auto;
+    min-height: 100%;
+  }
+  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-cards-pane {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-cards-scroll {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+}
 body.is-mobile .ovn-root :is(.ovn-nav-pane,.ovn-nav-pane > .ovn-header,.ovn-tree) {background:var(--background-secondary);}
 body.is-mobile .ovn-root .ovn-container-branch.is-expanded {background:var(--background-primary);}
 body.is-mobile .ovn-root .ovn-container:not(.is-selected):not(.is-active-ancestor):not(.has-color) {background:var(--background-primary);}
