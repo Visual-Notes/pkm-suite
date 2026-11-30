@@ -1676,7 +1676,6 @@ Hidden also means not focusable, clickable, or read by screen readers */
    Width is isolated to this single modal and respects Obsidian themes. */
 .modal.ec-event-edit-modal, .modal-container.ec-event-edit-modal {
   --modal-max-width: none;
-  width: min(570px, calc(100vw - 32px)) !important;
   height: auto !important;
   max-height: calc(100vh - 32px) !important;
   box-sizing: border-box;
@@ -2304,7 +2303,6 @@ body.is-mobile .tk-main-calendar-wrap.tk-has-week-gutter > .tk-month-week-gutter
 body.is-mobile .tk-week-gutter-row { font-size: 9px; }
 body.is-mobile .tk-root .tk-calendar .tk-main-day-number { font-size: 12px; padding: 3px; }
 body.is-mobile .tk-root .tk-calendar .tk-month-event { font-size: 11px; }
-body.is-mobile .modal.ec-event-edit-modal { padding: 12px; overflow: auto; max-height: calc(100% - 16px) !important; }
 body.is-mobile .ec-event-edit-modal .tk-form-row { flex-direction: column; grid-template-columns: minmax(0,1fr); }
 body.is-mobile .ec-event-edit-modal .tk-field { min-width: 0; width: 100%; }
 body.is-mobile .ec-event-edit-modal input,
@@ -2361,8 +2359,8 @@ body.is-mobile .modal.ec-calendar-modal {
   --ec-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
   --ec-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
   position:absolute!important;
-  inset:auto!important;top:calc(var(--ec-safe-top) + 4px)!important;left:4px!important;
-  margin:0!important;padding:4px!important;
+  inset:auto!important;
+  margin:0!important;
 }
 body.is-mobile .ec-calendar-modal :is(.modal-close-button,.modal-header-button) {
   top:4px!important;right:4px!important;width:36px;height:36px;
@@ -2452,18 +2450,6 @@ body.is-mobile .ec-calendar-modal .tk-mobile-calendar .tk-calendar-layout {
   flex:1 1 0;min-height:0;height:auto;overflow:hidden;
 }
 
-/* Mobile event editing follows the same opaque page presentation as Calendar. */
-body.is-mobile .modal.ec-event-edit-modal {
-  --ec-event-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
-  --ec-event-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
-  position:absolute!important;inset:auto!important;left:0!important;top:var(--ec-event-safe-top)!important;
-  width:100%!important;max-width:100%!important;min-width:0!important;
-  height:calc(100% - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
-  max-height:calc(100% - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
-  min-height:0;margin:0!important;padding:0!important;overflow:hidden;
-  background:var(--background-primary,#fff)!important;border:0!important;border-radius:0!important;box-shadow:none!important;
-}
-body.is-mobile .ec-event-edit-modal > :is(.modal-header,.modal-close-button,.modal-header-button) {display:none!important;}
 body.is-mobile .ec-event-edit-modal > .modal-content {
   flex:1 1 0;min-height:0;margin:0;padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain;
   padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));

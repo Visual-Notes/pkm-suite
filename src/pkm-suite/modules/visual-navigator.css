@@ -2682,7 +2682,7 @@ body.is-mobile .lms-modal-editor-window {
 .ovn-filter-modal .ovn-filter-cm-group { padding:6px 0 8px; border-bottom:1px solid var(--background-modifier-border); }
 .ovn-filter-modal .ovn-filter-cm-group:last-child { border-bottom:0; }
 .ovn-filter-modal .ovn-filter-cm-heading { display:block; padding:4px 8px; color:var(--text-muted); font-size:var(--font-ui-small); }
-.ovn-filter-modal .ovn-filter-options:has(.ovn-filter-cm-group) { max-height:280px; }
+.ovn-filter-modal .ovn-filter-options-grouped { max-height:280px; }
 
 .ovn-filter-modal .ovn-filter-cm-shortcut { display:block; margin:0 0 12px; color:var(--text-accent); }
 
@@ -2793,11 +2793,6 @@ body.is-mobile .ovn-root .ovn-header .ovn-sort-button {
 body.is-mobile .ovn-root .ovn-current-container-header { padding: 6px 10px; }
 body.is-mobile .ovn-root .ovn-cards-scroll { padding: 8px 10px; }
 body.is-mobile .ovn-root .ovn-selection-toolbar { flex-wrap: wrap; }
-body.is-mobile .modal.lms-modal-editor-window {
-  width: calc(100% - 16px) !important; max-width: calc(100% - 16px) !important;
-  height: calc(100% - 16px) !important; max-height: calc(100% - 16px) !important;
-  margin: 8px;
-}
 body.is-mobile .lms-modal-editor-toolbar {
   flex: 0 0 auto; flex-wrap: wrap; min-height: 56px; gap: 6px; padding: 8px 48px 8px 10px;
 }
@@ -2855,19 +2850,11 @@ body.is-mobile .ovn-root .ovn-cards-scroll {padding:6px 8px;}
 body.is-mobile .ovn-root .ovn-grid {gap:8px;}
 @media(max-height:500px){body.is-mobile .ovn-root .ovn-nav-pane {min-height:88px;flex-basis:32%;max-height:36%;}}
 
-/* 0.1.290: Compact is not edge-to-edge. Reserve system-bar/cutout space.
-   Some Android WebViews expose no safe-area value: keep a small 28px
-   vertical fallback instead of placing controls under the system bars. */
+/* Keep the embedded editor inside the mobile safe area. */
 body.is-mobile .modal.lms-modal-editor-window {
-  --ovn-note-inset-top:max(28px,calc(var(--safe-area-inset-top,0px) + 4px),calc(env(safe-area-inset-top,0px) + 4px));
-  --ovn-note-inset-bottom:max(28px,calc(var(--safe-area-inset-bottom,0px) + 4px),calc(env(safe-area-inset-bottom,0px) + 4px));
-  --ovn-note-inset-left:max(4px,var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px));
-  --ovn-note-inset-right:max(4px,var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px));
   --file-margins:12px 16px;
   --file-line-width:100%;
   box-sizing:border-box;
-  width:calc(100% - var(--ovn-note-inset-left) - var(--ovn-note-inset-right))!important;
-  max-width:calc(100% - var(--ovn-note-inset-left) - var(--ovn-note-inset-right))!important;
   height:calc(100% - var(--ovn-note-inset-top) - var(--ovn-note-inset-bottom))!important;
   max-height:calc(100% - var(--ovn-note-inset-top) - var(--ovn-note-inset-bottom))!important;
   min-width:0;

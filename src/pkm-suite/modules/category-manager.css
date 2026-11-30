@@ -426,8 +426,8 @@
 .cmgr-bulk-choice input[type=checkbox] { flex: 0 0 auto; margin: 0; }
 .cmgr-bulk-choice span { min-width: 0; }
 .cmgr-bulk-choice:hover { background: var(--background-modifier-hover); }
-.cmgr-bulk-choice:has(input:checked) { color: var(--text-accent); font-weight: 600; }
-.cmgr-bulk-choice:has(input:disabled) { opacity: .7; cursor: default; }
+.cmgr-bulk-choice.is-selected { color: var(--text-accent); font-weight: 600; }
+.cmgr-bulk-choice.is-disabled { opacity: .7; cursor: default; }
 .cmgr-bulk-explanation { margin-top: 12px; }
 .cmgr-bulk-footer { margin-top: 12px; }
 @media (max-width: 760px) {

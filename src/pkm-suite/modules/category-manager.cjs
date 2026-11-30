@@ -4558,6 +4558,8 @@ class CmgrBulkModal extends Modal {
         setCmgrAccessibleName(checkbox, key + ': ' + label);
         checkbox.checked = this.plan[key].values.some(v=>keyOf(v)===keyOf(value));
         checkbox.disabled = this.busy;
+        row.classList.toggle('is-selected', checkbox.checked);
+        row.classList.toggle('is-disabled', checkbox.disabled);
         row.createSpan({text:label});
         checkbox.addEventListener('change',()=>this.updateSelection(key,value,checkbox.checked));
       };

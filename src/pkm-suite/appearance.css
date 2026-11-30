@@ -69,7 +69,6 @@ body.pkm-suite-font-profile .cmgr-modal .cmgr-footer button {font-size:var(--pkm
 body.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px);}
 body.is-mobile.pkm-suite-font-profile {--file-line-width:var(--pkm-width,1100px)!important;}
 body.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
-body.is-mobile.pkm-suite-font-profile :is(.workspace-split.mod-root,.modal.lms-modal-editor-window) :is(.markdown-preview-view,.markdown-source-view) {--file-line-width:var(--pkm-width,1100px)!important;}
 
 
 .pkm-suite-name-recovery{width:min(760px,94vw);max-height:90vh}.pkm-suite-name-recovery .modal-content{overflow:auto}.pkm-suite-name-recovery select{width:100%;max-width:100%;white-space:normal}.pkm-suite-name-recovery .setting-item-control{flex-wrap:wrap;gap:8px}.pkm-suite-name-recovery button{white-space:normal;height:auto;min-height:32px}
@@ -122,18 +121,35 @@ body .modal-container.modal-container.pkm-single-backdrop>.modal-bg{background-i
 .pkm-suite-read-status .pkm-suite-read-status-actions .setting-item-control {min-width:0;max-width:100%;flex-wrap:wrap;justify-content:flex-end;gap:8px;}
 .pkm-suite-read-status .pkm-suite-read-status-actions button {max-width:100%;height:auto;min-height:32px;white-space:normal;overflow-wrap:anywhere;}
 
-/* A shared opaque New Note page for Files and Collections on phones. */
-body.is-mobile .modal-container > .modal.pkm-mobile-note-form {
- --pkm-note-form-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
- --pkm-note-form-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
- position:absolute!important;inset:auto!important;top:var(--pkm-note-form-safe-top)!important;left:0!important;
- width:100%!important;max-width:100%!important;min-width:0!important;
- height:calc(100% - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
- max-height:calc(100% - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
- min-height:0;margin:0!important;padding:0!important;display:flex;flex-direction:column;overflow:hidden;
- border:0!important;border-radius:0!important;box-shadow:none!important;background:var(--background-primary,#fff)!important;
+/* New notes and appointments share a phone page that fits the visible
+   viewport when the keyboard opens. Each form retains its own scroll body. */
+body.is-mobile .modal-container > .modal.pkm-mobile-note-form,
+body.is-mobile .modal.ec-event-edit-modal {
+ --pkm-form-safe-top: max(24px, var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+ --pkm-form-safe-bottom: max(24px, var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+ --pkm-form-height: calc(min(100%, var(--pkm-form-viewport-height, 100dvh)) - var(--pkm-form-safe-top) - var(--pkm-form-safe-bottom));
+ position: absolute !important;
+ inset: auto !important;
+ top: calc(var(--pkm-form-viewport-top, 0px) + var(--pkm-form-safe-top)) !important;
+ left: 0 !important;
+ width: 100% !important;
+ max-width: 100% !important;
+ min-width: 0 !important;
+ height: var(--pkm-form-height) !important;
+ max-height: var(--pkm-form-height) !important;
+ min-height: 0;
+ margin: 0 !important;
+ padding: 0 !important;
+ display: flex;
+ flex-direction: column;
+ overflow: hidden;
+ background: var(--background-primary, #fff) !important;
+ border: 0 !important;
+ border-radius: 0 !important;
+ box-shadow: none !important;
 }
-body.is-mobile .pkm-mobile-note-form > :is(.modal-header,.modal-close-button,.modal-header-button) {display:none!important;}
+body.is-mobile .pkm-mobile-note-form > :is(.modal-header,.modal-close-button,.modal-header-button),
+body.is-mobile .ec-event-edit-modal > :is(.modal-header,.modal-close-button,.modal-header-button) {display:none!important;}
 body.is-mobile .pkm-mobile-note-form > .pkm-mobile-note-form-header {
  display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;min-height:61px;
  padding:8px 16px;border-bottom:1px solid var(--background-modifier-border);
@@ -157,7 +173,7 @@ body.is-mobile .pkm-mobile-note-form-body :is(.vnt-note-title-input,.vnt-note-se
  border:1px solid var(--text-muted,#666)!important;border-radius:8px!important;box-shadow:none!important;
 }
 body.is-mobile .pkm-mobile-note-form .modal-content .vnt-note-tree {flex:1 0 96px;height:clamp(96px,32dvh,300px);min-height:96px;max-height:300px;}
-body.is-mobile .pkm-mobile-note-form-footer {
+body.is-mobile :is(.pkm-mobile-note-form-footer,.tk-event-mobile-footer) {
  flex:0 0 auto;padding:8px 16px 16px;border-top:1px solid var(--background-modifier-border);background:var(--background-primary,#fff);
  padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
  padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
@@ -173,27 +189,9 @@ body.is-mobile .modal-container.pkm-mobile-note-form-container > .modal-bg {visi
 body.is-mobile .modal-container.pkm-mobile-note-form-container::before,
 body.is-mobile .modal-container.pkm-mobile-note-form-container::after {display:none!important;}
 
-/* Same phone form spacing and footer for notes and appointments. Only the
-   body scrolls; visualViewport sizing keeps actions above the keyboard. */
-body.is-mobile .modal-container > .modal.pkm-mobile-note-form {
- top:calc(var(--pkm-form-viewport-top,0px) + var(--pkm-note-form-safe-top))!important;
- height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
- max-height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--pkm-note-form-safe-top) - var(--pkm-note-form-safe-bottom))!important;
-}
-body.is-mobile .modal.ec-event-edit-modal {
- display:flex;flex-direction:column;
- top:calc(var(--pkm-form-viewport-top,0px) + var(--ec-event-safe-top))!important;
- height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
- max-height:calc(min(100%,var(--pkm-form-viewport-height,100dvh)) - var(--ec-event-safe-top) - var(--ec-event-safe-bottom))!important;
-}
 body.is-mobile .modal :is(.pkm-mobile-note-form-header,.tk-event-mobile-header) {padding-block:16px;}
 body.is-mobile .modal.pkm-mobile-note-form > .modal-content.pkm-mobile-note-form-body,
 body.is-mobile .modal.ec-event-edit-modal > .modal-content {padding-top:16px;}
-body.is-mobile .tk-event-mobile-footer {
- flex:0 0 auto;padding:8px 16px 16px;border-top:1px solid var(--background-modifier-border);background:var(--background-primary,#fff);
- padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
- padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
-}
 body.is-mobile .tk-event-mobile-footer .tk-form-actions {margin:0;gap:8px;flex-wrap:wrap;}
 body.is-mobile .tk-event-mobile-footer .tk-form-status {max-height:80px;overflow:auto;overflow-wrap:anywhere;margin:0 0 8px;}
 body.is-mobile .tk-event-mobile-footer .tk-form-status:empty {display:none;}

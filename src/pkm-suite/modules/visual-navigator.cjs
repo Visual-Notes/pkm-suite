@@ -4956,6 +4956,7 @@ class PropertyFilterModal extends Modal {
           }
           if(!list.children.length)list.append(el('small','ovn-filter-empty',uiText("ui.no-matching-cat-values")));
         }
+        list.classList.toggle('ovn-filter-options-grouped',list.firstElementChild?.classList.contains('ovn-filter-cm-group')===true);
         for(const name of rule.values){
           const chip=el('span','ovn-filter-chip',name);const x=el('button','','×');x.type='button';x.setAttribute('aria-label',uiText("ui.deselect", {0: (name)}));
           x.addEventListener('click',()=>{ovnDropCategoryValue(rule,name);if(rule.property==='CAT')ovnFilterPruneSubs(this.conditions); for(const redrawSub of this.cmSubRefreshers)redrawSub();redraw();this.refreshHits();});
