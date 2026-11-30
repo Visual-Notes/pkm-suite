@@ -2496,8 +2496,30 @@ body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal) > .modal-bg {v
 body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::before,
 body.is-mobile .modal-container:has(> .modal.ec-event-edit-modal)::after {display:none!important;}
 
-/* A short mobile month page scrolls as a whole; week/day keep their time grid. */
-@media (orientation:landscape){
- body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"]{overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;}
- body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"] .tk-calendar-layout{flex:0 0 auto;min-height:480px;height:max(480px,calc(100dvh - 180px));overflow:visible;}
+/* In a landscape month tab, the native header and Suite toolbar belong to
+   the same scroll area as the full grid. A modal still scrolls its own body. */
+@media (orientation: landscape) {
+  body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"] {
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  body.is-mobile .tk-root.tk-mobile-calendar[data-calendar-view="dayGridMonth"] .tk-calendar-layout {
+    flex: 0 0 auto;
+    min-height: 480px;
+    height: max(480px, calc(100dvh - 180px));
+    overflow: visible;
+  }
+  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"]:has(> .tk-mobile-calendar[data-calendar-view="dayGridMonth"]) {
+    justify-content: flex-start;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"]:has(> .tk-mobile-calendar[data-calendar-view="dayGridMonth"]) > .view-header {
+    flex-shrink: 0;
+  }
+  body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"] > .view-content.tk-mobile-calendar[data-calendar-view="dayGridMonth"] {
+    height: auto;
+    flex: 0 0 auto;
+    overflow: visible;
+  }
 }
