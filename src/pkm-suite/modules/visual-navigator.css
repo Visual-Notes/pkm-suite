@@ -722,6 +722,12 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   color: var(--text-normal);
   box-shadow: var(--shadow-s);
 }
+body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+}
 .ovn-action-menu .ovn-action-menu-item {
   display: flex;
   align-items: center;
@@ -1646,6 +1652,7 @@ body.theme-light .ovn-root .ovn-tree > .ovn-container-branch > .ovn-container-ro
   cursor: pointer;
   color: var(--text-normal);
 }
+.ovn-weblink-delete-paths > .ovn-asset-path + .ovn-asset-path { margin-block-start: 6px; }
 .ovn-folder-scan-results .ovn-folder-scan-section-body { padding: 0 0 12px; }
 .ovn-folder-scan-results .ovn-folder-scan-technical > summary { color: var(--text-muted); font-weight: 400; }
 .ovn-folder-scan-results .ovn-folder-scan-list-count {
@@ -3180,21 +3187,20 @@ body.is-mobile .ovn-root .ovn-tree {padding-inline:12px;}
 body.is-mobile .ovn-root .ovn-cards-scroll {padding-inline:12px;}
 
 @media (orientation: landscape) {
-  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] {
+  body.is-mobile .ovn-root.ovn-mobile-staged {
     overflow: hidden auto;
     overscroll-behavior-y: contain;
   }
-  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-shell {
+  body.is-mobile .ovn-root.ovn-mobile-staged .ovn-shell {
     height: auto;
     min-height: 100%;
   }
-  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-cards-pane {
+  body.is-mobile .ovn-root.ovn-mobile-staged :is(.ovn-nav-pane,.ovn-cards-pane,.ovn-tree,.ovn-cards-scroll) {
     flex: 0 0 auto;
     overflow: visible;
   }
-  body.is-mobile .ovn-root[data-vn-mobile-screen="notes"] .ovn-cards-scroll {
-    flex: 0 0 auto;
-    overflow: visible;
+  body.is-mobile .ovn-mobile-note-managed .ovn-mobile-note-toolbar {
+    margin-block-end: 8px;
   }
 }
 body.is-mobile .ovn-root :is(.ovn-nav-pane,.ovn-nav-pane > .ovn-header,.ovn-tree) {background:var(--background-secondary);}

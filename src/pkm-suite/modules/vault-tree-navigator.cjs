@@ -972,7 +972,7 @@ function vtnContextMenu(doc, trigger, point, actions) {
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && enabled.length) {
       event.preventDefault();
       const index = enabled.indexOf(doc.activeElement);
-      enabled[(index + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) % enabled.length].focus({ preventScroll: true });
+      enabled[(index + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) % enabled.length].focus();
     } else if (event.key === 'Tab') dismiss();
   };
   doc.body.appendChild(popup);

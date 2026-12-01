@@ -1,6 +1,7 @@
 const { isNoteLocalAttachment: lmsTrashLocalAssetOwnership } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const lmsPdfWidth=require('../pdf-width.cjs');
+const {openMobileWeblink}=require('../mobile-weblink.cjs');
 const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColor}=require('../backdrop.cjs');
 const {normalizeLightbox,changeLightbox,lightboxGeometry,lightboxBackground,lightboxInk}=require('../lightbox.cjs');
 const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField } = require("obsidian");
@@ -18135,14 +18136,12 @@ function lmsFormatVtnWeblinkCallouts(root) {
   }
 }
 
-function lmsMobileWeblinkClick(event) {
-  if(!document.body.classList.contains('is-mobile') || event.button!==0)return;
-  const link=event.target?.closest?.('.callout[data-callout="lms-web"] a.external-link,.lms-vtn-weblink a.external-link');
-  if(!link)return;
-  let address;try{address=new URL(link.href);}catch(_){return;}
-  if(!['http:','https:'].includes(address.protocol) || !address.hostname || address.username || address.password)return;
-  event.preventDefault();event.stopImmediatePropagation();
-  window.open(address.href,'_blank','noopener');
+function lmsMobileWeblinkClick(app, event) {
+  if (!document.body.classList.contains('is-mobile') || event.button !== 0) return;
+  const link = event.target?.closest?.('.callout[data-callout="lms-web"] a.external-link, .lms-vtn-weblink-open-link');
+  if (!link || !openMobileWeblink(app, link.getAttribute('href'))) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
 }
 
 // Render-only mobile flow: move the existing embed, never clone an asset/link.
@@ -19484,7 +19483,7 @@ class LineMarginSelector extends Plugin {
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallPdfWidths(element,context,this));
     this.registerMarkdownPostProcessor(element => lmsAudioRefreshRendered(element));
     this.registerMarkdownPostProcessor(element => lmsWebMobileLayout(element));
-    this.registerDomEvent(document,'click',lmsMobileWeblinkClick,true);
+    this.registerDomEvent(document, 'click', event => lmsMobileWeblinkClick(this.app, event), true);
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallReadingCoverMenu(this.app,element,context,this));
     // A purely local, idempotent reading-view enhancement (no file reads).
     this.registerMarkdownPostProcessor(element => {

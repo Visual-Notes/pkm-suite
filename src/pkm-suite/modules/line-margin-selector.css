@@ -1621,14 +1621,17 @@ body.is-mobile .markdown-reading-view .metadata-container {
   margin-inline-start: 0;
 }
 
-/* 0.19.187: 36px visual control inside a 44px mobile touch target. */
 body.is-mobile .lms-go-top-host > .lms-go-top {
-  width:44px;height:44px;right:max(4px,env(safe-area-inset-right,0px));bottom:max(4px,env(safe-area-inset-bottom,0px));
-  background:transparent;border:0;border-radius:4px;
+  width:44px;height:44px;
+  right:calc(20px + env(safe-area-inset-right,0px));
+  bottom:max(8px,env(safe-area-inset-bottom,0px));
+  border:1px solid color-mix(in srgb,var(--background-modifier-border) 75%,var(--text-muted) 25%);
+  border-radius:var(--radius-s);
+  background:var(--background-primary-alt);
+  color:var(--text-muted);
 }
-body.is-mobile .lms-go-top-host > .lms-go-top::before {content:'';position:absolute;inset:4px;border:1px solid var(--text-normal);border-radius:4px;background:var(--background-primary);pointer-events:none;}
-body.is-mobile .lms-go-top-host > .lms-go-top svg {position:relative;width:22px;height:22px;}
-body.is-mobile .lms-go-top-host > .lms-go-top.is-visible:hover {background:transparent;border:0;}
+body.is-mobile .lms-go-top-host > .lms-go-top svg {width:23px;height:23px;}
+body.is-mobile .lms-go-top-host > .lms-go-top.is-visible:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
 
 /* 0.19.188: A mobile touch surface belongs to its editor, not the viewport.
    Hidden tabs/sidebars hide it automatically; padding is reserved by LMS. */

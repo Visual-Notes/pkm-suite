@@ -737,7 +737,6 @@
   flex: 0 0 auto;
   min-height: 0;
   margin: 0;
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 .vtn-pinned-header {
   display: flex;
@@ -1254,3 +1253,26 @@ body.is-mobile .vtn-root button.vtn-section-toggle[aria-expanded="false"]:is(:ho
 
 .vtn-root > .vtn-calendar-section { flex: 0 0 53px; }
 .vtn-root > .vtn-calendar-section[hidden] { display: none; }
+
+
+@media (orientation: landscape) {
+  body.is-mobile .workspace-drawer.vtn-mobile-footer-active:not(.is-pinned) {
+    --mobile-sidebar-width: 100%;
+    --mobile-sidebar-max-width: 100%;
+  }
+  body.is-mobile .workspace-leaf-content[data-type="vault-tree-navigator-view"] > .view-content.vtn-view-content {
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  body.is-mobile .vtn-root {
+    height: auto;
+    min-height: 100%;
+  }
+  body.is-mobile .vtn-root > :is(.vtn-pinned-section,.vtn-folder-section,.vtn-search-section,.vtn-trash-section) {
+    flex-shrink: 0;
+  }
+  body.is-mobile .vtn-root :is(.vtn-pinned-list,.vtn-scroll,.vtn-search-body,.vtn-search-scroll,.vtn-trash-body) {
+    max-height: none;
+    overflow: visible;
+  }
+}

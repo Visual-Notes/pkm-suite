@@ -6,6 +6,7 @@ const {mobileNoteForm}=require('../mobile-note-form.cjs');
 const {ModalToc}=require('../modal-toc.cjs');
 const {formatTitle,installCopyGuard}=require('../title-hyphenation.cjs');
 const {expandWeblinkProperties,clearStaleWeblinkProperties}=require('../weblink-properties.cjs');
+const {openMobileWeblink}=require('../mobile-weblink.cjs');
 const {normalizeNoteBackdrop,changeNoteBackdrop:editNoteBackdrop,applyNoteBackdrop,clearNoteBackdrop}=require('../backdrop.cjs');
 
 // Shared VN/VTN editor-target policy v1.0.2 (identical source in both plugins).
@@ -4342,11 +4343,10 @@ class VnWeblinkTrashModal extends Modal {
       for(const path of this.paths) checked.push(await vnWeblinkTrashSnapshot(this.app,path));
       if(!this.contentEl.isConnected)return;
       this.snapshots=checked;
-      summary.textContent=uiText("ui.web-link-files-to-delete-using-your", {0: (checked.length), 1: (checked.length===1?'':uiText('grammar.pluralSuffix.en'))});
-      details.append(el('p','ovn-asset-hint',uiText("ui.this-removes-real-markdown-files-from-the")));
+      summary.textContent=uiText(checked.length === 1 ? "ui.delete-one-weblink-file" : "ui.web-link-files-to-delete-using-your", [checked.length]);
       const inventory=el('details','ovn-folder-scan-section');
-      inventory.append(el('summary','',uiText("ui.show-files", {0: (checked.length)})));
-      const body=el('div','ovn-folder-scan-section-body');
+      inventory.append(el('summary','',uiText("ui.show-files-to-delete", [checked.length])));
+      const body=el('div','ovn-folder-scan-section-body ovn-weblink-delete-paths');
       for(const item of checked.slice(0,80))body.append(el('div','ovn-asset-path',item.path));
       if(checked.length>80)body.append(el('div','ovn-asset-hint',uiText("ui.additional-files-selected", {0: (checked.length-80)})));
       inventory.append(body);details.append(inventory);
@@ -9290,7 +9290,7 @@ async function vnOpenWeblinkInViewer(app, address, preferredLeaf = null) {
   if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname ||
       parsed.username || parsed.password) throw new Error(uiText("ui.the-web-address-is-invalid"));
   if (vnIsMobile()) {
-    window.open(parsed.href, '_blank', 'noopener');
+    openMobileWeblink(app, parsed.href);
     return null;
   }
   const workspace = app.workspace;
@@ -9690,9 +9690,9 @@ class VisualNavigatorView extends ItemView {
   }
 
   mobileScreenScroller(screen) {
-    if (screen !== 'notes') return this.treeEl;
-    return this.contentEl.ownerDocument.defaultView?.matchMedia('(orientation: landscape)').matches
-      ? this.contentEl : this.cardsEl;
+    if (this.contentEl.ownerDocument.defaultView?.matchMedia('(orientation: landscape)').matches)
+      return this.contentEl;
+    return screen === 'notes' ? this.cardsEl : this.treeEl;
   }
 
   showMobileScreen(screen,recordHistory=true) {
@@ -12341,6 +12341,20 @@ function vnClearNotePropertiesActions(plugin) {
   for(const leaf of plugin.app.workspace.getLeavesOfType('markdown'))clearStaleWeblinkProperties(leaf.view,true);
 }
 
+function vnOpenMobileNoteMenu(workspace, leaf, anchor, isModal) {
+  // Native “Close” detaches the leaf. The modal owns that leaf and its back
+  // button, so here “Close” must only dismiss the native menu.
+  const ref = isModal ? workspace.on('leaf-menu', (menu, menuLeaf) => {
+    if (menuLeaf !== leaf) return;
+    menu.items?.find(item => item.section === 'close')?.onClick(() => {});
+  }) : null;
+  try {
+    leaf.view.onMoreOptions({preventDefault() {}, target: anchor, currentTarget: anchor});
+  } finally {
+    if (ref) workspace.offref(ref);
+  }
+}
+
 function vnCreateMobileNoteToolbar(plugin,leaf,root,isModal) {
   const toolbar=document.createElement('div');toolbar.className='ovn-mobile-note-toolbar';
   toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label',uiText("ui.read-and-edit-note"));
@@ -12371,19 +12385,31 @@ function vnCreateMobileNoteToolbar(plugin,leaf,root,isModal) {
   const more=button(uiText('mobileNote.moreActions'),'ellipsis',event=>{
     if(popup){popup.close();popup=null;return;}
     const view=leaf.view;
-    const actions=[{title:uiText("ui.properties"),icon:'list-checks',run:()=>plugin.editNoteProperties(view.file)}, {title:uiText("ui.note-menu"),icon:'file-text',run:()=>view.onMoreOptions({preventDefault(){},target:more,currentTarget:more})}];
+    const actions = [
+      {title:uiText("ui.assign-categories"), icon:'list-checks', run:() => plugin.editNoteProperties(view.file, {categoriesOnly: true})},
+      {title:uiText("ui.note-menu"), icon:'file-text', run:() => vnOpenMobileNoteMenu(plugin.app.workspace, leaf, more, isModal)},
+    ];
     const header=view.headerEl || root.querySelector('.view-header');
     for(const native of header?.querySelectorAll('button,[role="button"]') || []){
       if(native===view.modeButtonEl || native===view.moreOptionsButtonEl || native===view.leftSidebarToggleEl || native.closest('.view-header-nav-buttons'))continue;
       const title=native.getAttribute('aria-label') || native.getAttribute('title') || native.textContent?.trim();
       if(!title)continue;
-      actions.push({title:title.split('\n')[0],icon:'circle',disabled:native.disabled===true,run:()=>native.click()});
+      const label = title.split('\n')[0];
+      const nativeIcon = Array.from(native.querySelector('svg')?.classList || [])
+        .find(name => name.startsWith('lucide-'));
+      const syncStatus = native.matches('.sync-status-icon') || native.querySelector('.sync-status-icon') ||
+        /^this note is in sync[.]?$/i.test(label.trim());
+      const icon = syncStatus ? 'refresh-cw' : nativeIcon || 'circle';
+      actions.push({title:label,icon,disabled:native.disabled===true,run:()=>native.click()});
     }
     popup=anchoredActionMenu(root.ownerDocument,more,actions);popup.setOnClose(()=>{popup=null;});
   });
   // The desktop header is hidden on mobile; borrow the same outline toggle.
   const toc=isModal?plugin.nativeEditorModal?.toc:null,tocHome=toc?.button.parentElement;
-  if(toc)toolbar.insertBefore(toc.button,more);
+  if (toc) {
+    toc.button.classList.add('ovn-mobile-note-button');
+    toolbar.insertBefore(toc.button, more);
+  }
   // Borrow the existing pager; retain its handlers, focus target and owner.
   const pager=null; // Mobile browsing uses the previews; paging remains on Desktop.
   const pagerHome=pager?.parentElement;
@@ -12393,22 +12419,34 @@ function vnCreateMobileNoteToolbar(plugin,leaf,root,isModal) {
   // Obsidian reparents its one inline-title anchor between the Reading
   // renderer header and the CodeMirror sizer. Follow that anchor so the
   // existing rename/title node belongs to the active native scroll surface.
-  function placeTitle(){
-    if(disposed || !title || !root.isConnected)return;
-    const view=leaf.view,anchor=view?.inlineTitleEl || root.querySelector('.inline-title');
-    const scroller=view?.getMode?.()==='preview'?root.querySelector('.markdown-preview-view'):
-      view?.editor?.cm?.scrollDOM || root.querySelector('.cm-scroller');
-    if(!anchor?.parentElement || !scroller || !root.contains(scroller) || !scroller.contains(anchor))return;
+  const landscape = root.ownerDocument.defaultView.matchMedia('(orientation: landscape)');
+  function placeTitle() {
+    if (disposed || !root.isConnected) return;
+    const view = leaf.view, reading = view?.getMode?.() === 'preview';
+    const scroller = reading ? view.contentEl.querySelector('.markdown-preview-view') : view?.editor?.cm?.scrollDOM;
+    const anchor = view?.inlineTitleEl || root.querySelector('.inline-title');
+    // Keep Obsidian and CodeMirror as the scroll owners, including the toolbar
+    // in the note's own scroll surface when vertical space is short.
+    const toolbarHost = landscape.matches && scroller
+      ? (reading ? scroller : scroller.querySelector('.cm-sizer')) : null;
+    if (toolbarHost && root.contains(toolbarHost)) {
+      if (toolbar.parentElement !== toolbarHost) toolbarHost.prepend(toolbar);
+    } else if (toolbar.parentElement !== root) {
+      const row = root.querySelector(':scope > .vn-mobile-view-titlebar');
+      if (row) row.after(toolbar);
+      else root.prepend(toolbar);
+    }
+    if (!title || !anchor?.parentElement || !scroller?.contains(anchor) || title.nextSibling === anchor) return;
     title.classList.add('ovn-mobile-note-title-in-content');
-    if(title.nextSibling===anchor)return;
     anchor.before(title);
-    if(view?.getMode?.()!=='preview')view?.editor?.cm?.requestMeasure?.();
+    if (!reading) view?.editor?.cm?.requestMeasure?.();
   }
-  const titleObserver=title?new MutationObserver(placeTitle):null;
-  titleObserver?.observe(root,{childList:true,subtree:true});
+  const titleObserver = new MutationObserver(placeTitle);
+  titleObserver.observe(root, {childList:true, subtree:true});
+  landscape.addEventListener('change', placeTitle);
   if(pager){pager.classList.add('ovn-mobile-inline-pager');toolbar.append(pager);}
   root.classList.add('ovn-mobile-note-managed');root.classList.toggle('ovn-mobile-note-in-modal',isModal);
-  update();return{element:toolbar,title,update,dispose(){disposed=true;titleObserver?.disconnect();popup?.close();if(toc && !toc.disposed && tocHome?.isConnected)tocHome.prepend(toc.button);if(modalBack && backHome?.isConnected)backHome.append(modalBack);if(title && titleHome?.isConnected){title.classList.remove('ovn-mobile-note-title','ovn-mobile-note-title-in-content');title.removeAttribute('role');title.removeAttribute('aria-level');titleHome.classList.remove('ovn-mobile-title-moved');modal?.classList.remove('ovn-mobile-title-under-controls');titleHome.prepend(title);}if(pager && pagerHome?.isConnected){pager.classList.remove('ovn-mobile-inline-pager');pagerHome.append(pager);}toolbar.remove();root.classList.remove('ovn-mobile-note-managed','ovn-mobile-note-in-modal');}};
+  update();return{element:toolbar,title,update,dispose(){disposed=true;titleObserver.disconnect();landscape.removeEventListener('change',placeTitle);popup?.close();if(toc){toc.button.classList.remove('ovn-mobile-note-button');if(!toc.disposed && tocHome?.isConnected)tocHome.prepend(toc.button);}if(modalBack && backHome?.isConnected)backHome.append(modalBack);if(title && titleHome?.isConnected){title.classList.remove('ovn-mobile-note-title','ovn-mobile-note-title-in-content');title.removeAttribute('role');title.removeAttribute('aria-level');titleHome.classList.remove('ovn-mobile-title-moved');modal?.classList.remove('ovn-mobile-title-under-controls');titleHome.prepend(title);}if(pager && pagerHome?.isConnected){pager.classList.remove('ovn-mobile-inline-pager');pagerHome.append(pager);}toolbar.remove();root.classList.remove('ovn-mobile-note-managed','ovn-mobile-note-in-modal');}};
 }
 function vnRemoveMobileCloseRecord(record) {
   record.row?.remove();record.noteToolbar?.dispose();record.root.classList.remove('vn-mobile-closable-view');
@@ -13784,13 +13822,13 @@ class VisualNavigatorPlugin extends Plugin {
     return this.noteDuplicationQueue;
   }
 
-  async editNoteProperties(file) {
+  async editNoteProperties(file, {categoriesOnly = false} = {}) {
     if(!vnIsMarkdownFile(file))return;
     try {
       const view=this.nativeEditorModal?.file===file?this.nativeEditorModal.leaf?.view:this.app.workspace.activeLeaf?.view;
       if(view?.file===file&&typeof view.save==='function')await view.save();
       if(this.app.vault.getAbstractFileByPath(file.path)!==file)throw Error(uiText("ui.the-note-is-no-longer-there"));
-      if(this.nativeEditorModal?.file===file){const api=vnCategoryApi(this.app);if(!api)throw Error(uiText("ui.the-category-area-is-currently-not-available-2"));await api.openForFile(file);}
+      if(categoriesOnly || this.nativeEditorModal?.file===file){const api=vnCategoryApi(this.app);if(!api)throw Error(uiText("ui.the-category-area-is-currently-not-available-2"));await api.openForFile(file);}
       else new MultiNotePropertiesModal(this.app,this,[file.path]).open();
     } catch(error){new Notice(uiText("ui.properties-could-not-be-opened")+error.message);}
   }
