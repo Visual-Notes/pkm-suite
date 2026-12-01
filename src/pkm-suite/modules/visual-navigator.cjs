@@ -1,6 +1,6 @@
 'use strict';
 const { menuBounds } = require('../menu-bounds.cjs');
-const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolder: folderCleanupTargetFolder } = require('../attachment-location.cjs');
+const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentFolder: folderCleanupTargetFolder } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
@@ -4026,7 +4026,7 @@ function vnNoteTrashReferenceTokens(text) {
   while((hit=css.exec(text)))found.push(hit[1]||hit[2]||hit[3]);
   return found;
 }
-async function vnNoteTrashOtherNotesAudit(app, noteFile, targets) {
+async function vnNoteTrashOtherNotesAudit(app, excludedNotes, targets) {
   const candidates=[...targets];
   if(!candidates.length)return {safe:true,reason:'',usage:new Set(),sources:new Map(),signature:''};
   const notes=vnNoteTrashSnapshotFiles(app);
@@ -4054,22 +4054,25 @@ async function vnNoteTrashOtherNotesAudit(app, noteFile, targets) {
     // A broken/unresolvable reference with a matching filename is ambiguous.
     // Keep attachments rather than interpreting it as proof of non-use.
     const basename=link.split('/').pop().normalize('NFC').toLocaleLowerCase();
-    if(targetNames.has(basename) || [...targetPaths].some(path=>link===path))uncertain=true;
+    if(targetNames.has(basename) || targetPaths.has(link))uncertain=true;
     if(/[{}*]/.test(link))uncertain=true;
   }
   for(const md of notes){
-    if(md===noteFile)continue;
-    const cache=app.metadataCache.getFileCache?.(md);
-    if(!cache){uncertain=true;continue;}
+    if(excludedNotes.has(md))continue;
     let text;
     try{text=await app.vault.read(md);}catch(_){uncertain=true;continue;}
     signature.push(md.path+'|'+vnNoteTrashFileStamp(md)+'|'+vnNoteTrashStableHash(text));
+    if(!text.trim())continue;
+    const cache=app.metadataCache.getFileCache?.(md);
     const entries=vnNoteTrashCachedLinks(cache,text);
     if(entries.uncertain)uncertain=true;
     for(const link of entries.entries)check(link,md,md.path);
     // Parse actual link/embed syntax missed by caches, including HTML and CSS.
     // A casual mention of "03.png" in prose is NOT a file reference.
     for(const link of vnNoteTrashReferenceTokens(text))check(link,md,md.path);
+    for(const {file} of exclusiveReferences(app,md,text)){
+      if(targetPaths.has(file.path))mark(file.path,md.path);
+    }
     const cover=vnNoteTrashStoredCover(text);
     if(cover.uncertain)uncertain=true;
     if(cover.value)check(cover.value,md,md.path);
@@ -4078,7 +4081,7 @@ async function vnNoteTrashOtherNotesAudit(app, noteFile, targets) {
   if(!Array.isArray(leaves))uncertain=true;
   else for(const leaf of leaves){
     const md=leaf?.view?.file;
-    if(!(md instanceof TFile) || md===noteFile)continue;
+    if(!(md instanceof TFile) || excludedNotes.has(md))continue;
     const editor=leaf.view.editor;
     if(typeof editor?.getValue!=='function'){uncertain=true;continue;}
     try {if(editor.getValue()!==await app.vault.read(md))uncertain=true;}
@@ -4093,12 +4096,25 @@ async function vnNoteTrashOtherNotesAudit(app, noteFile, targets) {
       const data=JSON.parse(content);
       if(!Array.isArray(data.nodes)){uncertain=true;continue;}
       signature.push(canvas.path+'|'+vnNoteTrashFileStamp(canvas)+'|'+vnNoteTrashStableHash(content));
+      if(typeof data.backgroundImage==='string')check(data.backgroundImage,canvas,canvas.path,true);
       for(const node of data.nodes){
         if(!node || typeof node!=='object'){uncertain=true;continue;}
+        if(typeof node.background==='string')check(node.background,canvas,canvas.path,true);
         if(node.type==='file' && typeof node.file==='string')check(node.file,canvas,canvas.path,true);
         else if(node.type==='text' && typeof node.text==='string'){
           for(const link of vnNoteTrashReferenceTokens(node.text))check(link,canvas,canvas.path);
         }else if(node.type==='link' && typeof node.url==='string')check(node.url,canvas,canvas.path);
+      }
+    }catch(_){uncertain=true;}
+  }
+  for(const base of app.vault.getFiles().filter(file=>file instanceof TFile && file.extension.toLowerCase()==='base')){
+    try{
+      const text=await app.vault.read(base);
+      signature.push(base.path+'|'+vnNoteTrashFileStamp(base)+'|'+vnNoteTrashStableHash(text));
+      const raw=text.normalize('NFC').toLocaleLowerCase();
+      for(const asset of candidates){
+        const name=asset.name.normalize('NFC').toLocaleLowerCase();
+        if(raw.includes(name) || raw.includes(encodeURIComponent(name).toLocaleLowerCase()))mark(asset.path,base.path);
       }
     }catch(_){uncertain=true;}
   }
@@ -4126,7 +4142,7 @@ async function vnNoteTrashAssetPreview(app, file, storedText) {
       result.retained.push({path:dest.path,reason:uiText("ui.attachment-ownership-is-unclear-or-the-file")});
     }else targets.push(dest);
   }
-  const audit=await vnNoteTrashOtherNotesAudit(app,file,targets);
+  const audit=await vnNoteTrashOtherNotesAudit(app,new Set([file]),targets);
   if(!audit.safe){
     result.warnings.push(audit.reason);
     for(const dest of targets)result.retained.push({path:dest.path,reason:uiText("ui.use-not-fully-testable")});
@@ -4182,7 +4198,7 @@ async function vnNoteTrashCurrentNoteSafely(app,file,expectedPath,preview,allowe
   const outcome={trashed:[],retained:[...fresh.retained],warnings:[...fresh.warnings]};
   if(!fresh.assets.length)return outcome;
   let audit;
-  try {audit=await vnNoteTrashOtherNotesAudit(app,file,fresh.assets.map(a=>a.file));}
+  try {audit=await vnNoteTrashOtherNotesAudit(app,new Set([file]),fresh.assets.map(a=>a.file));}
   catch(error) {
     outcome.warnings.push(uiText("ui.the-verification-of-the-links-has-failed")+(error?.message||error));
     for(const asset of fresh.assets)outcome.retained.push({path:asset.path,reason:uiText("ui.failure-of-verification")});
@@ -4276,32 +4292,135 @@ class VnNoteTrashModal extends Modal {
   onClose(){this.contentEl.replaceChildren();}
 }
 
+function vnBatchNoteTrashLinkedAssets(app,file,raw){
+  // Read the saved Markdown alongside positioned native links. A stale
+  // cache entry must not hide an explicitly linked import attachment.
+  const references=exclusiveReferences(app,file,raw);
+  const files=new Map(references.map(ref=>[ref.file.path,ref.file]));
+  const resolvedLinks=new Set(references.map(ref=>vnNoteTrashTargetFromLink(ref.old)));
+  const cache=app.metadataCache.getFileCache?.(file);
+  const {entries: links}=vnNoteTrashCachedLinks(cache,raw,true);
+  const cover=vnNoteTrashStoredCover(raw).value;
+  if(cover)links.push(cover);
+  for(const link of links){
+    if(resolvedLinks.has(vnNoteTrashTargetFromLink(link)))continue;
+    const asset=vnNoteTrashResolveLink(app,file,link);
+    if(asset)files.set(asset.path,asset);
+  }
+  return files;
+}
+
 async function vnPrepareNotesTrash(app,paths){
   if(!Array.isArray(paths)||!paths.length)throw new Error(uiText("ui.please-select-notes-first"));
-  const entries=[];
+  const entries=[], candidates=new Map(), retained=new Map();
+  const attachmentPreference=app.vault.getConfig?.('attachmentFolderPath');
   for(const path of uniquePaths(paths)){
-    const file=app.vault.getAbstractFileByPath(path),raw=await vnNoteTrashValidateNote(app,file,path);
-    entries.push({path,file,raw,preview:await vnNoteTrashAssetPreview(app,file,raw)});
+    const file=app.vault.getAbstractFileByPath(path);
+    const raw=await vnNoteTrashValidateNote(app,file,path);
+    entries.push({path,file,raw});
+    const folder=attachmentFolderOrNull(app,path);
+    for(const asset of vnBatchNoteTrashLinkedAssets(app,file,raw).values()){
+      if(!VN_NOTE_TRASH_ATTACHMENT_EXTENSIONS.has(asset.extension.toLowerCase()))continue;
+      const parent=asset.path.slice(0,Math.max(0,asset.path.lastIndexOf('/')));
+      if(folder!==null && (parent===folder || (folder && parent.startsWith(folder+'/')))){
+        const candidate=candidates.get(asset.path) || {path:asset.path,file:asset,stamp:vnNoteTrashFileStamp(asset),owners:[]};
+        candidate.owners.push(file);
+        candidates.set(asset.path,candidate);
+      }else retained.set(asset.path,uiText("ui.attachment-ownership-is-unclear-or-the-file"));
+    }
   }
-  return{entries};
+
+  const audit=await vnNoteTrashOtherNotesAudit(app,new Set(entries.map(entry=>entry.file)),
+    [...candidates.values()].map(asset=>asset.file));
+  const assets=[];
+  for(const asset of candidates.values()){
+    const reason=!audit.safe ? audit.reason : audit.usage.has(asset.path) ? uiText("ui.also-used-elsewhere") : null;
+    if(reason)retained.set(asset.path,reason);
+    else {assets.push(asset);retained.delete(asset.path);}
+  }
+  return {entries,assets,retained,signature:audit.signature,deletionMode:nativeDeletion(app).mode,
+    attachmentPreference,warning:audit.reason};
 }
+
 async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
-  const result={deleted:[],assets:[],retained:[],errors:[]};
+  const result={deleted:[],assets:[],retained:[],errors:[],warnings:[]};
+  const retained=new Map(plan?.retained);
+  const pending=new Map(plan?.assets?.map(asset=>[asset.path,asset]));
   try{
     await assertCurrent();
     if(!plan?.entries?.length)throw new Error(uiText("ui.no-confirmed-note-selection"));
-    // Validate the entire selection before moving its first file.
-    for(const entry of plan.entries)if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error(uiText("ui.note-changed-since-preview")+entry.path);
+    for(const entry of plan.entries){
+      if(await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)
+        throw new Error(uiText("ui.note-changed-since-preview")+entry.path);
+    }
+    // Check that at least one original owner still resolves to this file.
+    // The same Markdown can resolve differently after a vault rename/import.
+    const linkedByOwner=new Map();
+    if(pending.size){
+      for(const entry of plan.entries)linkedByOwner.set(entry.file,vnBatchNoteTrashLinkedAssets(app,entry.file,entry.raw));
+    }
+    for(const asset of pending.values()){
+      if(asset.owners.some(owner=>linkedByOwner.get(owner)?.get(asset.path)===asset.file))continue;
+      retained.set(asset.path,uiText("ui.file-or-reference-changed-since-checking"));
+      result.warnings.push(uiText("ui.since-the-preview-changed-or-not-part")+': '+asset.path);
+      pending.delete(asset.path);
+    }
+    // Complete the note batch before touching any attachment. If a note
+    // fails to move, its attachments (including shared ones) are still live.
     for(const entry of plan.entries){
       await assertCurrent();
-      if(app.vault.getAbstractFileByPath(entry.path)!==entry.file||await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)throw new Error(uiText("ui.note-changed-during-deletion-2")+entry.path);
-      // Earlier deletions legitimately change the global reference index.
-      // Recheck it, but never expand the originally approved asset selection.
-      const fresh=await vnNoteTrashAssetPreview(app,entry.file,entry.raw);fresh.deletionMode=entry.preview.deletionMode;
-      const outcome=await vnNoteTrashCurrentNoteSafely(app,entry.file,entry.path,fresh,new Map(entry.preview.assets.map(asset=>[asset.path,asset.stamp])));
-      result.deleted.push(entry.path);result.assets.push(...outcome.trashed);result.retained.push(...outcome.retained);
+      if(await vnNoteTrashValidateNote(app,entry.file,entry.path)!==entry.raw)
+        throw new Error(uiText("ui.note-changed-during-deletion-2")+entry.path);
+      await deleteUserFile(app,entry.file,plan.deletionMode);
+      if(app.vault.getAbstractFileByPath(entry.path))
+        throw new Error(uiText("ui.obsidian-couldn-t-delete-the-file-or-folder")+': '+entry.path);
+      result.deleted.push(entry.path);
     }
   }catch(error){result.errors.push(error?.message||String(error));}
+
+  if(!result.errors.length && pending.size){
+    const changes=[];
+    let referencesChanged=false;
+    const markChange=file=>{
+      if(file instanceof TFolder || (file instanceof TFile && ['md','canvas','base'].includes(file.extension.toLowerCase())))
+        referencesChanged=true;
+    };
+    try{
+      for(const event of ['create','modify','delete','rename']){
+        if(typeof app.vault.on==='function')changes.push(app.vault.on(event,markChange));
+      }
+      await assertCurrent();
+      const audit=await vnNoteTrashOtherNotesAudit(app,new Set(),[...pending.values()].map(asset=>asset.file));
+      for(const asset of pending.values()){
+        if(!audit.safe || audit.signature!==plan.signature || referencesChanged ||
+           app.vault.getConfig?.('attachmentFolderPath')!==plan.attachmentPreference){
+          result.warnings.push(uiText("batchTrash.referencesChanged"));
+          break;
+        }
+        const current=app.vault.getAbstractFileByPath(asset.path);
+        if(current!==asset.file || vnNoteTrashFileStamp(current)!==asset.stamp || audit.usage.has(asset.path)){
+          retained.set(asset.path,uiText("ui.file-or-reference-changed-since-checking"));
+        }else{
+          try{
+            await deleteUserFile(app,current,plan.deletionMode);
+            if(app.vault.getAbstractFileByPath(asset.path))
+              throw new Error(uiText("ui.obsidian-couldn-t-delete-the-file-or-folder"));
+            result.assets.push(asset.path);
+          }catch(error){
+            retained.set(asset.path,uiText("ui.deletion-failed"));
+            result.warnings.push(`${asset.path}: ${error?.message||error}`);
+          }
+        }
+        pending.delete(asset.path);
+      }
+    }catch(error){
+      result.warnings.push(error?.message||String(error));
+    }finally{
+      for(const ref of changes)app.vault.offref(ref);
+    }
+  }
+  for(const path of pending.keys())retained.set(path,uiText("ui.verification-not-clear"));
+  result.retained=[...retained].map(([path,reason])=>({path,reason}));
   return result;
 }
 class VnNotesTrashModal extends Modal{
@@ -4313,14 +4432,40 @@ class VnNotesTrashModal extends Modal{
     const status=el('p','',uiText("ui.notes-and-related-annexes-shall-be-checked")),inventory=el('details','ovn-folder-scan-section');inventory.append(el('summary','',this.paths.length+uiText("ui.show-selected-notes")));
     for(const path of this.paths)inventory.append(el('div','ovn-asset-path',path));root.append(status,inventory);
     const footer=el('div','ovn-modal-actions'),cancel=el('button','',uiText("calendar.cancel")),confirm=el('button','mod-warning',this.deletion.action);confirm.disabled=true;cancel.onclick=()=>this.close();footer.append(cancel,confirm);root.append(footer);
-    try{await this.plugin.suiteAssertCurrent?.();this.plan=await vnPrepareNotesTrash(this.app,this.paths);for(const entry of this.plan.entries)entry.preview.deletionMode=this.deletion.mode;if(!root.isConnected)return;const assets=new Set(this.plan.entries.flatMap(e=>e.preview.assets.map(a=>a.path)));status.textContent=this.plan.entries.length+uiText("ui.notes-and-up-to")+assets.size+uiText("ui.only-related-attachments-are-deleted-shared-or");confirm.disabled=false;}
-    catch(error){status.textContent=uiText("ui.nothing-deleted-yet")+error.message;}
+    try{
+      await this.plugin.suiteAssertCurrent?.();
+      this.plan=await vnPrepareNotesTrash(this.app,this.paths);
+      this.plan.deletionMode=this.deletion.mode;
+      if(!root.isConnected)return;
+      const {entries,assets,retained,warning}=this.plan;
+      status.textContent=uiText("batchTrash.preview",{notes:entries.length,attachments:assets.length,retained:retained.size});
+      if(assets.length){
+        const links=el('details','ovn-folder-scan-section');
+        links.append(el('summary','',uiText("ui.view-files-before-deletion")));
+        const list=el('div','ovn-folder-scan-section-body');
+        for(const asset of assets)list.append(el('div','ovn-asset-path',asset.path));
+        links.append(list);
+        footer.before(links);
+      }
+      if(warning)footer.before(el('p','ovn-form-error',warning));
+      confirm.disabled=false;
+    }catch(error){status.textContent=uiText("ui.nothing-deleted-yet")+error.message;}
     confirm.onclick=async()=>{
       if(this.busy||!this.plan)return;this.busy=true;cancel.disabled=confirm.disabled=true;
       const result=await vnApplyNotesTrash(this.app,this.plan,()=>this.plugin.suiteAssertCurrent?.());
       this.busy=false;
       try{this.onResult?.(result);}catch(error){console.error('[PKM Suite] Papierkorb-Ergebnis anzeigen',error);}
-      if(result.errors.length){status.textContent=result.deleted.length+uiText("ui.from")+this.plan.entries.length+uiText("ui.notes-deleted-more-notes-remain")+result.errors.join(' ');confirm.hidden=true;cancel.textContent=uiText("dialog.close");cancel.disabled=false;return;}
+      if(result.errors.length){
+        status.textContent=result.deleted.length+uiText("ui.from")+this.plan.entries.length+
+          uiText("ui.notes-deleted-more-notes-remain")+result.errors.join(' ');
+        if(this.plan.assets.length)footer.before(el('p','',uiText("batchTrash.notesIncomplete")));
+        confirm.hidden=true;cancel.textContent=uiText("dialog.close");cancel.disabled=false;return;
+      }
+      if(result.warnings.length){
+        status.textContent=uiText("batchTrash.incomplete",{notes:result.deleted.length,attachments:result.assets.length});
+        for(const warning of result.warnings)footer.before(el('p','ovn-form-error',warning));
+        confirm.hidden=true;cancel.textContent=uiText("dialog.close");cancel.disabled=false;return;
+      }
       this.close();new Notice(result.deleted.length+uiText("ui.notes-and")+result.assets.length+uiText("ui.annexes")+this.deletion.completed+'. '+new Set(result.retained.map(x=>x.path)).size+uiText("ui.linked-files-are-retained"));
     };
   }
