@@ -1428,7 +1428,10 @@ function lmsGridImageSource(text) {
   const t = String(text || '').trim();
   const match = LMS_GRID_CAPTION_SUFFIX.exec(t);
   if (!match) return null;
-  const embed = match[1];
+  // Imported Markdown can leave a literal full stop after an angle-bracket
+  // image link. Keep it with the original Markdown when the image moves.
+  const suffix = match[1].endsWith('>).') ? '.' : '';
+  const embed = suffix ? match[1].slice(0, -1) : match[1];
   const wiki = /^!\[\[([^\]\n]+)\]\]$/.exec(embed);
   const md = /^!\[(?:\\.|[^\]\\\r\n])*\]\(([^\r\n]+)\)$/.exec(embed);
   let markdownTarget = md?.[1]?.trim() || '';
@@ -1451,7 +1454,7 @@ function lmsGridImageSource(text) {
   const target = wiki?.[1]?.split('|')[0]?.split('#')[0]?.split('?')[0]?.trim()
     || markdownTarget.split(/[?#]/)[0]?.trim() || '';
   return /\.(?:png|jpe?g|gif|webp|svg|avif|bmp|tiff?|ico|heic|heif)$/i.test(target)
-    ? { markdown: t, embed, target,
+    ? { markdown: t, embed, suffix, target,
         caption: match[2] == null ? '' : lmsGridCaptionUnescape(match[2]) } : null;
 }
 
@@ -1660,7 +1663,7 @@ function lmsGridSetCaption(view, markerLine, imageIndex, caption) {
     if (!image) continue;
     if (ordinal++ !== imageIndex) continue;
     const replacement = line.text.replace(/^(\s*> ?).*/, (_, prefix) =>
-      prefix + lmsGridCaptionMarkdown(image.embed, caption));
+      prefix + lmsGridCaptionMarkdown(image.embed + image.suffix, caption));
     return replacement === line.text ? null :
       { from:line.from, to:line.to, insert:replacement };
   }
@@ -2085,6 +2088,28 @@ function lmsImageOnlyShiftRanges(view, anchorFirst, anchorLast, targetFirst, tar
     images.push([n,n]);
   }
   return images.length ? images : null;
+}
+
+// Keep the full blocks on both sides of each required outer separator.
+function lmsShiftBlockRanges(view, anchor, target) {
+  const images = lmsImageOnlyShiftRanges(view, anchor.first, anchor.last, target.first, target.last);
+  if (images) return images;
+
+  const doc = view.state.doc;
+  let first = Math.min(anchor.first, target.first);
+  const last = Math.max(anchor.last, target.last);
+  const end = doc.line(last).to;
+  const ranges = [];
+  for (const position of lmsRequiredOuterSeparatorPositions(doc)) {
+    if (position < doc.line(first).from) continue;
+    if (position > end) break;
+    const separator = doc.lineAt(position).number;
+    if (first < separator) ranges.push([first, separator - 1]);
+    first = separator + 1;
+    if (first > last) break;
+  }
+  if (first <= last) ranges.push([first, last]);
+  return ranges;
 }
 
 // 0.19.163: Only actual image/grid blocks participate in a Shift selection
@@ -5765,8 +5790,8 @@ function isStandaloneImageEmbed(text) {
   // Text + Bild in derselben Markdown-Zeile bleibt vorerst ein Inline-Fall.
   return /^!\[\[[^\]\n]+\]\]$/.test(trimmed) ||
     /^!\[[^\]\n]*\]\([^\)\n]+\)$/.test(trimmed) ||
-    // An extracted captioned image is STILL a single independent LMS block.
-    Boolean(lmsGridImageSource(trimmed)?.caption);
+    // Grid image syntax also accepts captions and balanced filename parentheses.
+    Boolean(lmsGridImageSource(trimmed));
 }
 
 function calloutBlockSourceText(view, block) {
@@ -10595,17 +10620,20 @@ function lmsStandaloneTableSeparatorBoundaries(doc) {
   return bounds;
 }
 
+const lmsOuterSeparatorCache = new WeakMap();
 function lmsRequiredOuterSeparatorPositions(doc) {
   if (doc.lines < 2) return [];
+  const cached = lmsOuterSeparatorCache.get(doc);
+  if (cached) return cached;
   const { starts, ends, blocks } = lmsStructuralBlockIndex({ state: { doc } });
   const calloutEnds = new Set(blocks.filter(block => block.kind === 'callout').map(block => block.last));
   const imageLines = lmsStandaloneImageSeparatorLines(doc);
   const tableBounds = lmsStandaloneTableSeparatorBoundaries(doc);
   const positions = [];
   for (let n = 1; n <= doc.lines;) {
-    if (doc.line(n).text !== "") { n++; continue; }
+    if (doc.line(n).text.trim()) { n++; continue; }
     const first = n;
-    while (n < doc.lines && doc.line(n + 1).text === "") n++;
+    while (n < doc.lines && !doc.line(n + 1).text.trim()) n++;
     const last = n;
     const leftStructural = first > 1 && ends.has(first - 1);
     const rightStructural = last < doc.lines && starts.has(last + 1);
@@ -10630,6 +10658,7 @@ function lmsRequiredOuterSeparatorPositions(doc) {
     }
     n++;
   }
+  lmsOuterSeparatorCache.set(doc, positions);
   return positions;
 }
 
@@ -11133,6 +11162,9 @@ const editorExtension = [
     this.lmsSelectionSnapshot = null;
     this.shiftAnchorLine = null;
     this.shiftAnchorBlock = null;
+    this.shiftPending = null;
+    if (this.shiftDrag) this.stopAutoScroll();
+    this.shiftDrag = null;
     this.virtualEmptySelectionLine = null;
     this.selectedHoverTarget = null;
     this.drag = null;
@@ -13113,8 +13145,7 @@ const editorExtension = [
         const first = block?.first ?? n;
         const last = completeContainer ? info.last : Math.min(rangeLast, block?.last ?? n);
         const key = `${first}:${last}`;
-        // Shift selections may span structural separators. They remain in
-        // the logical Markdown range, but receive NO LMS selection frame.
+        // Required separators never get their own selection frame.
         if (!(first === last && isRequiredLmsSelectionSeparatorLine(this.view, first)) &&
             !blocks.some(b => b.key === key)) blocks.push({ first, last, key,
               kind: completeContainer ? 'callout' : block?.kind });
@@ -16781,7 +16812,8 @@ const editorExtension = [
 
   onMouseDown(event) {
     if (event.button !== 0 || !this.insideOverlay(event.clientX, event.clientY)) return;
-    let target = targetAtY(this.view, event.clientY);
+    const target = targetAtY(this.view, event.clientY);
+    if (!target) return;
     // Bei einer bereits aktiven Auswahl hat deren sichtbarer Rahmen Vorrang
     // vor der normalen Hover-Zielermittlung. So trifft ein zweiter Klick auf
     // eine ausgewählte Leerzeile zuverlässig dieselbe logische Auswahl.
@@ -16856,75 +16888,40 @@ const editorExtension = [
       // überschreiben. Erst nach einer echten Bewegung wird deshalb aus einem
       // Shift-Klick ein Shift-Drag.
       this.shiftDrag = null;
-      this.shiftPending = commandKey ? null : {
-        anchorLine: line,
-        startX: event.clientX,
-        startY: event.clientY
-      };
-      // Shift arbeitet mit einem festen Anker. Falls dieser durch einen
-      // zwischenzeitlichen CodeMirror-Refresh verloren gegangen ist, nehmen
-      // wir die aktuell aktive Auswahl als Fallback. Das ist besonders
-      // wichtig für die umgekehrte Richtung: erst Zeile 5 auswählen, dann
-      // Shift-Klick auf Zeile 1 muss 1–5 ergeben und nicht nur 2–4.
-      this.drag = null;
-
+      const targetBlock = { first: firstHitLine, last: lastHitLine };
       let anchorBlock = this.shiftAnchorBlock;
       if (!anchorBlock && this.shiftAnchorLine != null) {
         const [first, last] = blockLineRange(this.view, this.shiftAnchorLine);
         anchorBlock = { first, last };
       }
-      // Die Shift-Auswahl verwendet ausschließlich den beim ersten Klick
-      // gespeicherten LMS-Block. Weder CodeMirror-Cursor noch der aktuelle
-      // Auswahl-Snapshot dürfen den Anker rekonstruieren. Damit ist der
-      // Vorgang deterministisch und unabhängig von zwischenzeitlichen
-      // Selection-Updates von Obsidian.
-      if (!anchorBlock) {
-        this.shiftAnchorLine = line;
-        this.shiftAnchorBlock = { first: target.first ?? line, last: target.last ?? line };
-        this.marginSelectionActive = true;
-        this.virtualEmptySelectionLine = null;
-        this.setSelectionVisualActive(true);
-        const r = lineRangeToDocRange(this.view, target.first ?? line, target.last ?? line);
-        this.dispatchVirtualLmsSelection([[r.from, r.to]], this.view.state.doc.line(target.first ?? line).from);
-      } else {
-        this.shiftAnchorLine = anchorBlock.first;
-        this.shiftAnchorBlock = anchorBlock;
-        this.marginSelectionActive = true;
-        this.virtualEmptySelectionLine = null;
-        this.setSelectionVisualActive(true);
+      this.shiftPending = commandKey ? null : {
+        anchorBlock: anchorBlock ?? targetBlock,
+        startX: event.clientX,
+        startY: event.clientY
+      };
 
-        const [anchorFirst, anchorLast] = [anchorBlock.first, anchorBlock.last];
-        const [targetFirst, targetLast] = blockLineRange(this.view, line);
-        const first = Math.min(anchorFirst, targetFirst);
-        const last = Math.max(anchorLast, targetLast);
-        // Die Shift-Bereichsauswahl wird hier bewusst direkt aus den beiden
-        // LMS-Blockgrenzen gebildet. Eine nachgeschaltete Ermittlung über
-        // selectedLmsBlocksInRanges() war instabil: sie konnte bei einem
-        // aufsteigenden Shift-Klick eine unvollständige Blockliste liefern,
-        // obwohl Anker und Ziel korrekt bestimmt waren. Die semantische
-        // Blockgrenze stammt bereits aus blockLineRange(); für die reine
-        // Bereichsauswahl brauchen wir deshalb keine zweite Blockauflösung.
-        let shiftDocRanges;
-        const imageOnly = lmsImageOnlyShiftRanges(this.view,
-          anchorFirst, anchorLast, targetFirst, targetLast);
+      this.shiftAnchorBlock = anchorBlock ?? targetBlock;
+      this.shiftAnchorLine = this.shiftAnchorBlock.first;
+      this.marginSelectionActive = true;
+      this.virtualEmptySelectionLine = null;
+      this.setSelectionVisualActive(true);
+
+      if (!anchorBlock) {
+        const range = lineRangeToDocRange(this.view, targetBlock.first, targetBlock.last);
+        this.dispatchVirtualLmsSelection([[range.from, range.to]], range.from);
+      } else {
+        const blockRanges = lmsShiftBlockRanges(this.view, anchorBlock, targetBlock);
+        let lineRanges = blockRanges;
         if (commandKey) {
-          // Cmd+Shift adds the image-only ranges when possible; all other
-          // selections retain the existing contiguous-range behavior.
-          let ranges = this.selectionLineRangesForLms();
-          for (const [a,b] of (imageOnly || [[first,last]]))
-            ranges = addLineRange(ranges,a,b);
-          shiftDocRanges = ranges.map(([a, b]) => {
-            const r = lineRangeToDocRange(this.view, a, b);
-            return [r.from, r.to];
-          });
-        } else {
-          // An image-only Shift selection leaves every blank separator
-          // unselected (also visually). Text and other blocks are untouched.
-          shiftDocRanges = (imageOnly || [[first,last]]).map(([a,b]) => {
-            const r = lineRangeToDocRange(this.view, a,b);
-            return [r.from,r.to];
-          });
+          lineRanges = this.selectionLineRangesForLms();
+          for (const [first, last] of blockRanges) {
+            lineRanges = addLineRange(lineRanges, first, last);
+          }
         }
+        const shiftDocRanges = lineRanges.map(([first, last]) => {
+          const range = lineRangeToDocRange(this.view, first, last);
+          return [range.from, range.to];
+        });
 
         // Der interne CodeMirror-Cursor darf bei einer Shift-Auswahl niemals
         // auf der Markdown-Quellzeile eines ausgewählten PDFs landen. Genau
@@ -16991,7 +16988,8 @@ const editorExtension = [
     }
 
     if (commandKey) {
-      this.shiftAnchorLine = line;
+      this.shiftAnchorLine = firstHitLine;
+      this.shiftAnchorBlock = { first: firstHitLine, last: lastHitLine };
       this.marginSelectionActive = true;
       this.virtualEmptySelectionLine = null;
       this.setSelectionVisualActive(true);
@@ -17347,27 +17345,26 @@ const editorExtension = [
 
     const target = targetAtY(this.view, clientY);
     if (!target) return false;
-    const targetLine = target.line;
-
-    const anchor = this.shiftDrag.anchorLine;
-    const [anchorFirst, anchorLast] = blockLineRange(this.view, anchor);
-    const [targetFirst, targetLast] = blockLineRange(this.view, targetLine);
-    const first = Math.min(anchorFirst, targetFirst);
-    const last = Math.max(anchorLast, targetLast);
-    const imageOnly = lmsImageOnlyShiftRanges(this.view,
-      anchorFirst, anchorLast, targetFirst, targetLast);
-    const shiftDocRanges = (imageOnly || [[first,last]]).map(([a,b]) => {
-      const r=lineRangeToDocRange(this.view,a,b);
-      return [r.from,r.to];
+    const line = target.logicalLine ?? target.line;
+    const block = target.block ?? markdownBlockRange(this.view, line);
+    const targetBlock = { first: block?.first ?? line, last: block?.last ?? line };
+    const anchorBlock = this.shiftDrag.anchorBlock;
+    const ranges = lmsShiftBlockRanges(this.view, anchorBlock, targetBlock);
+    const shiftDocRanges = ranges.map(([first, last]) => {
+      const range = lineRangeToDocRange(this.view, first, last);
+      return [range.from, range.to];
     });
 
-    this.shiftAnchorLine = anchor;
+    this.shiftAnchorBlock = anchorBlock;
+    this.shiftAnchorLine = anchorBlock.first;
     this.marginSelectionActive = true;
     this.virtualEmptySelectionLine = null;
     this.setSelectionVisualActive(true);
 
     // Der technische Cursor darf auch während des laufenden Drags nicht auf
     // einer PDF-Markdownquelle landen.
+    const first = Math.min(anchorBlock.first, targetBlock.first);
+    const last = Math.max(anchorBlock.last, targetBlock.last);
     let safeCursorLine = null;
     for (let n = first; n <= last; n++) {
       const text = this.view.state.doc.line(n).text;
@@ -17378,14 +17375,15 @@ const editorExtension = [
       ? this.view.state.doc.line(safeCursorLine).from
       : (this.view.state.selection.main.empty ? this.view.state.selection.main.from : 0);
 
-    const currentTarget = targetAtY(this.view, clientY);
-    if (currentTarget?.visualElement instanceof Element && currentTarget.visualElement.classList.contains('pdf-embed')) {
-      this.selectedHoverTarget = currentTarget;
+    if (target.visualElement instanceof Element && target.visualElement.classList.contains('pdf-embed')) {
+      this.selectedHoverTarget = target;
       this.syncSelectedEmbedSourceVisibility();
     }
 
     this.dispatchVirtualLmsSelection(shiftDocRanges, safeCursor);
-    this.showSelectedMarker(target);
+    if (ranges.some(([from, to]) => from <= targetBlock.first && targetBlock.last <= to)) {
+      this.showSelectedMarker(target);
+    }
     this.refreshSelectionMarkers();
     this.syncSelectedEmbedSourceVisibility();
     this.scheduleSelectionVisualRefresh();
@@ -17457,7 +17455,7 @@ const editorExtension = [
         const dx = event.clientX - this.shiftPending.startX;
         const dy = event.clientY - this.shiftPending.startY;
         if ((dx * dx + dy * dy) >= 25) {
-          this.shiftDrag = { anchorLine: this.shiftPending.anchorLine };
+          this.shiftDrag = { anchorBlock: this.shiftPending.anchorBlock };
           this.shiftPending = null;
           this.stopHoverRefresh();
           this.updateShiftDragSelection(event.clientY);
@@ -17739,6 +17737,11 @@ const editorExtension = [
         }
       });
     }
+    if (update.docChanged) {
+      this.shiftPending = null;
+      if (this.shiftDrag) this.stopAutoScroll();
+      this.shiftDrag = null;
+    }
     // Reconcile the snapshot BEFORE any visual update uses its character
     // offsets. CM6 already maps native selections; LMS virtual ranges need
     // their own conservative mapping/invalidation on document changes.
@@ -17813,8 +17816,10 @@ const editorExtension = [
           this.clearHover();
         }
       }
-      if (!this.marginSelectionActive) this.shiftAnchorLine = null;
-    this.shiftAnchorBlock = null;
+      if (!this.marginSelectionActive) {
+        this.shiftAnchorLine = null;
+        this.shiftAnchorBlock = null;
+      }
     }
     this.syncSelectedEmbedSourceVisibility();
     this.syncSelectedEmbedSelectionLayer();
