@@ -13141,11 +13141,17 @@ const editorExtension = [
       this.selectedHoverTarget = null;
       current = null;
     }
-    if (current?.block?.callout &&
+    const isStandaloneImage = block => block?.kind === 'image' && !block.callout &&
+      block.first >= 1 && block.first <= doc.lines && Boolean(lmsGridImageSource(doc.line(block.first).text));
+    const currentIsImage = isStandaloneImage(current?.block);
+    if ((current?.block?.callout || currentIsImage) &&
         !this.lmsTargetIsCoveredBySelection(current, ranges)) {
       this.selectedHoverTarget = null;
       current = null;
     }
+    // Images have their own geometry for every selected source line. A
+    // clipped hover marker may disappear entirely when its image scrolls out.
+    if (currentIsImage) current = null;
 
     for (const block of blocks) {
       // Der aktuell angeklickte einzelne Block wird weiterhin vom normalen
@@ -13349,16 +13355,21 @@ const editorExtension = [
         continue;
       }
 
-      const elements = Array.from(this.view.contentDOM.querySelectorAll('.cm-line')).filter(el => {
-        try {
-          const pos = this.view.posAtDOM(el, 0);
-          if (pos == null) return false;
-          const n = doc.lineAt(pos).number;
-          return n >= block.first && n <= block.last;
-        } catch (_) { return false; }
-      });
-      const rects = elements.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
-      const rect = rectUnion(rects);
+      const image = isStandaloneImage(block);
+      let rect;
+      if (image) {
+        rect = visualEmbedForLine(this.view, block.first)?.rect;
+      } else {
+        const elements = Array.from(this.view.contentDOM.querySelectorAll('.cm-line')).filter(el => {
+          try {
+            const pos = this.view.posAtDOM(el, 0);
+            if (pos == null) return false;
+            const n = doc.lineAt(pos).number;
+            return n >= block.first && n <= block.last;
+          } catch (_) { return false; }
+        });
+        rect = rectUnion(elements.map(el => el.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0));
+      }
       if (!rect) continue;
 
       const marker = document.createElement('div');
@@ -13369,10 +13380,11 @@ const editorExtension = [
       const scrollTop = this.view.scrollDOM.scrollTop;
       const scrollLeft = this.view.scrollDOM.scrollLeft;
       marker.style.position = "absolute";
-      marker.style.top = `${Math.round(rect.top - scrollRect.top + scrollTop)}px`;
+      const padY = image ? 6 : 0;
+      marker.style.top = `${Math.round(rect.top - scrollRect.top + scrollTop - padY)}px`;
       marker.style.left = `${Math.round(rect.left - scrollRect.left + scrollLeft - 10)}px`;
       marker.style.width = `${Math.round(rect.width + 20)}px`;
-      marker.style.height = `${Math.max(1, Math.round(rect.height))}px`;
+      marker.style.height = `${Math.max(1, Math.round(rect.height + 2 * padY))}px`;
       this.appendSelectionMarker(marker);
       this.selectionMarkers.push(marker);
     }
@@ -13485,7 +13497,7 @@ const editorExtension = [
       // besonders betroffen: Embed und Quellzeile können dabei ersetzt werden.
       // Deshalb werden die visuellen Selection-Marker genau einmal nach dem
       // DOM-Update erneut aus den aktuellen Elementen aufgebaut. Das betrifft
-      // nur Auswahländerungen, niemals den normalen Scrollvorgang.
+      // Auswahländerungen und von CodeMirror neu gerenderte Viewports.
       this.refreshSelectionMarkers();
       this.syncSelectedEmbedSourceVisibility();
       this.syncSelectedHeadingMarkupVisibility();
@@ -17810,6 +17822,9 @@ const editorExtension = [
     // Normal doc/selection/viewport updates do not move the fixed margin.
     // Pane/width changes are also observed by overlayResizeObserver.
     if (update.geometryChanged) this.scheduleOverlayPositionUpdate();
+    // CodeMirror can remount selected images as the viewport scrolls. Rebuild
+    // their frames from the live DOM while keeping the logical selection.
+    if (update.viewportChanged && this.marginSelectionActive) this.scheduleSelectionVisualRefresh();
     if (update.docChanged || update.viewportChanged || update.geometryChanged) {
       this.scheduleCalloutEmptyVisualRefresh();
     }
