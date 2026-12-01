@@ -2815,7 +2815,6 @@ class CatalogModal extends Modal {
     const pendingSubs=this.draft.unassignedSubs||[];
     const subUsage=cmgrCountSubNotes(this.app,this.draft);
     const totalSubs = this.draft.categories.reduce((n, cat) => n + cat.subs.length, 0) + pendingSubs.length;
-    if(this.loading)body.createDiv({cls:'cmgr-hint cmgr-catalog-loading',text:uiText("ui.syncing-catalog"),attr:{role:'status'}});
     body.createDiv({ cls: 'cmgr-hint cmgr-catalog-description', text: this.draft.categories.length + uiText("ui.main-categories") + totalSubs + uiText("ui.subcategories-rename-and-delete-update-catalog-and") });
     const advanced=body.createEl('details',{cls:'cmgr-catalog-advanced'});advanced.createEl('summary',{text:uiText("ui.catalog-actions")});const identityTools = advanced.createDiv({ cls: 'cmgr-identity-tools' });
     if(this.draft.identityMode!=='names-v1')createButton(identityTools, this.showIds ? uiText("ui.hide-ids") : uiText("ui.show-ids"), () => { this.showIds = !this.showIds; this.render(); });
