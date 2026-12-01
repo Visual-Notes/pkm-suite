@@ -7,6 +7,7 @@ const {ModalToc}=require('../modal-toc.cjs');
 const {formatTitle,installCopyGuard}=require('../title-hyphenation.cjs');
 const {expandWeblinkProperties,clearStaleWeblinkProperties}=require('../weblink-properties.cjs');
 const {openMobileWeblink}=require('../mobile-weblink.cjs');
+const { normalizeTag } = require('../note-tags.cjs');
 const {normalizeNoteBackdrop,changeNoteBackdrop:editNoteBackdrop,applyNoteBackdrop,clearNoteBackdrop}=require('../backdrop.cjs');
 
 // Shared VN/VTN editor-target policy v1.0.2 (identical source in both plugins).
@@ -2630,25 +2631,37 @@ function normalizeBatchEdits(edits) {
   const seen = new Set();
   return edits.map(edit => {
     const field = edit.field;
-    if (!validPropertyName(field) || (!edit.deleteField && ['tags','aliases','cssclasses'].includes(field.toLocaleLowerCase('de'))))
+    if (!validPropertyName(field) || (!edit.deleteField && ['aliases','cssclasses'].includes(field.toLocaleLowerCase('de'))))
       throw new Error(uiText("ui.invalid-change-of-value-for-property", [field]));
     const lower = field.toLocaleLowerCase('de');
     if (seen.has(lower)) throw new Error(uiText("ui.dual-feature-action", [field]));
     seen.add(lower);
     if (edit.deleteField) return {field, deleteField:true, adds:[], removes:[], ensure:false};
-    // Choices already present in the vault must retain their exact value.
-    // Newly typed values are validated/trimmed when created by the picker.
-    const adds = edit.adds?.length ? [...new Set(edit.adds)] : [];
+    // Normalize tag input like Obsidian tags; other property values stay exact.
+    const adds = [...new Set(edit.adds || [])].map(value => lower === 'tags' ? normalizeTag(value) : value);
     if (adds.some(value => typeof value !== 'string' || !value.trim() || value.length > 200 || /[\r\n\x00-\x1F]/.test(value)))
       throw new Error(uiText("ui.invalid-values-to-be-added-for", [field]));
-    // Existing values are matched EXACTLY, including leading/trailing spaces.
-    const removes = edit.removes?.length ? [...new Set(edit.removes)] : [];
+    const removes = [...new Set(edit.removes || [])];
     if (removes.some(value => typeof value !== 'string')) throw new Error(uiText("ui.invalid-existing-values-for", [field]));
-    if (adds.some(value => removes.includes(value))) throw new Error(uiText("ui.contradictory-values-for", [field]));
+    const key = lower === 'tags' ? batchTagKey : value => value;
+    if (adds.some(value => removes.some(removed => key(value) === key(removed))))
+      throw new Error(uiText("ui.contradictory-values-for", [field]));
     if (!adds.length && !removes.length && !edit.ensure) throw new Error(uiText("ui.empty-property-action", [field]));
     return {field, adds, removes, deleteField:false, ensure: Boolean(edit.ensure)};
   });
 }
+function batchTagKey(value) {
+  return normalizeTag(value)?.toLocaleLowerCase() ?? value;
+}
+
+function batchPropertyValues(snapshot, field) {
+  if (field.toLocaleLowerCase('de') !== 'tags') return snapshot.values ?? null;
+  if (snapshot.kind === 'other') return snapshot.raw == null ? [] : null;
+  const values = snapshot.kind === 'text-scalar'
+    ? snapshot.values[0].split(/[\s,]+/u).filter(Boolean) : snapshot.values;
+  return values.every(value => !value.trim() || normalizeTag(value)) ? values : null;
+}
+
 function planBatchNotePropertyEdits(frontmatter, edits) {
   // Defensive guard even if this helper is called without normalizeBatchEdits.
   if (!Array.isArray(edits) || edits.some(edit => vnIsManagedCategoryField(edit?.field)))
@@ -2660,18 +2673,26 @@ function planBatchNotePropertyEdits(frontmatter, edits) {
       if (before.exists) changes.push({field:edit.field,before,afterExists:false,after:null});
       continue;
     }
-    if (before.exists && before.kind === 'other') {
+    const values = batchPropertyValues(before, edit.field);
+    if (!values) {
       // Ensuring a property's existence must not alter an already existing
       // null/number/date/boolean/complex YAML value. Value edits stay blocked.
       if (edit.ensure && !edit.adds.length && !edit.removes.length) continue;
       throw new PropertyPreviewConflict(uiText("ui.existing-value-is-not-a-text-value-or-a", [edit.field]));
     }
     if (!before.exists && !edit.adds.length && !edit.ensure) continue;
-    const after = [...before.values.filter(value => !edit.removes.includes(value))];
-    for (const value of edit.adds) if (!after.includes(value)) after.push(value);
+    const key = edit.field.toLocaleLowerCase('de') === 'tags' ? batchTagKey : value => value;
+    const removals = new Set(edit.removes.map(key));
+    const after = values.filter(value => !removals.has(key(value)));
+    const remaining = new Set(after.map(key));
+    for (const value of edit.adds) {
+      if (remaining.has(key(value))) continue;
+      after.push(value);
+      remaining.add(key(value));
+    }
     // A scalar is preserved when no substantive value change is requested;
     // only an explicit list edit converts it into an independent text list.
-    if (!before.exists || !exactArrayEqual(after,before.values))
+    if (!before.exists || !exactArrayEqual(after,values))
       changes.push({field:edit.field,before,afterExists:true,after});
   }
   return changes;
@@ -2827,7 +2848,9 @@ class MultiNotePropertiesModal extends Modal {
     }
     this.rows=[...allNames.values()].map(row=>({
       name:row.name,editable:validPropertyName(row.name) && !vnIsManagedCategoryField(row.name),
-      valuesEditable: !vnIsManagedCategoryField(row.name) && Boolean(row.list || row.scalar) && !['tags','aliases','cssclasses'].includes(row.name.toLocaleLowerCase('de')),
+      valuesEditable: !vnIsManagedCategoryField(row.name) &&
+        (row.name.toLocaleLowerCase('de') === 'tags' ||
+         Boolean(row.list || row.scalar) && !['aliases','cssclasses'].includes(row.name.toLocaleLowerCase('de'))),
       readOnly:!(row.list || row.scalar),added:false,ensure:false,deleteField:false,adds:new Set(),removes:new Set(),
     }));
     this.loaded=true;
@@ -2845,12 +2868,10 @@ class MultiNotePropertiesModal extends Modal {
       try{snapshot=typedPropertySnapshot(state.frontmatter,row.name);}
       catch(_){incompatible++;continue;}
       if(!snapshot.exists){missing++;continue;}
-      if(snapshot.kind==='other'){incompatible++;continue;}
-      if(snapshot.kind==='text-list' || snapshot.kind==='text-scalar') {
-        present++;
-        const distinct=new Set(snapshot.values);
-        for(const value of distinct)counts.set(value,(counts.get(value)||0)+1);
-      }
+      const values = batchPropertyValues(snapshot, row.name);
+      if (!values) { incompatible++; continue; }
+      present++;
+      for (const value of new Set(values)) counts.set(value,(counts.get(value)||0)+1);
     }
     return {counts,present,incompatible,missing};
   }
@@ -2903,8 +2924,11 @@ class MultiNotePropertiesModal extends Modal {
       if(!state.frontmatter){blocked++;continue;}
       try{
         const snap=typedPropertySnapshot(state.frontmatter,row.name);
-        if(snap.kind==='other')blocked++;
-        else if(!snap.values.includes(value))missing++;
+        const values = batchPropertyValues(snap, row.name);
+        if (!values) blocked++;
+        else if (row.name.toLocaleLowerCase('de') === 'tags'
+          ? !values.some(existing => batchTagKey(existing) === batchTagKey(value))
+          : !values.includes(value)) missing++;
       }catch(_){blocked++;}
     }
     return {missing,blocked};
@@ -3089,7 +3113,13 @@ class MultiNotePropertiesModal extends Modal {
       if(newValue && !all.includes(newValue)){
         const create=el('button','ovn-single-new-value',uiText("ui.add-new-value", {0: (newValue)}));create.type='button';
         create.addEventListener('click',()=>{
-          try{const clean=normalizeRequestedPropertyValues([newValue])[0];row.adds.add(clean);row.removes.delete(clean);}
+          try {
+            const clean = row.name.toLocaleLowerCase('de') === 'tags'
+              ? normalizeTag(newValue) : normalizeRequestedPropertyValues([newValue])[0];
+            if (!clean) throw new Error(uiText("ui.invalid-tag-avoid-spaces-commas-and-empty"));
+            row.adds.add(clean);
+            row.removes.delete(clean);
+          }
           catch(error){this.operationStatus.textContent=error.message;return;}
           this.search='';this.pickerScroll=0;this.renderRows();this.rowsHost.querySelector('.ovn-single-picker-search')?.focus({preventScroll:true});
         });options.append(create);
@@ -3119,8 +3149,8 @@ class MultiNotePropertiesModal extends Modal {
         option.addEventListener('click',()=>{if(this.categorySession){this.categorySession.ensure(name.toUpperCase(),true);this.renderCategorySelection();this.invalidate();}else vnOpenCategoryEditor(this,this.paths,{ensureFields:[name]});});options.append(option);
       }
       const existingLower=new Set(this.rows.map(r=>r.name.toLocaleLowerCase('de')));
-      const all=this.suggestions.fields.filter(name=>validPropertyName(name)&&!existingLower.has(name.toLocaleLowerCase('de'))&&
-        !vnIsManagedCategoryField(name) && !['tags','aliases','cssclasses'].includes(name.toLocaleLowerCase('de')));
+      const all=[...new Set(['tags', ...this.suggestions.fields])].filter(name=>validPropertyName(name)&&!existingLower.has(name.toLocaleLowerCase('de'))&&
+        !vnIsManagedCategoryField(name) && !['aliases','cssclasses'].includes(name.toLocaleLowerCase('de')));
       const list=all.filter(name=>name.toLocaleLowerCase('de').includes(query.toLocaleLowerCase('de')));
       const insert=(name)=>{
         if(this.rows.some(row=>row.name.toLocaleLowerCase('de')===name.toLocaleLowerCase('de')))return;
@@ -3133,7 +3163,7 @@ class MultiNotePropertiesModal extends Modal {
       }
       if(query && validPropertyName(query)&&!vnIsInternalPropertyField(query)&&!vnIsManagedCategoryField(query)&&!existingLower.has(query.toLocaleLowerCase('de'))&&
          !all.some(n=>n.toLocaleLowerCase('de')===query.toLocaleLowerCase('de'))&&
-         !['tags','aliases','cssclasses'].includes(query.toLocaleLowerCase('de'))){
+         !['aliases','cssclasses'].includes(query.toLocaleLowerCase('de'))){
         const create=el('button','ovn-single-new-value',uiText("ui.new-list-property-without-creating-values", {0: (query)}));create.type='button';
         create.addEventListener('click',()=>insert(query));options.append(create);
       }
@@ -10586,7 +10616,8 @@ class VisualNavigatorView extends ItemView {
       const selectedPaths=this.selectedPathsInView();
       const webSelected=selectedPaths.some(path=>this.plugin.previews.cache.get(path)?.weblink);
       const allWeblinks=this.selectedWeblinksOnly();
-      const mixedWeblinks=webSelected && !allWeblinks;
+      const canEditProperties = selectedPaths.length > 0 &&
+        selectedPaths.every(path => vnIsMarkdownFile(this.app.vault.getAbstractFileByPath(path)));
       if(this.weblinkTrashButton) {
         if(this.weblinkTrashButton.hidden===allWeblinks) this.weblinkTrashButton.hidden=!allWeblinks;
       }
@@ -10597,7 +10628,7 @@ class VisualNavigatorView extends ItemView {
       for (const action of this.selectionToolbar.querySelectorAll('button.ovn-batch-action')) {
         const ariaDisabled = String(disableActions || (webSelected && action.dataset.ovnType==='note-only') ||
           (action===this.weblinkTrashButton && !allWeblinks) ||
-          (mixedWeblinks && action.dataset.ovnType==='markdown-properties'));
+          (!canEditProperties && action.dataset.ovnType==='markdown-properties'));
         if (action.getAttribute('aria-disabled') !== ariaDisabled) {
           action.setAttribute('aria-disabled', ariaDisabled);
         }
@@ -10632,14 +10663,7 @@ class VisualNavigatorView extends ItemView {
 
   editSelectedProperties() {
     const paths=this.selectedPathsInView();
-    if(!paths.length || paths.some(p=>{
-      const file=this.app.vault.getAbstractFileByPath(p);
-      return !(file instanceof TFile) || file.extension.toLowerCase() !== 'md';
-    }))return;
-    // Physical batch actions still separate managed Weblinks and normal notes.
-    // For the property editor, any homogeneous selection is an editable Markdown set.
-    const hasWeblinks=paths.some(p=>!!this.plugin.previews.cache.get(p)?.weblink);
-    if(hasWeblinks && !this.selectedWeblinksOnly())return;
+    if (!paths.length || paths.some(path => !vnIsMarkdownFile(this.app.vault.getAbstractFileByPath(path)))) return;
     new MultiNotePropertiesModal(this.app,this.plugin,paths).open();
   }
 
@@ -10766,7 +10790,7 @@ class VisualNavigatorView extends ItemView {
     }
     if(this.selectedPathsInView().some(path=>this.plugin.previews.cache.get(path)?.weblink)) {
       this.showActionMenu(event,[
-        {title:uiText("ui.select-notes-and-web-links-separately"),icon:'info',disabled:true},
+        {title:uiText("ui.edit-properties"),icon:'list-checks',run:()=>this.editSelectedProperties()},
         ...(this.removalPlan(this.selectedPathsInView()).removable.length ? [
           {title:uiText("ui.remove-from-collection"),icon:'unlink',run:()=>this.confirmRemoveSelectedLinks()}]:[]),
         {title:uiText("ui.clear-selection"),icon:'x',run:()=>this.clearCardSelection()}
@@ -11402,12 +11426,12 @@ class VisualNavigatorView extends ItemView {
         try { classified = await this.plugin.previews.preview(file); }
         catch (_) { new Notice(uiText("ui.could-not-read-the-file")); return; }
         if (seq !== this.renderSequence || !card.isConnected) return;
-        if (classified.weblink) {
-          this.showWeblinkMenu(event,file,classified.weblink,current);
-          return;
-        }
         if (this.selectedCardPaths.has(file.path)) {
           this.showSelectedCardMenu(event);
+          return;
+        }
+        if (classified.weblink) {
+          this.showWeblinkMenu(event,file,classified.weblink,current);
           return;
         }
         const mobile = vnIsMobile();

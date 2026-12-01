@@ -1,3 +1,4 @@
+const { normalizeTag: lmsNormalizeTag, tagsFromProperty: lmsTagsFromProperty } = require('../note-tags.cjs');
 const { isNoteLocalAttachment: lmsTrashLocalAssetOwnership } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const lmsPdfWidth=require('../pdf-width.cjs');
@@ -2610,32 +2611,6 @@ function lmsNoteImageSources(view) {
 // Note-level tag management. This deliberately does not modify CodeMirror's
 // document, block selection, drag/drop, or the LMS virtual container model.
 // Tags are native Obsidian frontmatter properties, not LMS metadata.
-function lmsNormalizeTag(value) {
-  if (typeof value !== 'string') return null;
-  const tag = value.trim().replace(/^#/, '');
-  if (!tag || /\s|[,;:#\[\]{}()]/u.test(tag) || tag.startsWith('/') ||
-      tag.endsWith('/') || tag.includes('//') || tag.split('/').some(p => p === '.' || p === '..') ||
-      !/[^\p{N}\/]/u.test(tag)) return null;
-  return tag;
-}
-
-function lmsTagsFromProperty(raw) {
-  if (raw == null) return { valid: true, tags: [] };
-  // Obsidian accepts both YAML arrays and the legacy scalar form. When
-  // adding/removing, normalize to an array but preserve every unrelated field.
-  const values = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[\s,]+/u) : null;
-  if (!values || values.some(v => typeof v !== 'string')) return { valid: false, tags: [] };
-  const result = new Map();
-  for (const value of values) {
-    if (!value.trim()) continue;
-    const tag = lmsNormalizeTag(value);
-    if (!tag) return { valid: false, tags: [] };
-    const key = tag.toLocaleLowerCase();
-    if (!result.has(key)) result.set(key, tag);
-  }
-  return { valid: true, tags: [...result.values()] };
-}
-
 function lmsLeafForEditor(app, cmView) {
   const leaves = app.workspace.getLeavesOfType('markdown') || [];
   return leaves.find(leaf => leaf?.view?.file?.extension === 'md' && (
