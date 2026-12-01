@@ -2347,7 +2347,7 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 body.is-mobile .lms-modal-editor-window {
   --ovn-note-button-height: 44px;
 }
-.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger) {
+.lms-modal-editor-window :is(body.is-mobile .lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2363,24 +2363,24 @@ body.is-mobile .lms-modal-editor-window {
   color: var(--text-muted);
   box-shadow: none;
 }
-.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):hover:not(:disabled, [aria-pressed="true"]) {
+.lms-modal-editor-window :is(body.is-mobile .lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):hover:not(:disabled, [aria-pressed="true"]) {
   background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
-.lms-modal-editor-window :is(.lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):focus-visible {
+.lms-modal-editor-window :is(body.is-mobile .lms-modal-editor-actions button, .metadata-properties-heading .cmgr-inline-trigger-host > .cmgr-inline-trigger):focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
-.lms-modal-editor-window :is(.ovn-note-properties, .lms-modal-editor-open-tab) {
+body.is-mobile .lms-modal-editor-window :is(.ovn-note-properties, .lms-modal-editor-open-tab) {
   margin-left: 8px;
 }
-.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .ovn-note-actions-toggle, .vn-modal-note-arrow) {
+body.is-mobile .lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) {
   flex: 0 0 auto;
   width: var(--ovn-note-button-height);
   min-width: var(--ovn-note-button-height);
   --ovn-note-button-padding: 0px;
 }
-.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .ovn-note-actions-toggle, .vn-modal-note-arrow) svg {
+body.is-mobile .lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) svg {
   display: block;
   flex: none;
   width: 23px;
@@ -2410,7 +2410,7 @@ body.is-mobile .lms-modal-editor-window {
   cursor: pointer;
   transition: background-color 180ms ease, color 180ms ease, opacity 180ms ease;
 }
-.lms-modal-editor-window .vn-modal-note-arrow svg { stroke-width: 2.1; }
+body.is-mobile .lms-modal-editor-window .vn-modal-note-arrow svg { stroke-width: 2.1; }
 .lms-modal-editor-window .lms-modal-editor-actions .vn-modal-note-arrow:disabled {
   opacity: .38;
   cursor: default;
@@ -2450,7 +2450,7 @@ body.is-mobile .lms-modal-editor-window {
 @media (max-width: 740px) {
   .lms-modal-editor-toolbar { padding: 8px 48px 8px 10px; gap: 8px; }
   .lms-modal-editor-actions { gap: 4px; }
-  .lms-modal-editor-window .lms-modal-editor-open-tab { margin-left: 4px; }
+  body.is-mobile .lms-modal-editor-window .lms-modal-editor-open-tab { margin-left: 4px; }
   .lms-modal-editor-window .vn-modal-note-navigation { padding-right: 0; }
 }
 
@@ -3572,14 +3572,45 @@ body.is-mobile .ovn-selection-menu {max-height:45dvh;overflow-y:auto;overscroll-
 .ovn-filter-modal :is(.modal-close-button,.ovn-filter-close) { width:44px; height:44px; min-width:44px; min-height:44px; top:6px; right:6px; font-size:30px; line-height:1; display:flex; align-items:center; justify-content:center; z-index:2; }
 .ovn-filter-modal :is(.modal-close-button,.ovn-filter-close) svg { width:24px; height:24px; }
 
-/* Note window header: category action, outline, tab, navigation, native close. */
-body:not(.is-mobile) .lms-modal-editor-window .lms-modal-editor-title{display:none;}
-body:not(.is-mobile) .lms-modal-editor-toolbar{justify-content:flex-end;min-height:68px;flex-basis:68px;padding-right:88px;}
-body:not(.is-mobile) .lms-modal-editor-window > :is(.modal-close-button,.modal-header-button){top:12px;right:12px;width:44px;height:44px;}
+/* Desktop note window toolbar. The native close control has its own column. */
+body:not(.is-mobile) .lms-modal-editor-window .lms-modal-editor-title { display: none; }
+body:not(.is-mobile) .lms-modal-editor-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  justify-content: stretch;
+  gap: 24px;
+  flex: 0 0 auto;
+  min-height: 76px;
+  padding: 11px 12px;
+}
+body:not(.is-mobile) .lms-modal-editor-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 14px;
+}
+body:not(.is-mobile) .lms-modal-editor-actions .lms-modal-editor-open-tab {
+  width: auto;
+  min-width: 42px;
+  font-size: var(--font-ui-small);
+}
+body:not(.is-mobile) .lms-modal-editor-window .vn-modal-note-navigation { gap: 5px; }
+body:not(.is-mobile) .lms-modal-editor-window .ovn-note-window-close {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+body:not(.is-mobile) .lms-modal-editor-window .ovn-note-window-close svg {
+  width: 34px;
+  height: 34px;
+}
 .lms-modal-editor-window > :is(.modal-close-button,.modal-header-button) svg{width:30px;height:30px;}
 .lms-modal-editor-window .lms-modal-editor-host .view-action:has(svg.lucide-book-open){display:none!important;}
-
-@media(max-width:600px){body:not(.is-mobile) .lms-modal-editor-toolbar{height:auto;flex-basis:auto;padding-right:76px;}body:not(.is-mobile) .lms-modal-editor-actions{flex-wrap:wrap;justify-content:flex-end;}}
 
 /* Mobile destinations share their row; selection is readable without hover. */
 body.is-mobile :is(.ovn-mobile-primary-navigation:not([hidden]),.ovn-mobile-drawer-toolbar) {

@@ -12809,6 +12809,12 @@ class VnNativeEditorModal extends Modal {
       properties.type = 'button';
       properties.addEventListener('click', () => this.plugin.editNoteProperties(this.file));
     } else {
+      // Keep Obsidian's close control and align it in the same toolbar row.
+      const close=this.modalEl.querySelector(':scope > :is(.modal-close-button,.modal-header-button)');
+      if(close){
+        close.classList.add('ovn-note-window-close');
+        toolbar.append(close);
+      }
       const openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
       openTab.setAttribute('type', 'button');
       openTab.setAttribute('aria-label', uiText("ui.open-note-in-an-obsidian-tab"));
@@ -12819,7 +12825,7 @@ class VnNativeEditorModal extends Modal {
       noteMenu.setAttribute('aria-haspopup','menu');
       noteMenu.setAttribute('aria-expanded','false');
       noteMenu.title=menuLabel;
-      setIcon(noteMenu,'file-cog');
+      setIcon(noteMenu,'ellipsis');
       noteMenu.addEventListener('click',()=>this.toggleNoteActions(noteMenu));
       this.installNativeDeleteConfirmation();
     }

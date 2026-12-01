@@ -333,9 +333,9 @@
   border: 0;
 }
 
-/* Match the 42px framed toolbar buttons in Visual Navigator exactly. */
+/* Shared framed toolbar buttons for Overview and the desktop note window. */
 .vtn-title-buttons { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
-.vtn-root button.vtn-new-folder-icon {
+:is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button) {
   all: unset;
   box-sizing: border-box;
   display: inline-flex;
@@ -353,9 +353,9 @@
   color: var(--text-muted);
   cursor: pointer;
 }
-.vtn-root button.vtn-new-folder-icon:hover { background: var(--background-modifier-hover); color: var(--text-normal); }
-.vtn-root button.vtn-new-folder-icon:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
-.vtn-root button.vtn-new-folder-icon svg { width: 23px; height: 23px; stroke-width: 1.75; }
+:is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button):hover:not(:disabled) { background: var(--background-modifier-hover); color: var(--text-normal); }
+:is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button):focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+:is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button) svg { width: 23px; height: 23px; stroke-width: 1.75; }
 .vtn-root button.vtn-open-collections {
   width: auto;
   min-width: 42px;
