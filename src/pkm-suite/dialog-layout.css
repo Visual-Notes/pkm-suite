@@ -30,8 +30,43 @@
  .modal.pkm-dialog-layout .pkm-dialog-actions button:not(.clickable-icon) {min-height:44px!important;}
 }
 
-/* All Suite-owned native close glyphs, including editor/media windows. */
-.modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button) svg.lucide-x{width:30px!important;height:30px!important;}
+/* Use one close target for Suite desktop dialogs and window toolbars. */
+body:not(.is-mobile) .modal.pkm-suite-modal {
+  --pkm-dialog-close-size: 56px;
+  --pkm-dialog-close-glyph: 36px;
+}
+body:not(.is-mobile) .modal.pkm-suite-modal :is(.pkm-dialog-close,.ovn-note-window-close),
+body:not(.is-mobile) .modal.pkm-suite-modal.ec-calendar-modal > :is(.modal-close-button,.modal-header-button) {
+  width: var(--pkm-dialog-close-size);
+  height: var(--pkm-dialog-close-size);
+  min-width: var(--pkm-dialog-close-size);
+  min-height: var(--pkm-dialog-close-size);
+  font-size: var(--pkm-dialog-close-glyph);
+}
+body:not(.is-mobile) .modal.pkm-suite-modal :is(.pkm-dialog-close,.ovn-note-window-close) svg,
+body:not(.is-mobile) .modal.pkm-suite-modal.ec-calendar-modal > :is(.modal-close-button,.modal-header-button) svg {
+  width: var(--pkm-dialog-close-glyph);
+  height: var(--pkm-dialog-close-glyph);
+}
+body:not(.is-mobile) .modal.pkm-dialog-layout .pkm-dialog-header {
+  padding-inline-end: calc(var(--pkm-dialog-close-size) + 28px);
+}
+body:not(.is-mobile) .modal.pkm-dialog-layout .pkm-dialog-close { top: 6px; }
+body:not(.is-mobile) .modal.pkm-suite-modal.ec-calendar-modal > :is(.modal-close-button,.modal-header-button) {
+  top: 8px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+body:not(.is-mobile) .modal.ec-calendar-modal .tk-header {
+  padding-inline-end: calc(var(--pkm-dialog-close-size) - 8px);
+}
+body.is-mobile .modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-button) svg.lucide-x {
+  width: 30px !important;
+  height: 30px !important;
+}
 
 /* Explanatory catalog help uses the same small text as the top description. */
 .modal.pkm-dialog-layout .pkm-dialog-messages > .cmgr-catalog-help{font-size:var(--font-ui-smaller);}

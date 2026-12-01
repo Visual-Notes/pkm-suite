@@ -12718,6 +12718,14 @@ function vnScheduleMobileCloseControls(plugin) {
   plugin.mobileCloseFrame=requestAnimationFrame(()=>{plugin.mobileCloseFrame=null;if(!plugin.mobileCloseDisposed)vnRefreshMobileCloseControls(plugin);});
 }
 
+function vnPlaceDesktopNoteClose(modal, toolbar) {
+  if (vnIsMobile()) return;
+  const close=modal.modalEl.querySelector(':scope > :is(.modal-close-button,.modal-header-button)');
+  if (!close) return;
+  close.classList.add('ovn-note-window-close');
+  toolbar.append(close);
+}
+
 class VnNativeEditorModal extends Modal {
   constructor(app, plugin, file, navigationPaths = null, {newNote = false} = {}) {
     super(app);
@@ -12810,11 +12818,7 @@ class VnNativeEditorModal extends Modal {
       properties.addEventListener('click', () => this.plugin.editNoteProperties(this.file));
     } else {
       // Keep Obsidian's close control and align it in the same toolbar row.
-      const close=this.modalEl.querySelector(':scope > :is(.modal-close-button,.modal-header-button)');
-      if(close){
-        close.classList.add('ovn-note-window-close');
-        toolbar.append(close);
-      }
+      vnPlaceDesktopNoteClose(this, toolbar);
       const openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
       openTab.setAttribute('type', 'button');
       openTab.setAttribute('aria-label', uiText("ui.open-note-in-an-obsidian-tab"));
@@ -13534,6 +13538,7 @@ class VnAttachmentModal extends Modal {
     toolbar.createDiv({ cls: 'lms-modal-editor-title', text: this.file.name })
       .setAttribute('title', this.file.path);
     const actions = toolbar.createDiv({ cls: 'lms-modal-editor-actions' });
+    vnPlaceDesktopNoteClose(this, toolbar);
     const openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
     openTab.type = 'button';
     openTab.addEventListener('click', () => void this.openRegularTab());
