@@ -1,4 +1,5 @@
 'use strict';
+const { menuBounds } = require('../menu-bounds.cjs');
 const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
@@ -835,7 +836,7 @@ function makeSectionInfoButton(section, showInfo) {
 
 function openSectionInfoPopover(trigger, heading, paragraphs) {
   const doc = trigger.ownerDocument;
-  const win = doc.defaultView;
+  const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
   const popup = doc.createElement('div');
   popup.className = 'vn-vtn-section-info-popup';
   popup.setAttribute('role', 'dialog');
@@ -870,11 +871,13 @@ function openSectionInfoPopover(trigger, heading, paragraphs) {
     closed = true;
     doc.removeEventListener('pointerdown', onOutside, true);
     doc.removeEventListener('keydown', onKeyDown, true);
+    mobileWindow?.removeEventListener('resize', onResize);
     popup.remove();
     trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     onClose();
   };
+  const onResize = () => close();
   const onOutside = (event) => {
     if (!popup.contains(event.target) && !trigger.contains(event.target)) close();
   };
@@ -891,19 +894,14 @@ function openSectionInfoPopover(trigger, heading, paragraphs) {
   });
   doc.body.appendChild(popup); // outside scrollable/clipped sidebars
   const buttonRect = trigger.getBoundingClientRect();
-  const popupRect = popup.getBoundingClientRect();
-  const vw = win?.innerWidth || doc.documentElement.clientWidth;
-  const vh = win?.innerHeight || doc.documentElement.clientHeight;
-  const x = Math.min(Math.max(8, buttonRect.left), Math.max(8, vw - popupRect.width - 8));
+  const bounds = menuBounds(popup);
   const below = buttonRect.bottom + 6;
-  const above = buttonRect.top - popupRect.height - 6;
-  const topInset=doc.body.classList.contains('is-mobile')?48:8;
-  const y = below + popupRect.height <= vh - 8 ? Math.max(topInset,below) : Math.max(topInset, above);
-  popup.style.left = `${x}px`;
-  popup.style.top = `${Math.min(y, Math.max(topInset, vh - popupRect.height - 8))}px`;
+  const y = below + bounds.height <= bounds.bottom ? below : buttonRect.top - bounds.height - 6;
+  bounds.place(buttonRect.left, y);
   trigger.setAttribute('aria-expanded', 'true');
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
+  mobileWindow?.addEventListener('resize', onResize);
   popup.focus({ preventScroll: true });
   return { trigger, close, setOnClose(callback) { onClose = callback; } };
 }
@@ -923,6 +921,7 @@ function vtnContextMenu(doc, trigger, point, actions) {
   const popup = node('div', 'vtn-context-menu');
   popup.setAttribute('role', 'menu');
   const enabled = [];
+  const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
   let closed = false;
   let onClose = () => {};
   const dismiss = (restoreFocus = false) => {
@@ -930,6 +929,7 @@ function vtnContextMenu(doc, trigger, point, actions) {
     closed = true;
     doc.removeEventListener('pointerdown', onOutside, true);
     doc.removeEventListener('keydown', onKeyDown, true);
+    mobileWindow?.removeEventListener('resize', onResize);
     popup.remove();
     if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     onClose();
@@ -961,6 +961,7 @@ function vtnContextMenu(doc, trigger, point, actions) {
     popup.appendChild(item);
     if (!action.disabled) enabled.push(item);
   }
+  const onResize = () => dismiss();
   const onOutside = (event) => {
     if (popup.contains(event.target) || trigger.contains(event.target)) return;
     dismiss();
@@ -976,17 +977,13 @@ function vtnContextMenu(doc, trigger, point, actions) {
     } else if (event.key === 'Tab') dismiss();
   };
   doc.body.appendChild(popup);
-  const win = doc.defaultView;
-  const vw = win?.innerWidth || doc.documentElement.clientWidth;
-  const vh = win?.innerHeight || doc.documentElement.clientHeight;
-  const bounds = popup.getBoundingClientRect();
-  const x = Math.min(Math.max(8, point.x), Math.max(8, vw - bounds.width - 8));
+  const bounds = menuBounds(popup);
   const yPreferred = point.y + 4;
-  const y = yPreferred + bounds.height <= vh - 8 ? yPreferred : point.y - bounds.height - 4;
-  popup.style.left = `${x}px`;
-  popup.style.top = `${Math.max(8, Math.min(y, Math.max(8, vh - bounds.height - 8)))}px`;
+  const y = yPreferred + bounds.height <= bounds.bottom ? yPreferred : point.y - bounds.height - 4;
+  bounds.place(point.x, y);
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
+  mobileWindow?.addEventListener('resize', onResize);
   enabled[0]?.focus({ preventScroll: true });
   return { close: dismiss, setOnClose(fn) { onClose = fn; } };
 }

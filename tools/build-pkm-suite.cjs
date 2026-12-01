@@ -36,6 +36,7 @@ function factory(id){const dir=path.join(root,'src/pkm-suite/modules'),original=
  fs.appendFileSync(root+'/dist/styles.css','\n'+fs.readFileSync(root+'/src/pkm-suite/dialog-widths.css','utf8'));
  fs.appendFileSync(root+'/dist/styles.css','\n'+fs.readFileSync(root+'/src/pkm-suite/dialog-layout.css','utf8'));
  fs.appendFileSync(root+'/dist/styles.css','\n'+fs.readFileSync(root+'/src/pkm-suite/mode-switcher.css','utf8'));
+ fs.appendFileSync(root+'/dist/styles.css','\n'+fs.readFileSync(root+'/src/pkm-suite/mobile-safe-area.css','utf8'));
  fs.copyFileSync(root+'/manifest.json',root+'/dist/manifest.json');
  console.log('Built PKM Suite release assets in dist/.');
 })().catch(e=>{console.error(e);process.exitCode=1;});

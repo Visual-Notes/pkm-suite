@@ -1639,15 +1639,29 @@ function cmgrCategoryBody(modal, root) {
   const body=root.createDiv({cls:'cmgr-category-body'});body.dataset.categoryPane=modal.categoryPane;
   return body;
 }
+function cmgrCategoryScroller(modal, body) {
+  const win = body.ownerDocument.defaultView;
+  return modal.modalEl.classList.contains('cmgr-note-editor-modal') &&
+    body.ownerDocument.body.classList.contains('is-mobile') &&
+    win.matchMedia('(orientation: landscape)').matches ? modal.modalEl : body;
+}
 function cmgrRememberCategoryScroll(modal, root) {
-  const body=root.querySelector('.cmgr-category-body');
-  if(body){modal.categoryScroll ||= {CAT:0,SUB:0};modal.categoryScroll[body.dataset.categoryPane||'CAT']=body.scrollTop;}
+  const body = root.querySelector('.cmgr-category-body');
+  if (!body) return;
+  modal.categoryScroll ||= {CAT:0,SUB:0};
+  modal.categoryScroll[body.dataset.categoryPane || 'CAT'] = cmgrCategoryScroller(modal, body).scrollTop;
 }
 function cmgrFinishCategoryBody(modal, body) {
   for(const [key,selector]of [['CAT','.cmgr-cat-pane'],['SUB','.cmgr-sub-pane']]){
     const pane=body.querySelector(selector);if(pane){pane.id=modal.categoryTabId+'-panel-'+key;pane.setAttribute('role','tabpanel');pane.setAttribute('aria-labelledby',modal.categoryTabId+'-tab-'+key);}
   }
-  body.scrollTop=modal.categoryScroll?.[modal.categoryPane]||0;
+  const scroller = cmgrCategoryScroller(modal, body);
+  const position = modal.categoryScroll?.[modal.categoryPane] || 0;
+  if (scroller === body) body.scrollTop = position;
+  // The dialog layout reparents the new controls before the next paint.
+  else body.ownerDocument.defaultView.requestAnimationFrame(() => {
+    if (body.isConnected && body.dataset.categoryPane === modal.categoryPane) scroller.scrollTop = position;
+  });
 }
 
 function cmgrNameSubGroups(catalog,catNames,selectedSubs=[],showAll=false){

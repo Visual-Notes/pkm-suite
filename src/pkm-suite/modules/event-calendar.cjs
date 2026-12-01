@@ -22243,7 +22243,7 @@ function automaticWidthPercent(windowWidth){
 }
 function sizeCalendarModal(modal,settings){
   if(isMobileCalendar()){
-    for(const [key,value]of Object.entries({width:'100%','max-width':'100%',height:'calc(100% - var(--ec-safe-top) - var(--ec-safe-bottom))','max-height':'calc(100% - var(--ec-safe-top) - var(--ec-safe-bottom))'}))modal.style.setProperty(key,value,'important');
+    for(const [key,value]of Object.entries({width:'var(--pkm-safe-width)','max-width':'var(--pkm-safe-width)',height:'var(--pkm-safe-height)','max-height':'var(--pkm-safe-height)'}))modal.style.setProperty(key,value,'important');
     return;
   }
   // Obsidian's --modal-max-width and themes may cap the dialog at ~900px.

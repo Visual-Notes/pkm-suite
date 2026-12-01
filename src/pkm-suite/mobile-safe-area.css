@@ -1,0 +1,97 @@
+/* Keep Suite surfaces inside the area available to the app. A phone may
+   report zero side insets even with three-button navigation in landscape. */
+body.is-mobile {
+  --pkm-safe-top: max(24px, var(--safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --pkm-safe-bottom: max(var(--pkm-bottom-reserve, 24px), var(--safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --pkm-safe-left: max(var(--pkm-side-reserve, 0px), var(--safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --pkm-safe-right: max(var(--pkm-side-reserve, 0px), var(--safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+  --pkm-safe-width: calc(100dvw - var(--pkm-safe-left) - var(--pkm-safe-right));
+  --pkm-safe-height: calc(100dvh - var(--pkm-safe-top) - var(--pkm-safe-bottom));
+}
+@media (orientation: portrait) {
+  body.is-mobile.is-phone { --pkm-bottom-reserve: 40px; }
+}
+@media (orientation: landscape) {
+  body.is-mobile.is-phone { --pkm-side-reserve: 44px; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  body.is-mobile { --pkm-side-reserve: 44px; }
+}
+
+body.is-mobile .workspace > .mod-root {
+  padding-left: var(--pkm-safe-left);
+  padding-right: var(--pkm-safe-right);
+}
+body.is-mobile .workspace-drawer:not(.is-pinned) {
+  max-width: min(var(--mobile-sidebar-max-width, 100%), var(--pkm-safe-width));
+}
+body.is-mobile .workspace-drawer.mod-left:not(.is-pinned) {
+  left: var(--pkm-safe-left);
+  padding-left: 0;
+}
+body.is-mobile .workspace-drawer.mod-right:not(.is-pinned) {
+  right: var(--pkm-safe-right);
+  padding-right: 0;
+}
+body.is-mobile .workspace-drawer-inner {
+  padding-top: var(--pkm-safe-top);
+  padding-bottom: max(0px, calc(var(--pkm-safe-bottom) - var(--keyboard-height, 0px)));
+}
+
+body.is-mobile .modal.pkm-suite-modal:not(.lms-modal-editor-window,.ec-calendar-modal,.ec-event-edit-modal,.pkm-mobile-note-form) {
+  box-sizing: border-box;
+  min-height: 0;
+  max-width: calc(var(--pkm-safe-width) - 16px) !important;
+  max-height: calc(var(--pkm-safe-height) - 16px) !important;
+  margin: var(--pkm-safe-top) var(--pkm-safe-right) var(--pkm-safe-bottom) var(--pkm-safe-left);
+}
+body.is-mobile .prompt.pkm-suite-modal {
+  --pkm-prompt-top: max(var(--pkm-safe-top), var(--prompt-top, 0px));
+  top: var(--pkm-prompt-top);
+  box-sizing: border-box;
+  max-width: calc(var(--pkm-safe-width) - 16px);
+  max-height: calc(100dvh - var(--pkm-prompt-top) - var(--pkm-safe-bottom));
+  margin-left: var(--pkm-safe-left);
+  margin-right: var(--pkm-safe-right);
+  padding-bottom: 0;
+}
+body.is-mobile .modal.lms-image-lightbox-modal[data-lightbox-size="window"] {
+  inset: var(--pkm-safe-top) var(--pkm-safe-right) var(--pkm-safe-bottom) var(--pkm-safe-left) !important;
+  max-width: var(--pkm-safe-width) !important;
+  max-height: var(--pkm-safe-height) !important;
+}
+body.is-mobile .modal.lms-image-lightbox-modal[data-lightbox-size] .lms-lightbox-close {
+  top: 8px;
+  right: 8px;
+}
+body.is-mobile .modal.lms-image-lightbox-modal[data-lightbox-size="window"] .modal-content.lms-image-lightbox {
+  grid-template-rows: 72px minmax(0, 1fr) 72px;
+}
+
+body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
+  min-width: min(290px, calc(var(--pkm-safe-width) - 16px));
+  max-width: min(400px, calc(var(--pkm-safe-width) - 16px));
+}
+body.is-mobile .vn-vtn-section-info-popup {
+  width: min(320px, calc(var(--pkm-safe-width) - 16px));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+body.is-mobile :is(.ovn-action-menu,.vtn-context-menu,.vn-vtn-section-info-popup) {
+  max-height: calc(var(--pkm-safe-height) - 16px);
+  margin: var(--pkm-safe-top) var(--pkm-safe-right) var(--pkm-safe-bottom) var(--pkm-safe-left);
+}
+
+@media (orientation: landscape) {
+  /* Use one scroll surface from the dialog title through the final actions. */
+  body.is-mobile .modal.pkm-dialog-layout.cmgr-note-editor-modal {
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+  body.is-mobile .modal.pkm-dialog-layout.cmgr-note-editor-modal
+    :is(.pkm-dialog-content,.pkm-dialog-body,.pkm-dialog-body > .cmgr-category-body,.pkm-dialog-messages) {
+    flex: none;
+    max-height: none;
+    overflow: visible;
+  }
+}

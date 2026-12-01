@@ -2340,8 +2340,6 @@ body.is-mobile .ec-calendar-modal .ec-calendar-resize {display:none;}
 /* Suite: safe mobile calendar bounds and compact navigation/month grid. */
 body.is-mobile .modal-container.ec-calendar-host {padding:0!important;}
 body.is-mobile .modal.ec-calendar-modal {
-  --ec-safe-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
-  --ec-safe-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
   position:absolute!important;
   inset:auto!important;
   margin:0!important;
@@ -2412,9 +2410,7 @@ body.is-mobile .tk-mobile-calendar .tk-title {text-align:center;white-space:norm
 body.is-mobile .modal.ec-calendar-modal > .modal-header {display:none!important;}
 /* Mobile notes and calendars are pages, without a dialog frame or scrim. */
 body.is-mobile .modal.ec-calendar-modal {
-  left:0!important;top:var(--ec-safe-top)!important;padding:8px!important;
-  padding-inline-start:calc(8px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)))!important;
-  padding-inline-end:calc(8px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)))!important;
+  left:var(--pkm-safe-left)!important;top:var(--pkm-safe-top)!important;padding:8px!important;
   background:var(--background-primary,#fff)!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;
 }
@@ -2436,14 +2432,10 @@ body.is-mobile .ec-calendar-modal .tk-mobile-calendar .tk-calendar-layout {
 
 body.is-mobile .ec-event-edit-modal > .modal-content {
   flex:1 1 0;min-height:0;margin:0;padding:12px 16px 16px;overflow:auto;overscroll-behavior:contain;
-  padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
-  padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
 }
 body.is-mobile .ec-event-edit-modal .tk-event-mobile-header {
   display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;
   min-height:61px;padding:8px 16px;border-bottom:1px solid var(--background-modifier-border);
-  padding-inline-start:calc(16px + max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px)));
-  padding-inline-end:calc(16px + max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px)));
 }
 body.is-mobile .ec-event-edit-modal .tk-event-mobile-header h2 {flex:1;min-width:0;margin:0;text-align:right;}
 body.is-mobile .ec-event-edit-modal .tk-event-back {

@@ -1,4 +1,5 @@
 'use strict';
+const { menuBounds } = require('../menu-bounds.cjs');
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolder: folderCleanupTargetFolder } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
@@ -528,7 +529,7 @@ function makeSectionInfoButton(section, showInfo) {
 
 function openSectionInfoPopover(trigger, heading, paragraphs) {
   const doc = trigger.ownerDocument;
-  const win = doc.defaultView;
+  const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
   const popup = doc.createElement('div');
   popup.className = 'vn-vtn-section-info-popup';
   popup.setAttribute('role', 'dialog');
@@ -563,11 +564,13 @@ function openSectionInfoPopover(trigger, heading, paragraphs) {
     closed = true;
     doc.removeEventListener('pointerdown', onOutside, true);
     doc.removeEventListener('keydown', onKeyDown, true);
+    mobileWindow?.removeEventListener('resize', onResize);
     popup.remove();
     trigger.setAttribute('aria-expanded', 'false');
     if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     onClose();
   };
+  const onResize = () => close();
   const onOutside = (event) => {
     if (!popup.contains(event.target) && !trigger.contains(event.target)) close();
   };
@@ -584,19 +587,14 @@ function openSectionInfoPopover(trigger, heading, paragraphs) {
   });
   doc.body.appendChild(popup); // outside scrollable/clipped sidebars
   const buttonRect = trigger.getBoundingClientRect();
-  const popupRect = popup.getBoundingClientRect();
-  const vw = win?.innerWidth || doc.documentElement.clientWidth;
-  const vh = win?.innerHeight || doc.documentElement.clientHeight;
-  const x = Math.min(Math.max(8, buttonRect.left), Math.max(8, vw - popupRect.width - 8));
+  const bounds = menuBounds(popup);
   const below = buttonRect.bottom + 6;
-  const above = buttonRect.top - popupRect.height - 6;
-  const topInset=doc.body.classList.contains('is-mobile')?48:8;
-  const y = below + popupRect.height <= vh - 8 ? Math.max(topInset,below) : Math.max(topInset, above);
-  popup.style.left = `${x}px`;
-  popup.style.top = `${Math.min(y, Math.max(topInset, vh - popupRect.height - 8))}px`;
+  const y = below + bounds.height <= bounds.bottom ? below : buttonRect.top - bounds.height - 6;
+  bounds.place(buttonRect.left, y);
   trigger.setAttribute('aria-expanded', 'true');
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
+  mobileWindow?.addEventListener('resize', onResize);
   popup.focus({ preventScroll: true });
   return { trigger, close, setOnClose(callback) { onClose = callback; } };
 }
@@ -652,6 +650,7 @@ function anchoredActionMenu(doc, trigger, actions, options = {}) {
   popup.setAttribute('role', 'menu');
   if(options.selection)popup.classList.add('ovn-selection-menu');
   const entries = [];
+  const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
   let closed = false;
   let onClose = () => {};
   const dismiss = () => {
@@ -659,6 +658,7 @@ function anchoredActionMenu(doc, trigger, actions, options = {}) {
     closed = true;
     doc.removeEventListener('pointerdown', onOutside, true);
     doc.removeEventListener('keydown', onKeyDown, true);
+    mobileWindow?.removeEventListener('resize', onResize);
     popup.remove();
     onClose();
   };
@@ -692,6 +692,7 @@ function anchoredActionMenu(doc, trigger, actions, options = {}) {
     popup.append(item);
     if (!action.disabled) entries.push(item);
   }
+  const onResize = () => dismiss();
   const onOutside = (event) => {
     // Do not remove the menu when the pointer moves between trigger and popup.
     if (popup.contains(event.target) || trigger.contains(event.target)) return;
@@ -716,23 +717,20 @@ function anchoredActionMenu(doc, trigger, actions, options = {}) {
   doc.body.append(popup);
   // Measure after mounting. Prefer alignment to the right edge of the '+'
   // button and flip above it if the available space below is insufficient.
-  const win = doc.defaultView;
-  const vw = win ? win.innerWidth : doc.documentElement.clientWidth;
-  const vh = win ? win.innerHeight : doc.documentElement.clientHeight;
   const anchor = trigger.getBoundingClientRect();
-  const bounds = popup.getBoundingClientRect();
+  const bounds = menuBounds(popup);
   // Context menus open at the actual right-click coordinates; toolbar
   // dropdowns stay anchored to the '+' button's right edge.
   const left = options.context ? options.x : anchor.right - bounds.width;
   const top = options.context
-    ? (options.y + bounds.height + 4 <= vh - 8
+    ? (options.y + bounds.height + 4 <= bounds.bottom
       ? options.y + 4 : options.y - bounds.height - 4)
-    : (anchor.bottom + bounds.height + 6 <= vh - 8
+    : (anchor.bottom + bounds.height + 6 <= bounds.bottom
       ? anchor.bottom + 6 : anchor.top - bounds.height - 6);
-  popup.style.left = `${Math.max(8, Math.min(left, vw - bounds.width - 8))}px`;
-  popup.style.top = `${Math.max(8, Math.min(top, vh - bounds.height - 8))}px`;
+  bounds.place(left, top);
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
+  mobileWindow?.addEventListener('resize', onResize);
   // First item receives keyboard focus; no mouseleave timeout is registered.
   entries[0]?.focus();
   return {
@@ -12714,11 +12712,11 @@ class VnNativeEditorModal extends Modal {
     if (!vnIsMobile() || this.closed || !this.modalEl?.isConnected) return;
     const win = this.modalEl.ownerDocument.defaultView;
     if (this.mobileInsetWidth === win.innerWidth) return;
-    this.modalEl.style.removeProperty('--ovn-note-inset-top');
+    this.modalEl.style.removeProperty('--ovn-note-stable-top');
     const top = Number.parseFloat(win.getComputedStyle(this.modalEl).marginTop);
     if (!Number.isFinite(top) || top <= 0) return;
     this.mobileInsetWidth = win.innerWidth;
-    this.modalEl.style.setProperty('--ovn-note-inset-top', top + 'px');
+    this.modalEl.style.setProperty('--ovn-note-stable-top', top + 'px');
   }
 
   updateTitleRenameAvailability() {
@@ -13183,7 +13181,7 @@ class VnNativeEditorModal extends Modal {
 
   onClose() {
     this.closed = true;
-    this.modalEl.style.removeProperty('--ovn-note-inset-top');
+    this.modalEl.style.removeProperty('--ovn-note-stable-top');
     this.mobileInsetWidth = null;
     this.toc?.dispose();
     this.toc=null;

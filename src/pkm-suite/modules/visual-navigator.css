@@ -2989,8 +2989,8 @@ body.is-mobile .mod-root .workspace-leaf-content[data-type="markdown"] .view-con
   mask-image:none!important;-webkit-mask-image:none!important;
 }
 body.is-mobile .workspace > .mod-root {
-  padding-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px))!important;
-  padding-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px))!important;
+  padding-top:var(--pkm-safe-top)!important;
+  padding-bottom:var(--pkm-safe-bottom)!important;
   box-sizing:border-box;background:var(--background-primary,#fff);
 }
 body.is-mobile.ovn-mobile-navigation-managed .mod-root .workspace-leaf-content[data-type="visual-navigator-view"].vn-mobile-closable-view {padding-block-end:0!important;}
@@ -3456,12 +3456,11 @@ body.is-mobile .ovn-mobile-note-title::after {
 }
 /* A full-width page surface, with system/cutout space kept inside the frame. */
 body.is-mobile .modal.lms-modal-editor-window {
-  --ovn-note-inset-top:max(24px,var(--safe-area-inset-top,0px),env(safe-area-inset-top,0px));
-  --ovn-note-inset-bottom:max(24px,var(--safe-area-inset-bottom,0px),env(safe-area-inset-bottom,0px));
-  --ovn-note-inset-left:0px;--ovn-note-inset-right:0px;
-  width:100%!important;max-width:100%!important;
-  padding-inline-start:max(var(--safe-area-inset-left,0px),env(safe-area-inset-left,0px))!important;
-  padding-inline-end:max(var(--safe-area-inset-right,0px),env(safe-area-inset-right,0px))!important;
+  --ovn-note-inset-top:max(var(--pkm-safe-top),var(--ovn-note-stable-top,0px));
+  --ovn-note-inset-bottom:var(--pkm-safe-bottom);
+  --ovn-note-inset-left:var(--pkm-safe-left);--ovn-note-inset-right:var(--pkm-safe-right);
+  width:var(--pkm-safe-width)!important;max-width:var(--pkm-safe-width)!important;
+  padding-inline:0!important;
   background:var(--background-primary,#fff)!important;
   border:0!important;border-radius:0!important;box-shadow:none!important;
 }
