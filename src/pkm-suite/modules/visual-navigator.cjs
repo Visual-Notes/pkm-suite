@@ -13821,6 +13821,15 @@ class VisualNavigatorPlugin extends Plugin {
       this.scheduleFolderRefresh();
     }));
     this.registerEvent(this.app.vault.on('delete', (file) => {
+      const modal = this.nativeEditorModal;
+      const note = modal?.file;
+      if (note && (note === file || (file instanceof TFolder && note.path.startsWith(file.path + '/')))) {
+        // Let Obsidian's deletion listeners finish updating the embedded view
+        // before closing the modal and restoring the gallery.
+        queueMicrotask(() => {
+          if (this.nativeEditorModal === modal && modal.file === note) modal.close();
+        });
+      }
       if (this.lastActiveMarkdownPath === file.path || (file instanceof TFolder && this.lastActiveMarkdownPath?.startsWith(file.path + '/'))) this.lastActiveMarkdownPath = null;
       const navChanged=this.store.deleteVaultPath(file.path, file instanceof TFolder);
       const coversChanged=this.store.deleteManagedCoverPath(file.path,file instanceof TFolder);
