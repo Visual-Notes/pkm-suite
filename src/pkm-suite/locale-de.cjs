@@ -1326,6 +1326,8 @@ module.exports = {
   "ui.notes-already-with-ids": " Notizen bereits mit IDs · ",
   "ui.notes-and": " Notizen und ",
   "ui.notes-and-folders": "Notizen und Ordner",
+  "batchTrash.includeAttachments": "Ausschließlich zugehörige Anhänge mitlöschen",
+  "batchTrash.attachmentsDeselected": "Anhänge abgewählt",
   "batchTrash.preview": "Notizen: {notes} · Anhänge zum Löschen: {attachments} · Beibehaltene Anhänge: {retained}",
   "batchTrash.referencesChanged": "Die Verwendung der Anhänge hat sich seit der Vorschau geändert. Die übrigen Anhänge bleiben erhalten.",
   "batchTrash.notesIncomplete": "Die Anhänge der Auswahl bleiben erhalten.",

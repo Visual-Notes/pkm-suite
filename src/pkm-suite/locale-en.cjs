@@ -1326,6 +1326,8 @@ module.exports = {
   "ui.notes-already-with-ids": " Notes already with IDs · ",
   "ui.notes-and": " notes; and ",
   "ui.notes-and-folders": "Notes and folders",
+  "batchTrash.includeAttachments": "Also delete attachments used only by this note",
+  "batchTrash.attachmentsDeselected": "Attachments deselected",
   "batchTrash.preview": "Notes: {notes} · Attachments to delete: {attachments} · Attachments to keep: {retained}",
   "batchTrash.referencesChanged": "Attachment references changed after the preview. Remaining attachments were kept.",
   "batchTrash.notesIncomplete": "Attachments from the selection were kept.",

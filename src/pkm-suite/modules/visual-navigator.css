@@ -2374,17 +2374,23 @@ body.is-mobile .lms-modal-editor-window {
 .lms-modal-editor-window :is(.ovn-note-properties, .lms-modal-editor-open-tab) {
   margin-left: 8px;
 }
-.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) {
+.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .ovn-note-actions-toggle, .vn-modal-note-arrow) {
   flex: 0 0 auto;
   width: var(--ovn-note-button-height);
   min-width: var(--ovn-note-button-height);
   --ovn-note-button-padding: 0px;
 }
-.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .vn-modal-note-arrow) svg {
+.lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-toc-toggle, .ovn-note-actions-toggle, .vn-modal-note-arrow) svg {
   display: block;
   flex: none;
   width: 23px;
   height: 23px;
+}
+.ovn-note-trash-attachments {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 0.75em;
 }
 .lms-modal-editor-window .lms-modal-editor-actions button.ovn-note-toc-toggle[aria-pressed="true"] {
   color: var(--text-accent);

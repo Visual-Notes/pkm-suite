@@ -107,7 +107,7 @@ function vnVtnResolveEditorLeaf(workspace, preferredLeaf = null, create = true) 
 
 
 const { getLanguage, Plugin, PluginSettingTab, Setting, ItemView, TFile, TFolder, Menu, Modal, Notice,
-  SuggestModal, setIcon, parseYaml, getFrontMatterInfo, Platform,
+  SuggestModal, setIcon, parseYaml, getFrontMatterInfo, Platform, Scope,
 } = require('obsidian');
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 
@@ -4424,13 +4424,22 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
   return result;
 }
 class VnNotesTrashModal extends Modal{
-  constructor(app,plugin,paths,onResult){super(app);this.deletion=nativeDeletion(app);this.plugin=plugin;this.paths=[...paths];this.onResult=onResult;this.busy=false;}
+  constructor(app,plugin,paths,onResult){
+    super(app);
+    this.deletion=nativeDeletion(app);this.plugin=plugin;this.paths=[...paths];this.onResult=onResult;this.busy=false;
+    this.finished=new Promise(resolve=>{this.finish=resolve;});
+  }
   close(){if(!this.busy)super.close();}
   async onOpen(){
     this.modalEl.classList.add('ovn-modal','ovn-notes-trash-modal');const root=this.contentEl;
-    root.append(el('h3','',uiText("ui.delete-selected-notes")),el('p','',uiText("ui.the-notes-are-removed-from-the-entire")+this.deletion.destination));
+    const single=this.paths.length===1;
+    root.append(el('h3','',uiText(single?"ui.delete-note":"ui.delete-selected-notes")),el('p','',uiText("ui.the-notes-are-removed-from-the-entire")+this.deletion.destination));
+    if(single)root.append(el('p','ovn-asset-path',this.paths[0]));
+    let includeAttachments;
     const status=el('p','',uiText("ui.notes-and-related-annexes-shall-be-checked")),inventory=el('details','ovn-folder-scan-section');inventory.append(el('summary','',this.paths.length+uiText("ui.show-selected-notes")));
-    for(const path of this.paths)inventory.append(el('div','ovn-asset-path',path));root.append(status,inventory);
+    for(const path of this.paths)inventory.append(el('div','ovn-asset-path',path));
+    root.append(status);
+    if(!single)root.append(inventory);
     const footer=el('div','ovn-modal-actions'),cancel=el('button','',uiText("calendar.cancel")),confirm=el('button','mod-warning',this.deletion.action);confirm.disabled=true;cancel.onclick=()=>this.close();footer.append(cancel,confirm);root.append(footer);
     try{
       await this.plugin.suiteAssertCurrent?.();
@@ -4438,8 +4447,20 @@ class VnNotesTrashModal extends Modal{
       this.plan.deletionMode=this.deletion.mode;
       if(!root.isConnected)return;
       const {entries,assets,retained,warning}=this.plan;
-      status.textContent=uiText("batchTrash.preview",{notes:entries.length,attachments:assets.length,retained:retained.size});
+      const updateStatus=()=>{
+        const count=includeAttachments?.checked===false?0:assets.length;
+        status.textContent=uiText("batchTrash.preview",{notes:entries.length,attachments:count,retained:retained.size+assets.length-count});
+      };
       if(assets.length){
+        if(single){
+          const option=el('label','ovn-note-trash-attachments');
+          includeAttachments=el('input');
+          includeAttachments.type='checkbox';
+          includeAttachments.checked=true;
+          includeAttachments.addEventListener('change',updateStatus);
+          option.append(includeAttachments,el('span','',uiText("batchTrash.includeAttachments")));
+          footer.before(option);
+        }
         const links=el('details','ovn-folder-scan-section');
         links.append(el('summary','',uiText("ui.view-files-before-deletion")));
         const list=el('div','ovn-folder-scan-section-body');
@@ -4447,18 +4468,25 @@ class VnNotesTrashModal extends Modal{
         links.append(list);
         footer.before(links);
       }
+      updateStatus();
       if(warning)footer.before(el('p','ovn-form-error',warning));
       confirm.disabled=false;
     }catch(error){status.textContent=uiText("ui.nothing-deleted-yet")+error.message;}
     confirm.onclick=async()=>{
       if(this.busy||!this.plan)return;this.busy=true;cancel.disabled=confirm.disabled=true;
-      const result=await vnApplyNotesTrash(this.app,this.plan,()=>this.plugin.suiteAssertCurrent?.());
+      if(includeAttachments)includeAttachments.disabled=true;
+      const plan=includeAttachments?.checked===false
+        ? {...this.plan, assets:[], retained:new Map([...this.plan.retained,
+            ...this.plan.assets.map(asset=>[asset.path,uiText("batchTrash.attachmentsDeselected")])])}
+        : this.plan;
+      const result=await vnApplyNotesTrash(this.app,plan,()=>this.plugin.suiteAssertCurrent?.());
+      this.result=result;
       this.busy=false;
       try{this.onResult?.(result);}catch(error){console.error('[PKM Suite] Papierkorb-Ergebnis anzeigen',error);}
       if(result.errors.length){
         status.textContent=result.deleted.length+uiText("ui.from")+this.plan.entries.length+
           uiText("ui.notes-deleted-more-notes-remain")+result.errors.join(' ');
-        if(this.plan.assets.length)footer.before(el('p','',uiText("batchTrash.notesIncomplete")));
+        if(plan.assets.length)footer.before(el('p','',uiText("batchTrash.notesIncomplete")));
         confirm.hidden=true;cancel.textContent=uiText("dialog.close");cancel.disabled=false;return;
       }
       if(result.warnings.length){
@@ -4469,7 +4497,10 @@ class VnNotesTrashModal extends Modal{
       this.close();new Notice(result.deleted.length+uiText("ui.notes-and")+result.assets.length+uiText("ui.annexes")+this.deletion.completed+'. '+new Set(result.retained.map(x=>x.path)).size+uiText("ui.linked-files-are-retained"));
     };
   }
-  onClose(){this.contentEl.replaceChildren();}
+  onClose(){
+    this.contentEl.replaceChildren();
+    this.finish(this.result?.deleted.length===this.paths.length);
+  }
 }
 
 // Weblink files are real Markdown notes. Only a fresh, valid Weblink signature
@@ -12782,6 +12813,15 @@ class VnNativeEditorModal extends Modal {
       openTab.setAttribute('type', 'button');
       openTab.setAttribute('aria-label', uiText("ui.open-note-in-an-obsidian-tab"));
       openTab.addEventListener('click', () => void this.openRegularTab());
+      const noteMenu = actions.createEl('button', {cls:'ovn-note-actions-toggle', type:'button'});
+      const menuLabel = uiText("ui.note-menu");
+      noteMenu.setAttribute('aria-label',menuLabel);
+      noteMenu.setAttribute('aria-haspopup','menu');
+      noteMenu.setAttribute('aria-expanded','false');
+      noteMenu.title=menuLabel;
+      setIcon(noteMenu,'file-cog');
+      noteMenu.addEventListener('click',()=>this.toggleNoteActions(noteMenu));
+      this.installNativeDeleteConfirmation();
     }
     if (this.navigationPaths.length > 1) {
       const navigation = actions.createDiv({ cls: 'vn-modal-note-navigation' });
@@ -12906,6 +12946,7 @@ class VnNativeEditorModal extends Modal {
         (direction !== -1 && direction !== 1)) return;
     const originIndex = this.navigationPaths.indexOf(this.file.path);
     if (originIndex < 0) return;
+    this.noteActionsMenu?.close();
     // Preserve text editing only if the user intentionally navigated from
     // inside CodeMirror using the documented modified-arrow shortcut.
     const editingBeforeNavigation = !vnIsMobile() && Boolean(this.hostEl?.contains?.(this.modalEl?.ownerDocument?.activeElement));
@@ -13271,6 +13312,66 @@ class VnNativeEditorModal extends Modal {
     }
   }
 
+  toggleNoteActions(trigger) {
+    if(this.noteActionsMenu){this.noteActionsMenu.close();return;}
+    const file=this.file;
+    if(this.closed || this.navigationBusy || this.app.vault.getFileByPath(file.path)!==file)return;
+    const collection=this.plugin.store.get(this.plugin.store.data.selectedId);
+    const collectionId=collection?.source?.paths?.includes(file.path)?collection.id:null;
+    const menu=anchoredActionMenu(trigger.ownerDocument,trigger,[
+      {title:uiText("ui.move-note"),icon:'folder-input',run:()=>new MoveNotesFilesModal(this.app,this.plugin,[file.path]).open()},
+      {title:uiText('collections.duplicateNote'),icon:'copy-plus',run:()=>this.plugin.duplicateNote(file.path,collectionId)},
+      {title:uiText("ui.delete-note-2"),icon:'trash-2',run:()=>this.confirmNoteDeletion(file)}
+    ]);
+    this.noteActionsMenu=menu;
+    trigger.setAttribute('aria-expanded','true');
+    // Escape closes the popup before the parent modal's Obsidian key scope.
+    const scope=new Scope(this.scope);
+    scope.register([], 'Escape', ()=>{
+      menu.close();
+      trigger.focus();
+      return false;
+    });
+    this.app.keymap.pushScope(scope);
+    menu.setOnClose(()=>{
+      this.app.keymap.popScope(scope);
+      this.noteActionsMenu=null;
+      trigger.setAttribute('aria-expanded','false');
+    });
+  }
+
+  confirmNoteDeletion(file) {
+    if(this.closed || file!==this.file || this.app.vault.getFileByPath(file.path)!==file)return Promise.resolve(false);
+    if(!this.noteDeletionDialog){
+      const dialog=this.plugin.trashNotes([file.path]);
+      this.noteDeletionDialog=dialog;
+      void dialog.finished.then(()=>{if(this.noteDeletionDialog===dialog)this.noteDeletionDialog=null;});
+    }
+    return this.noteDeletionDialog.finished;
+  }
+
+  installNativeDeleteConfirmation() {
+    // The native menu uses promptForDeletion, which can show a second
+    // attachment prompt after the note is already gone. Scope redirection
+    // to this open editor's note and keep the original method for other files.
+    const manager=this.app.fileManager;
+    const original=manager?.promptForDeletion;
+    if(typeof original!=='function')return;
+    const inherited=!Object.hasOwn(manager,'promptForDeletion');
+    const modal=this;
+    function promptForDeletion(file,...args){
+      if(!modal.closed && modal.plugin.nativeEditorModal===modal && file===modal.file)
+        return modal.confirmNoteDeletion(file);
+      return original.call(this,file,...args);
+    }
+    manager.promptForDeletion=promptForDeletion;
+    this.restoreNativeDeleteConfirmation=()=>{
+      if(manager.promptForDeletion!==promptForDeletion)return;
+      if(inherited)delete manager.promptForDeletion;
+      else manager.promptForDeletion=original;
+    };
+  }
+
   async openRegularTab() {
     // Escape hatch: never leave a registered leaf behind when transitioning
     // to a standard Obsidian tab.
@@ -13326,6 +13427,9 @@ class VnNativeEditorModal extends Modal {
 
   onClose() {
     this.closed = true;
+    this.noteActionsMenu?.close();
+    this.restoreNativeDeleteConfirmation?.();
+    this.restoreNativeDeleteConfirmation=null;
     this.modalEl.style.removeProperty('--ovn-note-stable-top');
     this.mobileInsetWidth = null;
     this.toc?.dispose();
