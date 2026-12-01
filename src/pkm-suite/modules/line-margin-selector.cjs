@@ -10360,6 +10360,7 @@ function isGenericFileEmbedTarget(view, target) {
   if (!Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > view.state.doc.lines) return false;
 
   const text = view.state.doc.line(lineNumber).text.trim();
+  if (lmsGridImageSource(text)) return false;
   const wiki = text.match(/^!\[\[([^\]\n]+)\]\]$/);
   const md = text.match(/^!\[[^\]\n]*\]\(([^)\n]+)\)$/);
   const rawTarget = wiki ? wiki[1].split('|')[0].split('#')[0].trim()
@@ -10843,6 +10844,7 @@ const editorExtension = [
 
     // Merkt sich die Zeile, die als Startpunkt für eine Shift-Bereichsauswahl dient.
     // Beispiel: Klick auf Zeile 5, danach Shift-Klick auf Zeile 10 -> Zeilen 5-10.
+    this.selectionModeLivePreview = this.isLivePreview();
     this.shiftAnchorLine = null;
     this.shiftAnchorBlock = null;
     this.marginSelectionActive = false;
@@ -11153,9 +11155,8 @@ const editorExtension = [
     return !!root?.classList.contains('is-live-preview');
   }
 
-  releaseSourceModeSelection() {
-    // Do not blur, dispatch a cursor selection, or mutate the Markdown while
-    // switching to Source Mode. Only remove LMS's virtual selection/overlays.
+  releaseBlockSelectionForNativeEditor() {
+    // Clear the gutter selection without changing the native cursor or text.
     if (!this.marginSelectionActive && !this.lmsVirtualSelectionActive) return;
     this.marginSelectionActive = false;
     this.lmsVirtualSelectionActive = false;
@@ -11262,12 +11263,9 @@ const editorExtension = [
   }
 
   onKeyDown(event) {
-    // List continuation is handled by the CM6 keymap in both edit modes.
-    // Other LMS keyboard rules, especially Backspace, stay unchanged.
-    if (!this.isLivePreview()) {
-      this.releaseSourceModeSelection();
-      return;
-    }
+    // Source keyboard editing remains native. Modifier keys must not clear
+    // the anchor for the next gutter click.
+    if (!this.isLivePreview()) return;
     // Backspace on a selected LMS block is a virtual selection action. The
     // native CodeMirror editor may deliberately have been blurred (images,
     // PDFs, callouts), so restricting keys to .cm-content or <body> alone
@@ -11691,10 +11689,12 @@ const editorExtension = [
   }
 
   onDocumentMouseDown(event) {
-    // Native Source Mode must accept caret placement and edits even on a raw
-    // ![[file.pdf]] source line. Do not intercept its mousedown/focus.
+    // Only the gutter owns block selection in Source Mode. A normal click
+    // elsewhere hands the interaction back to the native editor.
     if (!this.isLivePreview()) {
-      this.releaseSourceModeSelection();
+      if (event.button === 0 && !this.overlay.contains(event.target)) {
+        this.releaseBlockSelectionForNativeEditor();
+      }
       return;
     }
     // Previous pending data is valid only for its matching mouseup.
@@ -13123,6 +13123,7 @@ const editorExtension = [
     if (!ranges.length) return;
     const doc = this.view.state.doc;
     const blocks = [];
+    const livePreview = this.isLivePreview();
     const calloutSelectionPairs = new Map();
 
     // Zerlegt jede Auswahl in die darin enthaltenen LMS-Blöcke. Dadurch
@@ -13199,7 +13200,7 @@ const editorExtension = [
       if (isExactCurrent) continue;
 
       // Native table selection is one visible unit, never isolated cells.
-      if (block.kind === 'table') {
+      if (livePreview && block.kind === 'table') {
         const table=Array.from(this.view.contentDOM.querySelectorAll('table'))
           .find(el=>lmsRenderedTableSource(this.view,el)?.first===block.first);
         if (table) {
@@ -13224,7 +13225,7 @@ const editorExtension = [
 
       // Independently selected trailing quoted empty line: never use the
       // encompassing CodeMirror callout-widget rectangle as a selection box.
-      if (/^\s*>\s*$/.test(doc.line(block.first).text) && block.first === block.last) {
+      if (livePreview && /^\s*>\s*$/.test(doc.line(block.first).text) && block.first === block.last) {
         const emptyRect = calloutQuotedEmptyVisualForLine(this.view, block.first);
         if (emptyRect) {
           const marker = document.createElement('div');
@@ -13246,7 +13247,7 @@ const editorExtension = [
 
       // Generic files are CM6 block widgets without a .cm-line. A second
       // selected file must therefore use its own live DOM rectangle.
-      if (block.first === block.last && isGenericFileEmbedTarget(this.view, {line: block.first})) {
+      if (livePreview && block.first === block.last && isGenericFileEmbedTarget(this.view, {line: block.first})) {
         const fileEl = currentGenericFileElementForLine(this.view, block.first);
         const fileRect = fileEl?.getBoundingClientRect();
         if (fileRect && fileRect.width > 0 && fileRect.height > 0) {
@@ -13271,7 +13272,7 @@ const editorExtension = [
       // Element wird über DOM-Neuaufbauten von Live Preview hinweg zwischengespeichert, sodass spätere Cmd-/Shift-
       // selection cannot make an already selected PDF disappear.
       const pdfLinesInBlock = [];
-      for (let n = block.first; n <= block.last; n++) {
+      for (let n = block.first; livePreview && n <= block.last; n++) {
         const text = doc.line(n).text;
         if (/!\[\[[^\]\n]*\.pdf[^\]\n]*\]\]|!\[[^\]\n]*\]\([^\)\n]*\.pdf[^\)\n]*\)/i.test(text)) {
           pdfLinesInBlock.push(n);
@@ -13315,7 +13316,7 @@ const editorExtension = [
       // Ein ausgewählter Callout wird visuell als Ganzes markiert. Der
       // Callout-Titel ist kein eigener LMS-Block; deshalb darf hier nicht die
       // Markerzeile bzw. deren .cm-line-Geometrie als Auswahlrahmen dienen.
-      if (block.kind === 'callout') {
+      if (livePreview && block.kind === 'callout') {
         const calloutEl = lmsCalloutPairs(this.view).find(({info}) =>
           info.first === block.first && info.last === block.last)?.el || null;
         if (calloutEl) {
@@ -13347,7 +13348,7 @@ const editorExtension = [
       // dazwischenliegenden >-Leerzeilen. Die Geometrie kommt nun für ALLE
       // ausgewählten Absätze aus derselben Zuordnung wie bei Hover/Klick.
       const calloutChildBlock = markdownBlockRange(this.view, block.first);
-      if (calloutChildBlock?.callout && calloutChildBlock.kind !== 'empty' &&
+      if (livePreview && calloutChildBlock?.callout && calloutChildBlock.kind !== 'empty' &&
           calloutChildBlock.kind !== 'callout') {
         const info = calloutChildBlock.callout;
         const calloutKey = `${info.first}:${info.last}`;
@@ -13388,9 +13389,10 @@ const editorExtension = [
 
       const image = isStandaloneImage(block);
       let rect;
-      if (image) {
+      if (image && livePreview) {
         rect = visualEmbedForLine(this.view, block.first)?.rect;
-      } else {
+      }
+      if (!rect && (!image || !livePreview)) {
         const elements = Array.from(this.view.contentDOM.querySelectorAll('.cm-line')).filter(el => {
           try {
             const pos = this.view.posAtDOM(el, 0);
@@ -13411,7 +13413,7 @@ const editorExtension = [
       const scrollTop = this.view.scrollDOM.scrollTop;
       const scrollLeft = this.view.scrollDOM.scrollLeft;
       marker.style.position = "absolute";
-      const padY = image ? 6 : 0;
+      const padY = image && livePreview ? 6 : 0;
       marker.style.top = `${Math.round(rect.top - scrollRect.top + scrollTop - padY)}px`;
       marker.style.left = `${Math.round(rect.left - scrollRect.left + scrollLeft - 10)}px`;
       marker.style.width = `${Math.round(rect.width + 20)}px`;
@@ -17727,9 +17729,13 @@ const editorExtension = [
   update(update) {
     if (this.inlineEditor) return;
     this.pdfWidths?.schedule();
-    // The editor can switch LIVE -> SOURCE without recreating this ViewPlugin.
-    // Clean any outstanding virtual block selection without moving the caret.
-    if (!this.isLivePreview()) this.releaseSourceModeSelection();
+    // CodeMirror can retain this ViewPlugin across mode changes. Drop the
+    // old mode's geometry once, so Source Mode can keep a new selection.
+    const livePreview = this.isLivePreview();
+    if (livePreview !== this.selectionModeLivePreview) {
+      this.selectionModeLivePreview = livePreview;
+      this.releaseBlockSelectionForNativeEditor();
+    }
     if(update.docChanged || update.viewportChanged) {
       requestAnimationFrame(()=>{
         if(this.view?.dom?.isConnected) {
