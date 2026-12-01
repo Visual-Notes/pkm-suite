@@ -1684,7 +1684,6 @@ module.exports = {
   "ui.settings-are-currently-unavailable": "Einstellungen sind derzeit nicht verfügbar.",
   "ui.settings-reconciliation-completed-some-backed-up-files": "Einstellungsabgleich abgeschlossen. Einige gesicherte Altdateien konnten noch nicht entfernt werden.",
   "ui.settling": "Anlegen",
-  "ui.several-of-them": "Mehrere bearbeiten",
   "ui.shape-of-the-image-tiles-in-this": "Format der Bildkacheln dieses Rasters. Originalbilder bleiben unverändert.",
   "ui.shared-defaults-for-overview-and-collections": "Gemeinsame Voreinstellungen für Übersicht und Sammlungen.",
   "ui.shared-widths-for-overview-collections-and-note": "Gemeinsame Breiten für Übersicht, Sammlungen und Vorschaukarten für Notizen.",

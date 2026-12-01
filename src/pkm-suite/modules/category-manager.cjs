@@ -3488,10 +3488,10 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       this.scheduleSelectionControls(true);
     }, { disabled: !pageEntries.length });
     this.clearSelectionButton = createButton(actions, uiText("ui.clear-selection"), () => { this.selectedPaths.clear(); this.selectionAnchorPath = null; this.scheduleSelectionControls(true); }, { disabled: !this.selectedPaths.size });
-    this.bulkEditButton = createButton(actions, uiText("ui.several-of-them"), () => {
+    this.bulkEditButton = createButton(actions, uiText("ui.assign-categories"), () => {
       const files = entries.filter(entry => this.selectedPaths.has(entry.file.path)).map(entry => entry.file);
       if (files.length) new CmgrBulkModal(this.plugin.app, this.plugin, files).open();
-    }, { primary: true, disabled: !this.selectedPaths.size || !this.plugin.catalog });
+    }, { disabled: !this.selectedPaths.size || !this.plugin.catalog });
     this.moveSelectionButton = createButton(actions, uiText("ui.move-to-folders"), () => {
       const files = entries.filter(entry => this.selectedPaths.has(entry.file.path)).map(entry => entry.file);
       if (files.length) new CmgrMoveModal(this.plugin.app, files, this).open();

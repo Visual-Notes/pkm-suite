@@ -1684,7 +1684,6 @@ module.exports = {
   "ui.settings-are-currently-unavailable": "Settings are currently unavailable.",
   "ui.settings-reconciliation-completed-some-backed-up-files": "Settings reconciliation completed. Some backed-up files have not yet been removed.",
   "ui.settling": "Add",
-  "ui.several-of-them": "Several of them",
   "ui.shape-of-the-image-tiles-in-this": "Shape of the image tiles in this grid. Original images are preserved.",
   "ui.shared-defaults-for-overview-and-collections": "Shared defaults for Overview and Collections.",
   "ui.shared-widths-for-overview-collections-and-note": "Shared widths for Overview, Collections, and note cards.",
