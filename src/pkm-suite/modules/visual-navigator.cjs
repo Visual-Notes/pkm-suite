@@ -9548,6 +9548,10 @@ class PreviewService {
 // multi-column previews use left/right insertion to match reading order.
 // Both functions are pure so the hit regions and marker geometry can be
 // regression-tested independently of Obsidian's workspace and drag events.
+const VN_CARD_SCROLL_ZONE = 120;
+const VN_CARD_SCROLL_MAX_SPEED = 850;
+const VN_CARD_SCROLL_RAMP_MS = 110;
+
 function vnCardDropAfter(rect, clientX, clientY, columns) {
   return Number(columns) > 1
     ? clientX >= rect.left + rect.width / 2
@@ -10640,11 +10644,91 @@ class VisualNavigatorView extends ItemView {
     state.axis = layout.axis;
   }
 
+  startCardDragScrolling(state) {
+    const scroller = this.cardsEl;
+    const owner = scroller.ownerDocument;
+    const win = owner.defaultView;
+    const controller = new win.AbortController();
+    const options = {capture: true, signal: controller.signal};
+    let pointer = null, frame = null, lastTime = null, speed = 0, remainder = 0;
+
+    const stop = () => {
+      if (frame !== null) win.cancelAnimationFrame(frame);
+      pointer = frame = lastTime = null;
+      speed = remainder = 0;
+    };
+    const targetSpeed = () => {
+      if (this.cardDragState !== state || !scroller.isConnected || !pointer) return 0;
+      const bounds = scroller.getBoundingClientRect();
+      const bottom = bounds.top + scroller.clientHeight;
+      if (pointer.x < bounds.left || pointer.x >= bounds.right ||
+          pointer.y < bounds.top || pointer.y >= bottom) return 0;
+      const zone = Math.min(VN_CARD_SCROLL_ZONE, scroller.clientHeight / 3);
+      if (zone <= 0) return 0;
+      const fromTop = pointer.y - bounds.top;
+      const fromBottom = bottom - pointer.y;
+      let strength = 0;
+      if (fromTop < zone && scroller.scrollTop > 0) {
+        strength = -(1 - fromTop / zone);
+      } else if (fromBottom < zone && scroller.scrollTop < scroller.scrollHeight - scroller.clientHeight) {
+        strength = 1 - fromBottom / zone;
+      }
+      return VN_CARD_SCROLL_MAX_SPEED * strength * (0.45 + 0.55 * Math.abs(strength));
+    };
+    const animate = time => {
+      frame = null;
+      const target = targetSpeed();
+      if (!target) { stop(); return; }
+      const elapsed = lastTime === null ? 0 : Math.min(time - lastTime, 40);
+      lastTime = time;
+      speed += (target - speed) * (1 - Math.exp(-elapsed / VN_CARD_SCROLL_RAMP_MS));
+      // Retain subpixel movement until the scroll container can display it.
+      remainder += speed * elapsed / 1000;
+      const step = Math.trunc(remainder);
+      if (step) {
+        remainder -= step;
+        scroller.scrollTop += step;
+        const card = owner.elementFromPoint(pointer.x, pointer.y)?.closest('.ovn-card[data-ovn-sortable]');
+        this.updateCardDragTarget(card, state.grid, pointer.x, pointer.y);
+      }
+      frame = win.requestAnimationFrame(animate);
+    };
+
+    // Card dragover handlers stop bubbling. Capture on the owning window
+    // also sees gaps and exits, including when a new card grid was rendered.
+    win.addEventListener('dragover', event => {
+      if (!scroller.contains(event.target)) { stop(); return; }
+      pointer = {x: event.clientX, y: event.clientY};
+      if (!targetSpeed()) { stop(); return; }
+      if (frame === null) frame = win.requestAnimationFrame(animate);
+    }, options);
+    win.addEventListener('dragleave', event => {
+      if (event.relatedTarget && !scroller.contains(event.relatedTarget) ||
+          !event.relatedTarget && (event.clientX <= 0 || event.clientY <= 0 ||
+            event.clientX >= win.innerWidth || event.clientY >= win.innerHeight)) stop();
+    }, options);
+    win.addEventListener('drop', stop, options);
+    win.addEventListener('blur', stop, options);
+    state.stopScrolling = () => { controller.abort(); stop(); };
+  }
+
+  updateCardDragTarget(card, grid, x, y) {
+    const path = card?.dataset.notePath;
+    if (!path || card.parentElement !== grid || this.cardDragState?.path === path) {
+      this.clearCardDropMarkers();
+      return;
+    }
+    const after = vnCardDropAfter(card.getBoundingClientRect(), x, y, this.activeCardColumns || 1);
+    this.setCardDropTarget(card, after, grid, path);
+  }
+
   finishCardDrag() {
     const state = this.cardDragState;
     this.cardDragState = null;
     this.clearCardDropMarkers();
     this.clearContainerDropTarget();
+    state?.stopScrolling?.();
+    state?.source.classList.remove('is-dragging');
     state?.ghost?.remove?.();
     if (this.deferredCardRefresh) {
       this.deferredCardRefresh = false;
@@ -11535,7 +11619,8 @@ class VisualNavigatorView extends ItemView {
         const label = file.basename;
         const ghost = compactCardDragImage(this.contentEl.ownerDocument, label);
         this.cardDragState = { path: file.path, paths, collectionId: current.id,
-          targetPath: null, after: false, axis: null, ghost };
+          targetPath: null, after: false, axis: null, ghost, source: card, grid };
+        if (!vnIsMobile()) this.startCardDragScrolling(this.cardDragState);
         card.classList.add('is-dragging');
         if (event.dataTransfer) {
           event.dataTransfer.effectAllowed = 'move';
@@ -11551,13 +11636,7 @@ class VisualNavigatorView extends ItemView {
         event.stopPropagation();
         this.clearContainerDropTarget();
         if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-        if (state.path === file.path) {
-          if (state.targetPath) this.clearCardDropMarkers();
-          return;
-        }
-        const rect = card.getBoundingClientRect();
-        const after = vnCardDropAfter(rect, event.clientX, event.clientY, this.activeCardColumns || 1);
-        this.setCardDropTarget(card, after, grid, file.path);
+        this.updateCardDragTarget(card, grid, event.clientX, event.clientY);
       });
       card.addEventListener('drop', (event) => {
         const state = this.cardDragState;
@@ -11574,8 +11653,7 @@ class VisualNavigatorView extends ItemView {
         }
       });
       card.addEventListener('dragend', () => {
-        card.classList.remove('is-dragging');
-        this.finishCardDrag();
+        if (this.cardDragState?.source === card) this.finishCardDrag();
       });
       card.addEventListener('click', (event) => {
         if (this.cardDragState || event.defaultPrevented) return;
