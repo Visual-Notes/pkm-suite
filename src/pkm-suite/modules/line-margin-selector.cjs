@@ -9,6 +9,7 @@ const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, TFi
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 const { ViewPlugin, EditorView, Decoration, keymap } = require("@codemirror/view");
 const { EditorSelection, EditorState, ChangeSet, Transaction, StateField, Prec } = require("@codemirror/state");
+const { ensureSyntaxTree } = require('@codemirror/language');
 
 const DEFAULT_WIDTH = 200;
 const DEFAULT_MIN_WIDTH_VW = 10; // Prozent der Breite des jeweiligen Notizfensters.
@@ -6809,6 +6810,17 @@ function duplicateLmsBlocksChange(view, lineRanges) {
   return { from: insertAt, to: insertAt, insert, cursor };
 }
 
+function lmsDashRuleMovePadding(before, leadingBreaks) {
+  // At offset zero one blank also keeps the rule out of YAML frontmatter.
+  if (!before) return leadingBreaks ? '' : '\n';
+  const endsWithBreak = before.endsWith('\n');
+  const end = before.length - Number(endsWithBreak);
+  const previous = before.lastIndexOf('\n', end - 1);
+  const previousLineIsBlank = !before.slice(previous + 1, end).trim();
+  const required = (endsWithBreak ? 0 : 1) + (previousLineIsBlank ? 0 : 1);
+  return '\n'.repeat(Math.max(0, required - leadingBreaks));
+}
+
 function moveTextRanges(view, sources, insertAt, destinationBlock = null, destinationLine = null, destinationAfter = null) {
   if (!sources?.length || insertAt == null) return false;
   const doc = view.state.doc;
@@ -6965,6 +6977,19 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
       (rightIsEmbedOrFile && leftIsTextBlock);
   };
 
+  const isDashRule = source => source.kind === 'horizontal-rule' && !source.callout &&
+    /^ {0,3}-{3,}[ \t]*$/.test(doc.line(source.first).text);
+  // An unspaced run of hyphens immediately below text can be a Setext
+  // underline. Do not detach it from its heading as a standalone rule.
+  if (sources.some(source => {
+    if (!isDashRule(source) || source.first <= 1 || !doc.line(source.first - 1).text.trim()) return false;
+    const line = doc.line(source.first);
+    const marker = line.from + line.text.indexOf('-');
+    const tree = ensureSyntaxTree(view.state, line.to, 20);
+    return tree?.resolveInner(marker, 1).name !== 'hr';
+  })) return false;
+  const firstIsDashRule = isDashRule(sources[0]);
+
   const adaptedMoveParts = sources.map(source => ({
     source,
     text: adaptMoveTextForCallout(source)
@@ -6998,6 +7023,9 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
       if (!text.endsWith('\n\n')) {
         text += text.endsWith('\n') ? '\n' : '\n\n';
       }
+    }
+    if (i > 0 && isDashRule(part.source)) {
+      text += lmsDashRuleMovePadding(text, 0);
     }
     text += part.text;
   }
@@ -7326,7 +7354,7 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
   const finalSource = sources.length === 1 ? sources[0] : null;
   const moveEofSeparatorWithSource = Boolean(
     finalSource && !finalSource.callout && !destinationCallout &&
-    (finalSource.kind === 'line' || finalSource.kind === 'codeblock' ||
+    (finalSource.kind === 'line' || finalSource.kind === 'codeblock' || isDashRule(finalSource) ||
      (finalSource.kind === 'image' && isStandaloneEmbedOrFileSource(finalSource))) &&
     (finalSource.moveTo ?? finalSource.to) === doc.length &&
     finalSource.from > 0 && insertAt < finalSource.from && insertAt < doc.length &&
@@ -7509,6 +7537,26 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
       }
     }
   }
+  if (firstIsDashRule) {
+    // At the first insertion boundary, use the surviving Markdown on the
+    // left. A rule after a nonempty line needs a structural blank even at EOF.
+    const removals = sources.filter(source => (source.moveTo ?? source.to) <= insertAt)
+      .map(source => ({
+        from: moveEofSeparatorWithSource && source === finalSource ? source.from - 1 : source.from,
+        to: source.moveTo ?? source.to
+      }));
+    if (redundantSourceSeparator?.to <= insertAt) removals.push(redundantSourceSeparator);
+    removals.sort((left, right) => left.from - right.from);
+    let before = '', offset = 0;
+    for (const removal of removals) {
+      before += doc.sliceString(offset, removal.from);
+      offset = removal.to;
+    }
+    before += doc.sliceString(offset, insertAt);
+    const leadingBreaks = text.match(/^\n*/)[0].length;
+    text = lmsDashRuleMovePadding(before, leadingBreaks) + text;
+  }
+
   const removedBeforeInsert = sources.filter(source => (source.moveTo ?? source.to) <= insertAt).reduce((sum, source) => sum + ((source.moveTo ?? source.to) - source.from), 0) +
     (redundantSourceSeparator && redundantSourceSeparator.to <= insertAt ?
       redundantSourceSeparator.to - redundantSourceSeparator.from : 0);
@@ -7589,12 +7637,8 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
     destinationCallout && sources.some(source => !source.callout)
   );
 
-  if (movedHorizontalRule) {
-    const simulatedText = view.state.sliceDoc(0, insertAt) + text + view.state.sliceDoc(insertAt);
-    const hrText = text.replace(/\n$/, '');
-    const simulatedRuleStart = newFrom;
-    const simulatedAfterRule = simulatedRuleStart + hrText.length;
-    const nextText = simulatedText.slice(simulatedAfterRule + 1).split('\n', 1)[0].trim();
+  if (movedHorizontalRule && text.endsWith('\n')) {
+    const nextText = doc.lineAt(insertAt).text.trim();
     const nextIsHorizontalRule = /^(?:---+|\*\*\*+|___+)$/.test(nextText);
     const nextIsPdf = /!\[\[[^\]\n]*\.pdf[^\]\n]*\]\]/i.test(nextText) ||
       /!\[[^\]\n]*\]\([^\)\n]*\.pdf[^\)\n]*\)/i.test(nextText);
@@ -7659,26 +7703,13 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
   }
 
   if (parkCursorAfterMove) {
-    // `newFrom` zeigt auf den Beginn der verschobenen `***`-Zeile. Der
-    // vorhandene Zeilenumbruch gehört bereits zum verschobenen Text.
-    // Eine zusätzliche `\n` erzeugt direkt danach eine neutrale Leerzeile.
-    const parkAt = newFrom + text.replace(/\n$/, '').length + 1;
-    // Der eigentliche Move-Text wurde oben bereits als Änderung eingetragen.
-    // Die Leerzeile muss deshalb in einem zweiten, kleinen Schritt eingefügt
-    // werden, damit ihre Position nach allen Entfernungen eindeutig ist.
-    changes.sort((a, b) => a.from - b.from || a.to - b.to);
-    if (!lmsMoveChangesRespectFrontmatter(doc, changes)) return false;
-    view.dispatch({ changes, selection: EditorSelection.cursor(newFrom), scrollIntoView: false, userEvent: 'move.block' });
-    const currentDoc = view.state.doc;
-    const currentRule = currentDoc.lineAt(newFrom);
-    const blankAt = currentRule.to + 1;
-    view.dispatch({
-      changes: { from: blankAt, to: blankAt, insert: '\n' },
-      selection: EditorSelection.cursor(blankAt),
-      scrollIntoView: false,
-      userEvent: 'move.block'
-    });
-    return true;
+    const insertion = changes[changes.length - 1];
+    insertion.insert += '\n';
+    newFrom += text.length;
+  } else if (firstIsDashRule) {
+    // Prefer the separator already at the destination, if present.
+    if (text.startsWith('\n')) newFrom += text.match(/^\n*/)[0].length - 1;
+    else if (newFrom > 0) newFrom--;
   }
 
   changes.sort((a, b) => a.from - b.from || a.to - b.to);
