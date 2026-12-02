@@ -456,34 +456,55 @@
  *
  * Geometrie (Spaltenzahl, Gap, Seitenverhaeltnis, Kachelmasse,
  * Platzhalterhoehen) und Drag-/Auswahllogik bleiben unangetastet.
- * Normale INFO-/WARNING-Callouts werden weiter vom aktiven Theme gestaltet.
  * ========================================================= */
 
-/* Ordinary Info and Note callouts share the exact same discreet outline.
- * Each type keeps its native Obsidian theme color, icon, background, radius. */
-.callout[data-callout="info"] {
-  border: 1px solid rgba(var(--callout-color, 8, 109, 221), 0.30);
+/* Obsidian normally uses an RGB tuple for --callout-color. Themes can
+ * also provide a complete CSS color. Only the matching conversion is
+ * opaque, so their 50/50 mix contributes a 30% outline after tinting. */
+@property --pkm-callout-rgb-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
 }
 
-/* LMS 0.19.31: Theme compatibility for NOTE's subtle INFO-like outline.
- * Some themes provide --callout-color as a full CSS color (#086ddd), not
- * as the comma-separated RGB tuple expected by rgba(var(...)).  Using that
- * invalid rgba() used to make NOTE's entire border declaration disappear.
- * The guaranteed CSS color token --color-blue avoids that format mismatch.
- * Keep border width/style independent of the color calculation, so a future
- * theme color override cannot remove the 1px border.  Applies in Live Preview
- * and Reading View; original note icon/background/radius are unaffected. */
-.markdown-source-view.mod-cm6 .callout[data-callout="note"],
-.markdown-reading-view .callout[data-callout="note"],
-.markdown-preview-view .callout[data-callout="note"],
-.markdown-rendered .callout[data-callout="note"] {
+@property --pkm-callout-theme-color {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+
+:is(.markdown-source-view.mod-cm6, .markdown-reading-view, .markdown-preview-view, .markdown-rendered)
+  .callout[data-callout]:not([data-callout^="lms-"]) {
+  --pkm-callout-rgb-color: rgb(var(--callout-color, 8, 109, 221));
+  --pkm-callout-theme-color: var(--callout-color, transparent);
   border-width: 1px !important;
   border-style: solid !important;
-  border-color: color-mix(in srgb, var(--color-blue, #086ddd) 30%, transparent) !important;
-  /* The NOTE theme's own radius can be smaller than INFO's. Use Obsidian's
-   * medium radius, which styles the ordinary INFO callout in the default
-   * theme, without affecting other callout types or their colors. */
+  border-color: rgba(var(--callout-color, 8, 109, 221), 0.30) !important;
   border-radius: var(--radius-m, 8px) !important;
+}
+
+/* Gate the two-format color path on registered-property support. */
+@supports at-rule(@property) {
+  :is(.markdown-source-view.mod-cm6, .markdown-reading-view, .markdown-preview-view, .markdown-rendered)
+    .callout[data-callout]:not([data-callout^="lms-"]) {
+    border-color: color-mix(in srgb,
+      color-mix(in srgb, var(--pkm-callout-rgb-color), var(--pkm-callout-theme-color))
+      60%, transparent) !important;
+  }
+}
+
+.callout[data-callout]:not([data-callout^="lms-"]) > .callout-title > .callout-title-inner {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.callout[data-callout]:not([data-callout^="lms-"]) > .callout-title > .callout-icon > svg {
+  width: 32px;
+  height: 32px;
 }
 
 /* Rendered empty ordinary callout: interactive CSS-only invitation. It does
