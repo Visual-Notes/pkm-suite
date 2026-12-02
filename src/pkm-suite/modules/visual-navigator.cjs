@@ -186,20 +186,22 @@ function vnManualCollection(item){return !!item&&item.kind==='collection'&&Array
 function vnManualLinkTarget(item) {
   return vnManualCollection(item) && !item.source.propertyFilters?.length;
 }
+function vnCollectionPath(store, item) {
+  const names = [item.name], seen = new Set([item.id]);
+  for (let parent = store.get(item.parentId); parent && !seen.has(parent.id); parent = store.get(parent.parentId)) {
+    seen.add(parent.id);
+    names.unshift(parent.name);
+  }
+  return names.join(' / ');
+}
+
 function vnCopyTargets(store, fromId, paths) {
   if (store.get(fromId)?.kind !== 'collection' || !paths.length) return [];
   const chosen = uniquePaths(paths);
   return store.data.containers
     .filter(item => item.id !== fromId && vnManualLinkTarget(item) &&
       chosen.some(path => !item.source.paths.includes(path)))
-    .map(item => {
-      const names = [item.name], seen = new Set([item.id]);
-      for (let parent = store.get(item.parentId); parent && !seen.has(parent.id); parent = store.get(parent.parentId)) {
-        seen.add(parent.id);
-        names.unshift(parent.name);
-      }
-      return {id:item.id, name:item.name, fullPath:names.join(' / '), count:item.source.paths.length};
-    })
+    .map(item => ({id:item.id, name:item.name, fullPath:vnCollectionPath(store,item), count:item.source.paths.length}))
     .sort((a,b) => a.fullPath.localeCompare(b.fullPath,'de',{numeric:true}));
 }
 
@@ -207,15 +209,19 @@ function vnLinkToCollection(picker, fromId, paths, toId) {
   picker.collectionId = toId;
   let added = 0;
   return vnSaveCollectionSource(picker, store => {
-    const source = store.get(fromId);
-    const {app} = picker.plugin;
-    const categoryApi = vnCategoryApi(app);
-    const visiblePaths = paths.filter(path => collectionMatchesMarkdownFile(
-      source, app.vault.getFileByPath(path), app.metadataCache, store.data.propertyExcludedFolders, categoryApi
-    ) === true);
+    const visiblePaths = vnCollectionLinkPaths(picker.plugin,store,fromId,paths);
     added = store.duplicateNoteLinks(fromId,visiblePaths,toId);
     if (!added) throw Error(uiText('collections.linkFailed'));
   }).then(saved => saved ? added : 0);
+}
+
+function vnCollectionLinkPaths(plugin, store, fromId, paths) {
+  const source = store.get(fromId);
+  const {app} = plugin;
+  const categoryApi = vnCategoryApi(app);
+  return uniquePaths(paths).filter(path => collectionMatchesMarkdownFile(
+    source, app.vault.getFileByPath(path), app.metadataCache, store.data.propertyExcludedFolders, categoryApi
+  ) === true);
 }
 
 function containerSourceType(item) {
@@ -4739,19 +4745,20 @@ async function createVaultChildFolder(app, parentPath, name) {
 // Source forms retain their draft until the real save has succeeded. Check
 // sync before mutating, serialize these forms, and roll back only our own
 // unchanged source fields on failure (never another concurrent local edit).
-function vnSaveCollectionSource(modal,change){
+function vnSaveCollectionSource(modal,change,{createCollection=false}={}){
   if(modal.sourceSaving)return Promise.resolve(false);
   modal.sourceSaving=true;
   const plugin=modal.plugin;
   const operation=(plugin.sourceSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
-    let slots=[];
+    let slots=[], undoCreation;
     try{
       await plugin.suiteAssertCurrent?.();
       const data=plugin.store.data,collection=plugin.store.get(modal.collectionId);
       if(!collection||collection.kind!=='collection')throw Error(uiText("ui.the-collection-no-longer-exists"));
       const targets=[[data,'propertyFields'],[data,'trash'],[plugin.store,'lastTrashId'],[collection,'source'],[collection,'cardOrder']];
+      if(createCollection)targets.push([data,'expanded'],[data,'selectedId']);
       slots=targets.map(([object,key])=>({object,key,before:JSON.stringify(object[key])}));
-      try{change(plugin.store);}
+      try{undoCreation=change(plugin.store);}
       finally{for(const slot of slots)slot.after=JSON.stringify(slot.object[slot.key]);}
       await plugin.persist(true);
       // Rendering is no longer part of the write transaction. A view failure
@@ -4759,6 +4766,7 @@ function vnSaveCollectionSource(modal,change){
       try{plugin.commit({persist:false});}catch(error){console.error('[Visual Navigator] Gespeicherte Quellen anzeigen:',error);}
       return true;
     }catch(error){
+      if(createCollection)undoCreation?.();
       for(const slot of slots)if(slot.before!==slot.after&&JSON.stringify(slot.object[slot.key])===slot.after){if(slot.before===undefined)delete slot.object[slot.key];else slot.object[slot.key]=JSON.parse(slot.before);}
       if(modal.error){modal.error.replaceChildren(el('span','',uiText("ui.changes-not-saved")+error.message));
         if(plugin.suiteSyncBlocked&&typeof plugin.openSuiteSyncDialog==='function'){const review=el('button','',uiText("ui.view-pkm-settings"));review.type='button';review.onclick=()=>plugin.openSuiteSyncDialog();modal.error.append(review);}}
@@ -8813,6 +8821,95 @@ class MoveNotesFilesModal extends MoveNoteFileModal {
 
 }
 
+class NewLinkedCollectionModal extends Modal {
+  constructor(app, plugin, fromId, paths, name = '') {
+    super(app);
+    this.plugin = plugin;
+    this.collectionId = fromId;
+    this.paths = paths;
+    this.initialName = name;
+  }
+
+  onOpen() {
+    this.modalEl.classList.add('ovn-modal','ovn-new-linked-collection');
+    this.contentEl.append(el('h3','',uiText('collections.createLinkedCollection')));
+    const nameLabel = el('label','ovn-linked-collection-field',uiText('collections.newCollectionName'));
+    const name = el('input','ovn-text-input');
+    name.type = 'text';
+    name.maxLength = 160;
+    name.value = this.initialName.slice(0,name.maxLength);
+    nameLabel.append(name);
+
+    const groupLabel = el('label','ovn-linked-collection-field',uiText('collections.newCollectionGroup'));
+    const group = el('select');
+    const root = el('option','',uiText("ui.top-level"));
+    root.value = '';
+    group.append(root);
+    const store = this.plugin.store;
+    const groups = store.data.containers
+      .filter(item => item.kind === 'node' && store.depth(item.id) < MAX_DEPTH)
+      .map(item => ({id:item.id,path:vnCollectionPath(store,item)}))
+      .sort((a,b) => navigationPathCollator.compare(a.path,b.path));
+    for (const {id,path} of groups) {
+      const option = el('option','',path);
+      option.value = id;
+      group.append(option);
+    }
+    const parentId = store.get(this.collectionId)?.parentId;
+    if (groups.some(item => item.id === parentId)) group.value = parentId;
+    groupLabel.append(group);
+
+    this.error = el('div','ovn-form-error');
+    this.error.setAttribute('role','status');
+    const footer = el('div','ovn-modal-actions');
+    const cancel = el('button','',uiText("calendar.cancel"));
+    cancel.type = 'button';
+    cancel.onclick = () => this.close();
+    const save = el('button','mod-cta',uiText('collections.createLinkedCollection'));
+    save.type = 'button';
+    const refresh = () => { save.disabled = this.sourceSaving || !name.value.trim(); };
+    const submit = async () => {
+      if (this.sourceSaving || !name.value.trim()) return;
+      const title = name.value.trim(), parentId = group.value || null;
+      this.error.replaceChildren();
+      name.disabled = group.disabled = save.disabled = cancel.disabled = true;
+      const saved = await vnSaveCollectionSource(this, current => {
+        const paths = vnCollectionLinkPaths(this.plugin,current,this.collectionId,this.paths);
+        if (!paths.length) throw Error(uiText('collections.linkFailed'));
+        const collection = current.add('collection',title,parentId);
+        collection.source.paths = paths;
+        const created = JSON.stringify(collection);
+        return () => {
+          if (JSON.stringify(current.get(collection.id)) === created)
+            current.data.containers = current.data.containers.filter(item => item.id !== collection.id);
+        };
+      },{createCollection:true});
+      if (saved) {
+        new Notice(uiText('collections.linkAdded',{collection:title}));
+        this.close();
+      } else {
+        name.disabled = group.disabled = cancel.disabled = false;
+        refresh();
+      }
+    };
+    save.onclick = () => void submit();
+    name.oninput = refresh;
+    name.onkeydown = event => {
+      if (event.key === 'Enter' && !event.isComposing) {
+        event.preventDefault();
+        void submit();
+      }
+    };
+    footer.append(cancel,save);
+    this.contentEl.append(nameLabel,groupLabel,this.error,footer);
+    refresh();
+    name.focus();
+    name.select();
+  }
+
+  close() { if (!this.sourceSaving) super.close(); }
+}
+
 // Copies only a virtual note reference to another content container. The
 // underlying Markdown note remains untouched and stays at its vault path.
 class DuplicateNoteLinkPicker extends SuggestModal {
@@ -8824,6 +8921,16 @@ class DuplicateNoteLinkPicker extends SuggestModal {
     this.setPlaceholder(uiText('collections.linkToCollection'));
     this.emptyStateText = uiText('collections.noOtherCopyTargets');
     this.limit = 100;
+    const actions = el('div','ovn-link-picker-actions');
+    const create = el('button','',uiText("ui.new-collection"));
+    create.type = 'button';
+    create.onclick = () => {
+      const name = this.inputEl.value.trim();
+      this.close();
+      new NewLinkedCollectionModal(app,plugin,sourceId,[path],name).open();
+    };
+    actions.append(create);
+    this.resultContainerEl.before(actions);
   }
   getSuggestions(query) {
     const q = query.trim().toLocaleLowerCase();
@@ -8859,7 +8966,15 @@ class BatchNoteLinkPicker extends Modal {
       button.onclick=()=>this.choose(option.id);list.append(button);
     }
     if(!list.children.length)list.append(el('p','',uiText("ui.there-is-no-suitable-collection-of-targets")));
-    const footer=el('div','ovn-modal-actions'),close=el('button','',uiText("dialog.close"));close.type='button';close.onclick=()=>{if(!this.sourceSaving)this.close();};footer.append(close);this.contentEl.append(footer);
+    const footer=el('div','ovn-modal-actions'),close=el('button','',uiText("dialog.close"));close.type='button';close.onclick=()=>{if(!this.sourceSaving)this.close();};
+    const create = el('button','',uiText("ui.new-collection"));
+    create.type = 'button';
+    create.onclick = () => {
+      if (this.sourceSaving) return;
+      this.close();
+      new NewLinkedCollectionModal(this.app,this.plugin,this.fromId,this.paths).open();
+    };
+    footer.append(close,create);this.contentEl.append(footer);
   }
   close(){if(!this.sourceSaving)super.close();}
   async choose(id){
@@ -11017,8 +11132,7 @@ class VisualNavigatorView extends ItemView {
     const paths = this.selectedPathsInView();
     if (!paths.length || !this.canEditSelectedLinks() || paths.some(p=>this.plugin.previews.cache.get(p)?.weblink)) return;
     const picker = new BatchNoteLinkPicker(this.app, this.plugin, this.selectionContainerId, paths);
-    if (!vnCopyTargets(this.plugin.store,this.selectionContainerId,paths).length) new Notice(uiText('collections.noOtherCopyTargets'));
-    else picker.open();
+    picker.open();
   }
 
   canEditSelectedLinks(){return this.plugin.store.get(this.selectionContainerId)?.kind === 'collection';}
@@ -11744,9 +11858,7 @@ class VisualNavigatorView extends ItemView {
           { separator: true },
           { title: uiText('collections.linkToCollection'), icon: 'link', run: () => {
             const picker = new DuplicateNoteLinkPicker(this.app, this.plugin, current.id, file.path);
-            if (!picker.getSuggestions('').length) {
-              new Notice(uiText('collections.noOtherCopyTargets'));
-            } else picker.open();
+            picker.open();
           } },
           ...(this.removalPlan([file.path], current.id).removable.length ? [
             { title: uiText("ui.remove-from-collection"), icon: 'unlink',

@@ -3631,3 +3631,8 @@ body.is-mobile .vn-vtn-section-info-close svg {width:24px;height:24px;}
 .ovn-filter-category-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;}
 .ovn-filter-category-tools input{min-width:0;width:100%;}
 .ovn-filter-new-category{margin:8px 0;}
+
+
+.ovn-link-picker-actions {display:flex;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--background-modifier-border);}
+.ovn-linked-collection-field {display:flex;flex-direction:column;gap:6px;margin-block:10px;}
+.ovn-linked-collection-field select {max-width:100%;}
