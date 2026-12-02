@@ -2,7 +2,7 @@
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource } = require('../attachment-location.cjs');
 
 /* Category Manager 0.2.50 – eigenständiges Obsidian-Plugin, ohne Laufzeit-Abhängigkeiten zu VN/LMS. */
-const { getLanguage, Plugin, Modal, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
+const { getLanguage, Plugin, Modal, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, RenderContext, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 
 // Obsidian converts aria-label into a large black hover tooltip. Retain a
@@ -34,6 +34,7 @@ const CMGR_BACKUP_DIR = '.obsidian/category-manager-backups';
 const CMGR_ID_BACKUP_RE = /^identity-migration-\d{8}T\d{6}-\d{3}(?:-\d+)?\.json$/;
 const CMGR_BACKUP_FILE_RE = /^category-manager-(?:manual|automatic|pre-restore)-\d{8}T\d{6}-\d{3}(?:-\d+)?\.json$/;
 const BASES_VIEW_TYPE = 'category-manager-table';
+const BASES_SELECTION_TABLE_TYPE = 'pkm-suite-selection-table';
 const BASES_PAGE_SIZE = 100; // Standardwert für bestehende Views
 const BASES_PAGE_SIZES = Object.freeze([50, 100, 200, 500, 1000]);
 function validBasesPageSize(value) {
@@ -1046,16 +1047,22 @@ class CategoryManagerPlugin extends Plugin {
     // Offizielle Bases-Ansichtsregistrierung: Filter/Sortierung stammen aus
     // BasesQueryResult; keine DOM-Manipulation der eingebauten Tabellenansicht.
     if (typeof this.registerBasesView === 'function' && typeof BasesView === 'function') {
+      const pageOptions = () => [{
+        type: 'dropdown',
+        displayName: uiText("ui.notes-per-page"),
+        key: 'cmgrPageSize',
+        default: String(BASES_PAGE_SIZE),
+        options: Object.fromEntries(BASES_PAGE_SIZES.map(size => [String(size), String(size)]))
+      }];
       this.registerBasesView(BASES_VIEW_TYPE, {
         name: uiText("ui.cat-sub-categorization"), icon: 'tags',
         factory: (controller, containerEl) => new CmgrBasesTableView(controller, containerEl, this),
-        options: () => [{
-          type: 'dropdown',
-          displayName: uiText("ui.notes-per-page"),
-          key: 'cmgrPageSize',
-          default: String(BASES_PAGE_SIZE),
-          options: { '50': '50', '100': '100', '200': '200', '500': '500', '1000': '1000' }
-        }]
+        options: pageOptions
+      });
+      this.registerBasesView(BASES_SELECTION_TABLE_TYPE, {
+        name: uiText("bases.selectionTable"), icon: 'table',
+        factory: (controller, containerEl) => new CmgrBasesTableView(controller, containerEl, this, true),
+        options: () => [{...pageOptions()[0], displayName: uiText("bases.rowsPerPage")}]
       });
     }
 
@@ -3154,11 +3161,13 @@ class ImportModal extends Modal {
 // bleibt auf Hosts mit echter BasesView und registerBasesView beschränkt.
 const CmgrBasesViewBase = typeof BasesView === 'function' ? BasesView : class {};
 class CmgrBasesTableView extends CmgrBasesViewBase {
-  constructor(controller, containerEl, plugin) {
+  constructor(controller, containerEl, plugin, customColumns = false) {
     super(controller);
-    this.type = BASES_VIEW_TYPE;
+    this.type = customColumns ? BASES_SELECTION_TABLE_TYPE : BASES_VIEW_TYPE;
+    this.customColumns = customColumns;
     this.plugin = plugin;
     this.host = containerEl.createDiv({ cls: 'cmgr-bases-view' });
+    this.host.toggleClass('cmgr-bases-selection-table', customColumns);
     this.selectedPaths = new Set();
     this.page = 0;
     this.currentEntries = null;
@@ -3315,7 +3324,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
   }
   viewEntries() {
     const entries=this.entries();
-    if (this.sortColumn==='none') return entries;
+    if (this.customColumns || this.sortColumn === 'none') return entries;
     const direction=this.sortDirection==='desc'?-1:1;
     const value=(entry)=>{
       const file=entry.file;
@@ -3334,11 +3343,13 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       .map(item=>item.entry);
   }
   entries() {
-    const result = this.data && Array.isArray(this.data.data) ? this.data.data : [];
+    const result = this.customColumns && this.data?.groupedData?.length
+      ? this.data.groupedData.flatMap(group => group.entries)
+      : this.data?.data ?? [];
     const seen = new Set();
     return result.filter(entry => {
       const file = entry && entry.file;
-      if (!file || file.extension !== 'md' || seen.has(file.path)) return false;
+      if (!file || (!this.customColumns && file.extension !== 'md') || seen.has(file.path)) return false;
       seen.add(file.path);
       return true;
     });
@@ -3380,7 +3391,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     // ein Update der Textwerte ohne Austausch des Scrollcontainers/Tabellen-DOMs.
     const unchangedOrder = before && before.length === entries.length &&
       before.every((old, i) => old.file.path === entries[i].file.path);
-    if (!pageSizeChanged && !sortChanged && unchangedOrder && beforePage === this.page && !selectionChanged && this.updateVisibleValues()) {
+    if (!this.customColumns && !pageSizeChanged && !sortChanged && unchangedOrder && beforePage === this.page && !selectionChanged && this.updateVisibleValues()) {
       if (columnWidthsChanged) this.applyColumnWidths();
       return;
     }
@@ -3412,14 +3423,18 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
   updateSelectionControls(updateVisibleCheckboxes = false) {
     if (this.selectionCountEl) {
       const count = this.selectedPaths.size;
-      const next = this.selectionTotal + uiText("ui.notes-3") + count + uiText("ui.selected");
+      const next = this.customColumns
+        ? uiText("bases.selectedRows", {total: this.selectionTotal, count})
+        : this.selectionTotal + uiText("ui.notes-3") + count + uiText("ui.selected");
       if (this.selectionCountEl.textContent !== next) this.selectionCountEl.textContent = next;
     }
     const any = this.selectedPaths.size > 0;
+    const canEditNotes = any && (!this.customColumns ||
+      [...this.selectedPaths].every(path => isMarkdownFile(this.plugin.app.vault.getFileByPath(path))));
     if (this.clearSelectionButton) this.clearSelectionButton.disabled = !any;
-    if (this.bulkEditButton) this.bulkEditButton.disabled = !any || !this.plugin.catalog;
-    if (this.moveSelectionButton) this.moveSelectionButton.disabled = !any;
-    if (this.deleteSelectionButton) this.deleteSelectionButton.disabled = !any || typeof this.plugin.suiteTrashNotes !== 'function';
+    if (this.bulkEditButton) this.bulkEditButton.disabled = !canEditNotes || !this.plugin.catalog;
+    if (this.moveSelectionButton) this.moveSelectionButton.disabled = !canEditNotes;
+    if (this.deleteSelectionButton) this.deleteSelectionButton.disabled = !canEditNotes || typeof this.plugin.suiteTrashNotes !== 'function';
     if (updateVisibleCheckboxes) {
       for (const [path, checkbox] of this.selectionCheckboxes) {
         const selected = this.selectedPaths.has(path);
@@ -3479,8 +3494,8 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     this.selectionCheckboxes = new Map();
     this.selectionTotal = entries.length;
     const controls = host.createDiv({ cls: 'cmgr-bases-controls' });
-    controls.createEl('strong', { text: uiText("ui.categorize-notes") });
-    this.selectionCountEl = controls.createSpan({ cls: 'cmgr-bases-count', text: entries.length + uiText("ui.notes-3") + this.selectedPaths.size + uiText("ui.selected") });
+    controls.createEl('strong', { text: this.customColumns ? uiText("bases.selectionTable") : uiText("ui.categorize-notes") });
+    this.selectionCountEl = controls.createSpan({ cls: 'cmgr-bases-count' });
     const actions = controls.createDiv({ cls: 'cmgr-bases-actions' });
     const pageEntries = entries.slice(this.page * this.pageSize, (this.page + 1) * this.pageSize);
     createButton(actions, uiText("ui.select-everyone-on-this-page"), () => {
@@ -3512,8 +3527,99 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }, { disabled: !this.selectedPaths.size || typeof this.plugin.suiteTrashNotes !== 'function' });
     const scroll = host.createDiv({ cls: 'cmgr-bases-scroll' });
     const table = scroll.createEl('table', { cls: 'cmgr-bases-table' });
-    // COLGROUP erzwingt konstante Proportionen statt inhaltsabhängiger
-    // HTML-Autolayout-Berechnung bei jeder anderen Seitengröße.
+    const columns = this.customColumns ? this.config.getOrder() : [];
+    if (this.customColumns) this.renderPropertyHeaders(table, columns);
+    else this.renderCategoryHeaders(table);
+    const body = table.createEl('tbody');
+    const groupStarts = new Map();
+    if (this.customColumns) {
+      const visiblePaths = new Set(pageEntries.map(entry => entry.file.path));
+      for (const group of this.data?.groupedData ?? []) {
+        if (!group.hasKey()) continue;
+        const firstVisible = group.entries.find(entry => visiblePaths.has(entry.file.path));
+        if (firstVisible) groupStarts.set(firstVisible.file.path, group.key);
+      }
+    }
+    for (let i = 0; i < pageEntries.length; i++) {
+      const entry = pageEntries[i];
+      const file = entry.file;
+      const group = groupStarts.get(file.path);
+      if (group) {
+        const heading = body.createEl('tr').createEl('th', { cls: 'cmgr-bases-group' });
+        heading.colSpan = columns.length + 2;
+        this.renderPropertyValue(heading, group);
+      }
+      const row = body.createEl('tr');
+      const number = this.page * this.pageSize + i + 1;
+      const numberCell = row.createEl('td', { cls: 'cmgr-bases-row-number', text: String(number) });
+      setCmgrAccessibleName(numberCell,  uiText('catalog.rowNumber', {number}));
+      const selectCell = row.createEl('td', { cls: 'cmgr-bases-select-cell' });
+      const select = selectCell.createEl('input', { type: 'checkbox' });
+      select.checked = this.selectedPaths.has(file.path);
+      this.selectionCheckboxes.set(file.path, select);
+      setCmgrAccessibleName(select, this.customColumns
+        ? uiText("bases.selectFile", {name: file.basename})
+        : uiText("ui.note-3") + file.basename + uiText("ui.selection"));
+      let clickHadShift = false;
+      select.addEventListener('click', event => { clickHadShift = Boolean(event.shiftKey); });
+      select.addEventListener('change', event => {
+        const useShift = clickHadShift || Boolean(event.shiftKey);
+        clickHadShift = false;
+        this.toggleRowSelection(file, select.checked, useShift);
+      });
+      if (this.customColumns) {
+        this.renderPropertyCells(row, entry, columns);
+        continue;
+      }
+      this.renderFileLink(row.createEl('td'), file);
+      const folderCell = row.createEl('td', { cls: 'cmgr-bases-folder', text: currentFolder(file) });
+      folderCell.setAttribute('title', file.path);
+      const metadata = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter || {};
+      const cells = {};
+      for (const key of [PROPERTY_CAT, PROPERTY_SUB]) {
+        const cell = row.createEl('td');
+        const { label, tooltip, invalid } = categoryCellPresentation(metadata, key);
+        if (invalid) cell.addClass('cmgr-bases-invalid');
+        const editValue = createButton(cell, label, () => void this.plugin.openEditor(file, { fromBases: true }), { cls: 'cmgr-bases-cell-button' });
+        // Sichtbar einzeilig und ggf. mit Ellipse, bei Mouseover aber alle
+        // CAT/SUB-Werte vollständig im *einen* kleinen title-Tooltip.
+        // Ein aria-label würde in Obsidian einen zweiten großen Tooltip erzeugen.
+        editValue.setAttribute('title', tooltip);
+        cells[key] = { button: editValue, cell };
+      }
+      this.cellButtons.set(file.path, cells);
+      const action = row.createEl('td');
+      createButton(action, uiText("calendar.edit"), () => void this.plugin.openEditor(file, { fromBases: true }), { cls: 'cmgr-bases-edit' });
+    }
+    // Auch bei einem Base-Datenupdate nach einer Frontmatter-Bearbeitung.
+    // ScrollTop/Left setzen keine Layoutmessung und benötigen keinen Timer.
+    this.updateSelectionControls();
+    if (!entries.length) host.createDiv({ cls: 'cmgr-hint', text: this.customColumns
+      ? uiText("bases.noMatchingFiles") : uiText("ui.no-markdown-notes-match-the-current-base") });
+    const pager = host.createDiv({ cls: 'cmgr-bases-pagination' });
+    if (entries.length > this.pageSize) {
+      createButton(pager, uiText("calendar.back"), () => { if (this.page) { this.page--; this.render(true); } }, { disabled: this.page === 0 });
+      pager.createSpan({ text: uiText("ui.side") + (this.page + 1) + uiText("ui.from") + Math.ceil(entries.length / this.pageSize) });
+      createButton(pager, this.customColumns ? uiText("ui.next-page") : uiText("ui.further-information"), () => { if ((this.page + 1) * this.pageSize < entries.length) { this.page++; this.render(true); } }, { disabled: (this.page + 1) * this.pageSize >= entries.length });
+    }
+    const label = pager.createEl('label', { cls: 'cmgr-bases-page-size' });
+    const pageSizeLabel = this.customColumns ? uiText("bases.rowsPerPage") : uiText("ui.notes-per-page");
+    label.createSpan({ text: pageSizeLabel });
+    const selector = label.createEl('select');
+    setCmgrAccessibleName(selector, pageSizeLabel);
+    for (const size of BASES_PAGE_SIZES) {
+      selector.createEl('option', { text: String(size), value: String(size) });
+    }
+    selector.value = String(this.pageSize);
+    selector.addEventListener('change', () => this.setPageSize(selector.value));
+    if (!this.customColumns) this.resetWidthsButton = createButton(pager, uiText("ui.reset-column-widths"), () => {
+      this.setColumnWidths([...BASES_COLUMN_DEFAULTS]);
+    }, { cls: 'cmgr-bases-reset-widths', disabled: same(this.columnWidths, BASES_COLUMN_DEFAULTS) });
+    scroll.scrollTop = previousTop;
+    scroll.scrollLeft = previousLeft;
+  }
+
+  renderCategoryHeaders(table) {
     const group = table.createEl('colgroup');
     group.createEl('col', { cls: 'cmgr-bases-col-number' }).style.width = '4%';
     group.createEl('col', { cls: 'cmgr-bases-col-select' }).style.width = '4%';
@@ -3541,76 +3647,48 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
         if (event.target===th) this.setSort(column);
       });
     });
-    const body = table.createEl('tbody');
-    for (let i = 0; i < pageEntries.length; i++) {
-      const entry = pageEntries[i];
-      const file = entry.file;
-      const row = body.createEl('tr');
-      const number = this.page * this.pageSize + i + 1;
-      const numberCell = row.createEl('td', { cls: 'cmgr-bases-row-number', text: String(number) });
-      setCmgrAccessibleName(numberCell,  uiText('catalog.rowNumber', {number}));
-      const selectCell = row.createEl('td', { cls: 'cmgr-bases-select-cell' });
-      const select = selectCell.createEl('input', { type: 'checkbox' });
-      select.checked = this.selectedPaths.has(file.path);
-      this.selectionCheckboxes.set(file.path, select);
-      setCmgrAccessibleName(select,  uiText("ui.note-3") + file.basename + uiText("ui.selection"));
-      let clickHadShift = false;
-      select.addEventListener('click', event => { clickHadShift = Boolean(event.shiftKey); });
-      select.addEventListener('change', event => {
-        const useShift = clickHadShift || Boolean(event.shiftKey);
-        clickHadShift = false;
-        this.toggleRowSelection(file, select.checked, useShift);
-      });
-      const nameCell = row.createEl('td');
-      const link = nameCell.createEl('a', { text: file.basename });
-      link.setAttribute('title', file.path);
-      link.addEventListener('click', event => {
-        event.preventDefault();
-        void this.plugin.app.workspace.openLinkText(file.path, '', false);
-      });
-      const folderCell = row.createEl('td', { cls: 'cmgr-bases-folder', text: currentFolder(file) });
-      folderCell.setAttribute('title', file.path);
-      const metadata = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter || {};
-      const cells = {};
-      for (const key of [PROPERTY_CAT, PROPERTY_SUB]) {
-        const cell = row.createEl('td');
-        const { label, tooltip, invalid } = categoryCellPresentation(metadata, key);
-        if (invalid) cell.addClass('cmgr-bases-invalid');
-        const editValue = createButton(cell, label, () => void this.plugin.openEditor(file, { fromBases: true }), { cls: 'cmgr-bases-cell-button' });
-        // Sichtbar einzeilig und ggf. mit Ellipse, bei Mouseover aber alle
-        // CAT/SUB-Werte vollständig im *einen* kleinen title-Tooltip.
-        // Ein aria-label würde in Obsidian einen zweiten großen Tooltip erzeugen.
-        editValue.setAttribute('title', tooltip);
-        cells[key] = { button: editValue, cell };
-      }
-      this.cellButtons.set(file.path, cells);
-      const action = row.createEl('td');
-      createButton(action, uiText("calendar.edit"), () => void this.plugin.openEditor(file, { fromBases: true }), { cls: 'cmgr-bases-edit' });
-    }
-    // Auch bei einem Base-Datenupdate nach einer Frontmatter-Bearbeitung.
-    // ScrollTop/Left setzen keine Layoutmessung und benötigen keinen Timer.
-    if (!entries.length) host.createDiv({ cls: 'cmgr-hint', text: uiText("ui.no-markdown-notes-match-the-current-base") });
-    const pager = host.createDiv({ cls: 'cmgr-bases-pagination' });
-    if (entries.length > this.pageSize) {
-      createButton(pager, uiText("calendar.back"), () => { if (this.page) { this.page--; this.render(true); } }, { disabled: this.page === 0 });
-      pager.createSpan({ text: uiText("ui.side") + (this.page + 1) + uiText("ui.from") + Math.ceil(entries.length / this.pageSize) });
-      createButton(pager, uiText("ui.further-information"), () => { if ((this.page + 1) * this.pageSize < entries.length) { this.page++; this.render(true); } }, { disabled: (this.page + 1) * this.pageSize >= entries.length });
-    }
-    const label = pager.createEl('label', { cls: 'cmgr-bases-page-size' });
-    label.createSpan({ text: uiText("ui.notes-per-page") });
-    const selector = label.createEl('select');
-    setCmgrAccessibleName(selector,  uiText("ui.notes-per-page"));
-    for (const size of BASES_PAGE_SIZES) {
-      selector.createEl('option', { text: String(size), value: String(size) });
-    }
-    selector.value = String(this.pageSize);
-    selector.addEventListener('change', () => this.setPageSize(selector.value));
-    this.resetWidthsButton = createButton(pager, uiText("ui.reset-column-widths"), () => {
-      this.setColumnWidths([...BASES_COLUMN_DEFAULTS]);
-    }, { cls: 'cmgr-bases-reset-widths', disabled: same(this.columnWidths, BASES_COLUMN_DEFAULTS) });
-    scroll.scrollTop = previousTop;
-    scroll.scrollLeft = previousLeft;
   }
+
+  renderPropertyHeaders(table, columns) {
+    const header = table.createEl('thead').createEl('tr');
+    const number = header.createEl('th', { cls: 'cmgr-bases-row-number', text: '#' });
+    number.setAttribute('title', uiText("ui.row-number-in-the-filtered-and-sorted"));
+    header.createEl('th', { cls: 'cmgr-bases-select-cell' });
+    for (const key of columns) {
+      header.createEl('th', { text: this.config.getDisplayName(key) });
+    }
+  }
+
+  renderFileLink(cell, file) {
+    const link = cell.createEl('a', { text: file.basename, attr: { title: file.path } });
+    if (this.customColumns) link.setAttribute('href', '#');
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      void this.plugin.app.workspace.openLinkText(file.path, '', this.customColumns && (event.metaKey || event.ctrlKey));
+    });
+  }
+
+  renderPropertyValue(cell, value) {
+    if (value == null) return;
+    if (typeof RenderContext === 'function') {
+      try {
+        value.renderTo(cell, new RenderContext());
+        return;
+      } catch (_) {
+        cell.empty();
+      }
+    }
+    cell.textContent = value.toString();
+  }
+
+  renderPropertyCells(row, entry, columns) {
+    for (const key of columns) {
+      const cell = row.createEl('td');
+      if (key === 'file.name') this.renderFileLink(cell, entry.file);
+      else this.renderPropertyValue(cell, entry.getValue(key));
+    }
+  }
+
 }
 
 

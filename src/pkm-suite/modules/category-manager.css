@@ -250,6 +250,10 @@
 
 /* Feste, pro Ansicht einstellbare Spalten – unabhängig von Zeilenanzahl. */
 .cmgr-bases-table { width: 100%; min-width: 1150px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-ui-small); }
+.cmgr-bases-selection-table .cmgr-bases-table { min-width: 430px; table-layout: auto; }
+.cmgr-bases-selection-table .cmgr-bases-row-number,
+.cmgr-bases-selection-table .cmgr-bases-select-cell { width: 3rem; }
+.cmgr-bases-selection-table .cmgr-bases-group { position: static; background: var(--background-secondary); }
 .cmgr-bases-table .cmgr-bases-resize-handle { position: absolute; inset-block: 0; right: -5px; width: 12px; z-index: 3; cursor: col-resize; touch-action: none; user-select: none; }
 .cmgr-bases-table .cmgr-bases-resize-handle::after { content: ''; position: absolute; width: 2px; top: 5px; bottom: 5px; left: 5px; background: var(--interactive-accent); opacity: 0; }
 .cmgr-bases-table .cmgr-bases-resize-handle:hover::after,
