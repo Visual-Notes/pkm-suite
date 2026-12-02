@@ -11993,7 +11993,7 @@ function resolveActiveNoteCardPath(workspace, lastMarkdownPath) {
 // editor registered (LMS needs getLeavesOfType) AND active (Obsidian can defer
 // inactive CodeMirror views), but mount it in a separate, hidden tab group.
 // This changes only a temporary leaf. Never detach or reparent user leaves.
-function vnModalCreateRegisteredLeaf(plugin) {
+function vnModalCreateRegisteredLeaf(plugin, originLeaf = null) {
   const workspace = plugin.app.workspace;
   if (vnIsMobile()) {
     // Mobile has one native tab group. Only portal a newly allocated tab;
@@ -12002,23 +12002,25 @@ function vnModalCreateRegisteredLeaf(plugin) {
     workspace.iterateAllLeaves?.(leaf => existing.add(leaf));
     for (const type of [VIEW_TYPE, 'markdown'])
       for (const leaf of workspace.getLeavesOfType?.(type) || []) existing.add(leaf);
-    const parent=[...existing].find(leaf=>leaf && vnVtnPathInRoot(workspace,leaf) && leaf.parent?.type==='tabs')?.parent;
+    const parent = originLeaf?.parent?.type === 'tabs' ? originLeaf.parent
+      : [...existing].find(leaf=>leaf && vnVtnPathInRoot(workspace,leaf) && leaf.parent?.type==='tabs')?.parent;
     const leaf = parent && typeof workspace.createLeafInParent==='function'
       ? workspace.createLeafInParent(parent,parent.children.length) : workspace.getLeaf('tab');
     if (!leaf || existing.has(leaf))
       throw new Error(uiText("ui.obsidian-could-not-create-a-new-mobile-editor-tab"));
     return {leaf, temporaryPane: null};
   }
-  const gallery = plugin.store?.data?.noteCardOpenMode === 'modal'
+  const gallery = !originLeaf && plugin.store?.data?.noteCardOpenMode === 'modal'
     ? workspace.getLeavesOfType(VIEW_TYPE).find(leaf => vnVtnPathInRoot(workspace, leaf)) : null;
-  if (!gallery) return {leaf: workspace.getLeaf('tab'), temporaryPane: null};
+  const anchor = originLeaf || gallery;
+  if (!anchor) return {leaf: workspace.getLeaf('tab'), temporaryPane: null};
   const galleryPath = vnVtnPathInRoot(workspace, gallery);
   const galleryColumn = galleryPath?.[1];
 
   // When the normal editor column is ALREADY hidden by VN's modal-width
   // policy, a new tab there changes neither the selected gallery tab nor
   // the user's root layout. The previous editor tab remains untouched.
-  const rightEditor = vnVtnFindRightEditor(workspace, gallery);
+  const rightEditor = gallery ? vnVtnFindRightEditor(workspace,gallery) : null;
   const rightColumn = rightEditor && vnVtnPathInRoot(workspace, rightEditor)?.[1];
   const rightTabs = rightEditor?.parent;
   if (rightColumn && rightColumn !== galleryColumn &&
@@ -12035,18 +12037,43 @@ function vnModalCreateRegisteredLeaf(plugin) {
 
   if (typeof workspace.createLeafBySplit !== 'function')
     throw new Error(uiText("ui.obsidian-does-not-support-a-separate-modal-editor-group"));
-  const leaf = workspace.createLeafBySplit(gallery, 'vertical', false);
+  const leaf = workspace.createLeafBySplit(anchor, 'vertical', false);
   const pane = leaf?.parent;
-  if (!leaf || leaf === gallery || pane === gallery.parent ||
+  if (!leaf || leaf === anchor || pane === anchor.parent ||
+      leaf.getContainer() !== anchor.getContainer() ||
       !pane?.containerEl?.classList || !Array.isArray(pane.children) ||
       pane.children.length !== 1 || pane.children[0] !== leaf) {
-    if (leaf && leaf !== gallery) leaf.detach?.();
+    if (leaf && leaf !== anchor) leaf.detach?.();
     throw new Error(uiText("ui.the-temporary-modal-editor-group-could-not-be-safely"));
   }
   // Only the newly created one-leaf tab group is hidden. The actual leaf
   // container is subsequently moved to the modal and remains visible there.
   pane.containerEl.classList.add('ovn-modal-temporary-workspace-pane');
   return {leaf, temporaryPane: pane};
+}
+
+function vnOpenModalAtOrigin(modal) {
+  const win = modal.originLeaf?.getContainer()?.win;
+  if (!win || win.closed) return modal.open();
+  if (!win.document.hasFocus()) win.focus();
+  if (win === window.activeWindow) return modal.open();
+  // Obsidian Modal.open reads the active-window globals immediately. A
+  // window focus notification can arrive after this synchronous click.
+  const previousWindow = window.activeWindow;
+  const previousDocument = window.activeDocument;
+  window.activeWindow = win;
+  window.activeDocument = win.document;
+  try { modal.open(); }
+  finally {
+    if (window.activeWindow === win && !win.document.hasFocus()) {
+      window.activeWindow = previousWindow;
+      window.activeDocument = previousDocument;
+    }
+  }
+}
+
+function vnAttachedModalOrigin(workspace, origin) {
+  return origin?.containerEl?.isConnected && workspace.isAttached(origin) ? origin : null;
 }
 
 function vnModalReleaseRegisteredLeaf(layout) {
@@ -12091,7 +12118,7 @@ function vnLightenMobileNoteBackdrop(modal) {
 }
 // Apply workspace writes before measuring the embedded editor's final viewport.
 function vnModalStabilizeWorkspace(modal) {
-  if (vnIsMobile()) return;
+  if (modal.originLeaf || vnIsMobile()) return;
   const plugin = modal.plugin;
   if (plugin?.store?.data?.noteCardOpenMode === 'modal' &&
       typeof plugin.applyWorkspaceWidths === 'function') {
@@ -12832,12 +12859,13 @@ function vnPlaceDesktopNoteClose(modal, toolbar) {
 }
 
 class VnNativeEditorModal extends Modal {
-  constructor(app, plugin, file, navigationPaths = null, {newNote = false} = {}) {
+  constructor(app, plugin, file, navigationPaths = null, {newNote = false, originLeaf = null} = {}) {
     super(app);
     vnModalPrimeEntrance(this);
     this.plugin = plugin;
     this.file = file;
     this.newNote = newNote;
+    this.originLeaf = originLeaf;
     this.navigationPaths = vnModalNavigationPaths(navigationPaths, file.path);
     this.navigationBusy = false;
     this.navigationTitle = null;
@@ -13334,11 +13362,12 @@ class VnNativeEditorModal extends Modal {
         if (managedWeblink) initialMode = 'preview';
       } catch (_) { /* Optional classification must not block the native editor. */ }
       if (this.closed) return;
-      this.previousLeaf = workspace.activeLeaf || null;
+      const origin = vnAttachedModalOrigin(workspace,this.originLeaf);
+      this.previousLeaf = origin || workspace.activeLeaf || null;
       // A WORKSPACE-REGISTERED leaf is intentional: LMS maps CodeMirror
       // editors to files via workspace.getLeavesOfType('markdown').
       // Detached leaves (new WorkspaceLeaf(app)) do not meet that contract.
-      this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin);
+      this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin,origin);
       const leaf = this.modalLeafLayout.leaf;
       if (!leaf || leaf === this.previousLeaf) {
         throw new Error(uiText("ui.obsidian-could-not-create-a-new-editor-tab"));
@@ -13524,9 +13553,9 @@ class VnNativeEditorModal extends Modal {
     this.previousLeaf = null;
     const modalWorkflow = this.plugin.store?.data?.noteCardOpenMode === 'modal' || (vnIsMobile() && !!this.mobileOriginView);
     const ws = this.app.workspace;
-    const gallery = modalWorkflow && !this.openingRegularTab
+    const gallery = !this.originLeaf && modalWorkflow && !this.openingRegularTab
       ? ws.getLeavesOfType(VIEW_TYPE).find(item => this.mobileOriginView ? item.view===this.mobileOriginView : vnVtnPathInRoot(ws, item)) : null;
-    const destination = gallery || original;
+    const destination = gallery || (this.originLeaf ? vnAttachedModalOrigin(ws,original) : original);
     if (destination && destination !== leaf && ws.activeLeaf !== destination) {
       try {
         ws.setActiveLeaf(destination, { focus: false });
@@ -13575,7 +13604,7 @@ class VnNativeEditorModal extends Modal {
     // A native Obsidian Modal may restore keyboard focus to the triggering
     // preview card after closing. In modal workflow there is no persistent
     // native note tab: do not leave a blue current-note/focus frame behind.
-    if (!this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal') {
+    if (!this.originLeaf && !this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal') {
       this.plugin.refreshActiveNoteCards();
       const doc = this.modalEl?.ownerDocument;
       const win = doc?.defaultView;
@@ -13617,11 +13646,12 @@ class VnNativeEditorModal extends Modal {
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
 class VnAttachmentModal extends Modal {
-  constructor(app, plugin, file) {
+  constructor(app, plugin, file, originLeaf = null) {
     super(app);
     vnModalPrimeEntrance(this);
     this.plugin = plugin;
     this.file = file;
+    this.originLeaf = originLeaf;
     this.closed = false;
     this.leaf = null;
     this.previousLeaf = null;
@@ -13673,8 +13703,9 @@ class VnAttachmentModal extends Modal {
     const workspace = this.app.workspace;
     try {
       if (this.closed) return false;
-      this.previousLeaf = workspace.activeLeaf || null;
-      this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin);
+      const origin = vnAttachedModalOrigin(workspace,this.originLeaf);
+      this.previousLeaf = origin || workspace.activeLeaf || null;
+      this.modalLeafLayout = vnModalCreateRegisteredLeaf(this.plugin,origin);
       const leaf = this.modalLeafLayout.leaf;
       if (!leaf || leaf === this.previousLeaf || !leaf.containerEl) {
         throw new Error(uiText("ui.obsidian-could-not-provide-a-preview-view"));
@@ -13730,9 +13761,9 @@ class VnAttachmentModal extends Modal {
     vnModalReleaseRegisteredLeaf(this.modalLeafLayout);
     this.modalLeafLayout = null;
     const workspace = this.app.workspace;
-    const gallery = !this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal'
+    const gallery = !this.originLeaf && !this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal'
       ? workspace.getLeavesOfType(VIEW_TYPE).find(item => vnVtnPathInRoot(workspace, item)) : null;
-    const destination = gallery || this.previousLeaf;
+    const destination = gallery || (this.originLeaf ? vnAttachedModalOrigin(workspace,this.previousLeaf) : this.previousLeaf);
     this.previousLeaf = null;
     if (destination && destination !== leaf) {
       try { workspace.setActiveLeaf(destination, { focus: false }); }
@@ -13752,7 +13783,7 @@ class VnAttachmentModal extends Modal {
     }
     this.resizeFrame = null;
     this.cleanupLeaf();
-    if (!this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal') {
+    if (!this.originLeaf && !this.openingRegularTab && this.plugin.store?.data?.noteCardOpenMode === 'modal') {
       this.plugin.refreshActiveNoteCards();
       const doc=this.modalEl?.ownerDocument;
       doc?.defaultView?.requestAnimationFrame?.(() => {
@@ -14493,14 +14524,15 @@ class VisualNavigatorPlugin extends Plugin {
     }
     this.nativeAttachmentModal?.close();
     this.nativeEditorModal?.close();
-    const modal = new VnNativeEditorModal(this.app, this, file, navigationPaths, options);
+    const originLeaf = vnAttachedModalOrigin(this.app.workspace,options?.originLeaf);
+    const modal = new VnNativeEditorModal(this.app, this, file, navigationPaths, {...options,originLeaf});
     if(vnIsMobile())modal.mobileOriginView=mobileOriginView;
     this.nativeEditorModal = modal;
-    modal.open();
+    vnOpenModalAtOrigin(modal);
     return true;
   }
 
-  openAttachmentInModal(file, independentMode = false) {
+  openAttachmentInModal(file, independentMode = false, {originLeaf = null} = {}) {
     // This is an optional public method used only when VTN is configured to
     // delegate attachment previews to VN. No import or hard dependency.
     if (!vnIsModalAttachment(file) || this.app.vault.getAbstractFileByPath(file.path) !== file)
@@ -14509,11 +14541,14 @@ class VisualNavigatorPlugin extends Plugin {
     try {
       this.nativeAttachmentModal?.close();
       this.nativeEditorModal?.close();
-      const modal = new VnAttachmentModal(this.app, this, file);
+      const origin = vnAttachedModalOrigin(this.app.workspace,originLeaf);
+      const modal = new VnAttachmentModal(this.app, this, file,origin);
       this.nativeAttachmentModal = modal;
-      modal.open();
-      this.modalNativeEditorVisible = false;
-      this.scheduleWorkspaceWidths();
+      vnOpenModalAtOrigin(modal);
+      if (!origin) {
+        this.modalNativeEditorVisible = false;
+        this.scheduleWorkspaceWidths();
+      }
       return true;
     } catch (error) {
       console.error('[Visual Navigator] Modal-Anhangsvorschau:', error);
@@ -14525,8 +14560,8 @@ class VisualNavigatorPlugin extends Plugin {
   // Confirm the native PDF/image view has actually loaded before VTN treats
   // an attachment modal as successful. The legacy synchronous bridge above
   // remains available to older, independently installed VTN versions.
-  async openAttachmentInModalConfirmed(file, independentMode = false) {
-    if (!this.openAttachmentInModal(file, independentMode)) return false;
+  async openAttachmentInModalConfirmed(file, independentMode = false, options) {
+    if (!this.openAttachmentInModal(file, independentMode, options)) return false;
     const modal = this.nativeAttachmentModal;
     if (!modal) return false;
     // The awaiting VTN bridge reports a single fallback notice; older VTN
@@ -14555,7 +14590,7 @@ class VisualNavigatorPlugin extends Plugin {
     }
     try {
       if (!this.openForFile(file, navigationPaths, mobileOriginView, options)) return false;
-      if (this.store.data.noteCardOpenMode === 'modal') {
+      if (!this.nativeEditorModal?.originLeaf && this.store.data.noteCardOpenMode === 'modal') {
         this.modalNativeEditorVisible = false;
         this.scheduleWorkspaceWidths();
       }

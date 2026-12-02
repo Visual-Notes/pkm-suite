@@ -3893,7 +3893,10 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       const paths = isMarkdownFile(file)
         ? (this.currentEntries ?? this.viewEntries()).map(entry => entry.file).filter(isMarkdownFile).map(note => note.path)
         : null;
-      if (await this.plugin.suiteOpenBaseFileInModal?.(file,paths)) return;
+      const hostLeaf = this.host.closest('.workspace-leaf');
+      let origin = null;
+      app.workspace.iterateAllLeaves(leaf => { if (leaf.containerEl === hostLeaf) origin = leaf; });
+      if (await this.plugin.suiteOpenBaseFileInModal?.(file,paths,origin)) return;
       if (this.disposed || request !== this.fileOpenRequest) return;
     }
     await app.workspace.openLinkText(file.path,'',newTab || openModal);
