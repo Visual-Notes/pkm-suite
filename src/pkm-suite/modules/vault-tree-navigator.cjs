@@ -476,26 +476,12 @@ function vtnTrashDeleteFailure(message, removed, expected, phase) {
   error.vtnTrashPhase = phase;
   return error;
 }
-async function vtnRemoveEmptyTrashFolder(adapter, folder) {
-  if (!(typeof FileSystemAdapter === 'function' && adapter instanceof FileSystemAdapter)) {
-    await adapter.rmdir(folder, false);
-    return;
-  }
-  // Obsidian's desktop adapter uses fs.rm even with recursive=false.
-  // Use the directory-only syscall so concurrent contents are never removed.
-  const fs = require('node:fs/promises');
-  const path = require('node:path');
-  const root = await fs.realpath(adapter.getBasePath());
-  const full = path.join(root, folder);
-  if ((await fs.realpath(full)).normalize('NFC') !== full.normalize('NFC'))
-    throw new Error(uiText("ui.invalid-subfolder"));
-  await fs.rmdir(full);
-  await adapter.reconcileInternalFile?.(folder);
-}
 async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
   if (!vtnUsesLocalTrash(app)) throw new Error(uiText("ui.the-local-obsidian-paper-basket-is-not-activated"));
   const adapter = app.vault.adapter;
-  if (typeof adapter?.remove !== 'function' || typeof adapter?.rmdir !== 'function' ||
+  // The desktop adapter rejects non-recursive removal of directories (EISDIR).
+  const keepEmptyFolders = typeof FileSystemAdapter === 'function' && adapter instanceof FileSystemAdapter;
+  if (typeof adapter?.remove !== 'function' || (!keepEmptyFolders && typeof adapter?.rmdir !== 'function') ||
       typeof adapter?.stat !== 'function' || typeof adapter?.list !== 'function')
     throw new Error(uiText("ui.the-required-file-functions-are-missing"));
   if (!snapshot || snapshot.truncated) throw new Error(uiText("ui.recycle-bin-list-is-incomplete-delete-blocked"));
@@ -519,7 +505,8 @@ async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
   }
   // Delete only *empty* nested directories. Keep the .trash root itself.
   let directories = 0;
-  const folders = [...(snapshot.folders || [])].sort((a,b)=>b.split('/').length-a.split('/').length);
+  const folders = keepEmptyFolders ? [] : [...(snapshot.folders || [])];
+  folders.sort((a,b)=>b.split('/').length-a.split('/').length);
   for (const folder of folders) {
     try {
       if (!vtnTrashFilePath(folder)) throw new Error(uiText("ui.invalid-subfolder"));
@@ -530,7 +517,7 @@ async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
         throw new Error(uiText("ui.directory-is-not-empty-or-could-not-be-read"));
       // Keep the operation non-recursive. If the host cannot remove the
       // directory, the existing partial-progress error names the remainder.
-      await vtnRemoveEmptyTrashFolder(adapter, folder);
+      await adapter.rmdir(folder, false);
       if (await adapter.stat(folder)) throw new Error(uiText("ui.the-folder-still-exists"));
       directories++;
     } catch (error) {
@@ -545,10 +532,11 @@ async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
     throw vtnTrashDeleteFailure(uiText("ui.deleted-of-files-but-the-final-check", {0: (removed), 1: (total), 2: (error?.message || error)}),
       removed, total, 'verify');
   }
-  if (after.truncated || after.entries.length || (after.folders || []).length)
+  const remainingFolders = (after.folders || []).length;
+  if (after.truncated || after.entries.length || (!keepEmptyFolders && remainingFolders))
     throw vtnTrashDeleteFailure(uiText("ui.deleted-of-files-the-trash-still-contains", {0: (removed), 1: (total)}),
       removed, total, 'verify');
-  return {removed,directories};
+  return {removed,directories,remainingFolders};
 }
 async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
   if (!vtnUsesLocalTrash(app)) throw new Error(uiText("ui.obsidian-paper-basket-is-not-activated"));
@@ -3926,11 +3914,13 @@ class VaultTreePermanentTrashModal extends Modal {
     try {
       if (this.options.mode==='all') {
         const result=await vtnPermanentlyEmptyLocalTrash(this.app,this.snapshot,count=>{
-          if(this.detailsEl?.isConnected) this.detailsEl.textContent=uiText("ui.permanently-deleted-of-files-subfolders-and-final", {0: (count), 1: (this.snapshot.entries.length)});
+          if(this.detailsEl?.isConnected) this.detailsEl.textContent=uiText("ui.permanently-deleted-of-files-final-check", {0: (count), 1: (this.snapshot.entries.length)});
         });
-        // The directory cleanup and final read-only scan have succeeded.
         this.close();
-        new Notice(uiText("ui.obsidian-trash-emptied-files-permanently-deleted", {0: (result.removed)}),7000);
+        const resultMessage = result.remainingFolders
+          ? uiText("ui.obsidian-trash-files-deleted-empty-folders-remain", [result.removed, result.remainingFolders])
+          : uiText("ui.obsidian-trash-emptied-files-permanently-deleted", [result.removed]);
+        new Notice(resultMessage,7000);
       } else {
         await vtnPermanentlyDeleteTrashFile(this.app,this.options.entry);
         this.close();
