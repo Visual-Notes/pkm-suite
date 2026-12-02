@@ -5040,23 +5040,25 @@ function lmsRenderedCalloutOrRuleClickGuard(event) {
 }
 
 function parseLmsCalloutMarker(text) {
-  const match = String(text ?? '').match(/^\s*>\s*\[!(INFO|WARNING|NOTE|LMS-GRID|LMS-WEB|LMS-FILE)(?:\|cols-([1-8])(?:-ratio-(1x1|3x4|3x2|2x3|16x9|original))?(?:-border-(off-)?([0-9a-f]{6}))?)?\](?:\s+(.*?))?\s*$/i);
-  if (!match || (match[2] && match[1].toUpperCase() !== 'LMS-GRID')) return null;
-  return {
-    type: match[1].toUpperCase(),
-    columns: match[2] ? Number(match[2]) : null,
-    aspectRatio: match[3] ? (match[3] === 'original' ? 'original' : match[3].replace('x', ':')) : '4:3',
-    borderEnabled: !!match[5] && !match[4],
-    borderColor: match[5] ? '#' + match[5].toLowerCase() : '#cccccc',
-    title: match[6] || ''
+  const match = /^([ \t]*>[ \t]*\[!)([\w-]+)(?:\|([^\]\r\n]*))?\]([-+])?(?:[ \t]+(.*?))?[ \t]*$/.exec(String(text ?? ''));
+  if (!match) return null;
+  const type = match[2].toUpperCase();
+  const marker = {
+    type, title: match[5] || '', offset: match[1].length, length: match[2].length,
+    columns: null, aspectRatio: '4:3', borderEnabled: false, borderColor: '#cccccc'
   };
-}
-
-// Recognize Obsidian's other callout types for editing without changing
-// which structured callouts LMS treats as movable containers.
-function lmsEditableCalloutMarker(text) {
-  const match = /^([ \t]*>[ \t]*\[!)([\w-]+)(?:\|[^\]\r\n]*)?\][-+]?(?:[ \t]+.*)?$/i.exec(text);
-  return match ? {type:match[2].toUpperCase(), offset:match[1].length, length:match[2].length} : null;
+  if (!type.startsWith('LMS-')) return marker;
+  if (match[4]) return null; // Managed cards do not fold.
+  if (type === 'LMS-WEB' || type === 'LMS-FILE') return match[3] === undefined ? marker : null;
+  if (type !== 'LMS-GRID') return null;
+  if (match[3] === undefined) return marker;
+  const grid = /^cols-([1-8])(?:-ratio-(1x1|3x4|3x2|2x3|16x9|original))?(?:-border-(off-)?([0-9a-f]{6}))?$/i.exec(match[3]);
+  if (!grid) return null;
+  marker.columns = Number(grid[1]);
+  if (grid[2]) marker.aspectRatio = grid[2].toLowerCase().replace('x', ':');
+  marker.borderEnabled = !!grid[4] && !grid[3];
+  if (grid[4]) marker.borderColor = '#' + grid[4].toLowerCase();
+  return marker;
 }
 
 const lmsCalloutTypes = [
@@ -5089,7 +5091,7 @@ function lmsGridBordersRendered(root) {
   }
 }
 
-function calloutLineInfo(view, lineNumber, parseMarker = parseLmsCalloutMarker) {
+function calloutLineInfo(view, lineNumber) {
   const doc = view.state.doc;
   if (lineNumber < 1 || lineNumber > doc.lines) return null;
 
@@ -5098,7 +5100,7 @@ function calloutLineInfo(view, lineNumber, parseMarker = parseLmsCalloutMarker) 
 
   for (let n = lineNumber; n >= 1; n--) {
     const text = doc.line(n).text;
-    const parsed = parseMarker(text);
+    const parsed = parseLmsCalloutMarker(text);
     if (parsed) {
       markerLine = n;
       marker = parsed;
@@ -8163,7 +8165,7 @@ function trailingQuotedEmptyLines(view, info) {
 // first callout in the document. Using an unconditional ordinal match breaks
 // child-hover, selection and the inside-empty drop target simultaneously.
 // Never fabricate a source mapping when the visible widgets are ambiguous.
-function lmsCalloutPairs(view, parseMarker = parseLmsCalloutMarker) {
+function lmsCalloutPairs(view) {
   const doc = view.state.doc;
   const root = view.dom;
   if (!root) return [];
@@ -8172,8 +8174,8 @@ function lmsCalloutPairs(view, parseMarker = parseLmsCalloutMarker) {
   if (!callouts.length) return [];
   const infos = [];
   for (let n = 1; n <= doc.lines; n++) {
-    if (!parseMarker(doc.line(n).text)) continue;
-    const info = calloutLineInfo(view, n, parseMarker);
+    if (!parseLmsCalloutMarker(doc.line(n).text)) continue;
+    const info = calloutLineInfo(view, n);
     if (!info) continue;
     infos.push(info);
     n = Math.max(n, info.last);
@@ -8200,7 +8202,7 @@ function lmsCalloutPairs(view, parseMarker = parseLmsCalloutMarker) {
       try {
         const pos = view.posAtDOM(node, 0);
         if (!Number.isInteger(pos) || pos < 0 || pos > doc.length) continue;
-        const info = calloutLineInfo(view, doc.lineAt(pos).number, parseMarker);
+        const info = calloutLineInfo(view, doc.lineAt(pos).number);
         if (!info || !sameType(el, info) || claimed.has(info.first)) continue;
         pairs.set(el, {el, info});
         claimed.add(info.first);
@@ -8232,7 +8234,7 @@ function lmsOrdinaryCalloutAtY(view, y) {
     return rect.width > 0 && y >= rect.top && y < rect.bottom;
   });
   if (hit) {
-    return lmsCalloutPairs(view, lmsEditableCalloutMarker).find(({el,info}) => {
+    return lmsCalloutPairs(view).find(({el,info}) => {
       const rect = el.getBoundingClientRect();
       return !info.type.startsWith('LMS-') && rect.width > 0 && y >= rect.top && y < rect.bottom;
     })?.info ?? null;
@@ -8242,7 +8244,7 @@ function lmsOrdinaryCalloutAtY(view, y) {
     const rect = row.getBoundingClientRect();
     if (y < rect.top || y >= rect.bottom) continue;
     const line = view.state.doc.lineAt(view.posAtDOM(row, 0)).number;
-    const info = calloutLineInfo(view, line, lmsEditableCalloutMarker);
+    const info = calloutLineInfo(view, line);
     if (info && !info.type.startsWith('LMS-')) return info;
   }
   return null;
@@ -11925,7 +11927,7 @@ const editorExtension = [
           !el.dataset.callout?.startsWith('lms-') &&
           !event.target.closest('.callout-fold,.edit-block-button,.internal-embed') &&
           !(el.classList.contains('is-collapsible') && event.target.closest('.callout-title'))) {
-        const pair = lmsCalloutPairs(this.view,lmsEditableCalloutMarker).find(pair=>pair.el===el);
+        const pair = lmsCalloutPairs(this.view).find(pair=>pair.el===el);
         if (pair) {
           const hit = calloutChildLineAtY(this.view,event.clientY);
           const targetLine = typeof hit === 'number' ? hit : hit?.line;
@@ -15666,7 +15668,7 @@ const editorExtension = [
         }));
       const types = lmsCreateSubmenu(uiText("ui.callout-type"),'panel-top');
       const marker = menuDocument.line(editableCallout.first);
-      const source = lmsEditableCalloutMarker(marker.text);
+      const source = parseLmsCalloutMarker(marker.text);
       for (const [type,icon,...aliases] of lmsCalloutTypes) {
         const current = [type,...aliases].includes(source.type.toLowerCase());
         types.addItem(item=>item.setTitle(uiText('callout.type.'+type)).setIcon(icon).setChecked(current)
