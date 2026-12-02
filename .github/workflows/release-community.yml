@@ -1,5 +1,6 @@
 name: Publish PKM Suite 0.2.82
 on:
+  workflow_dispatch:
   push:
     branches: [release-community-0.2.82]
     paths: [.github/workflows/release-community.yml]
