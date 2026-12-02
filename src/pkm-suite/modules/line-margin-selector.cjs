@@ -6810,6 +6810,35 @@ function duplicateLmsBlocksChange(view, lineRanges) {
   return { from: insertAt, to: insertAt, insert, cursor };
 }
 
+const LMS_DASH_RULE = /^ {0,3}-{3,}[ \t]*$/;
+
+function lmsRetainDashRuleSeparator(tr) {
+  const state = tr.startState;
+  if (!lmsMayNormalizeTransaction(tr) || !tr.isUserEvent('input') ||
+      !lmsLivePreviewState(state) || state.selection.ranges.length !== 1 ||
+      !state.selection.main.empty) return tr;
+  const { doc } = state;
+  const separator = doc.lineAt(state.selection.main.head);
+  if (separator.number === doc.lines || separator.text.trim()) return tr;
+  const rule = doc.line(separator.number + 1);
+  if (!LMS_DASH_RULE.test(rule.text) ||
+      !lmsRequiredOuterSeparatorPositions(doc).includes(separator.from)) return tr;
+
+  let local = true;
+  tr.changes.iterChanges((from, to) => {
+    if (from < separator.from || to > separator.to) local = false;
+  });
+  if (!local) return tr;
+  const mappedRule = tr.newDoc.lineAt(tr.changes.mapPos(rule.from, 1));
+  if (mappedRule.text !== rule.text || mappedRule.number === 1 ||
+      !tr.newDoc.line(mappedRule.number - 1).text.trim()) return tr;
+
+  // Preserve the typed text, then restore the blank before Markdown can
+  // interpret the original rule as a Setext underline.
+  const blank = ChangeSet.of({ from: mappedRule.from, insert: '\n' }, tr.newDoc.length);
+  return [tr, { changes: blank, selection: tr.newSelection.map(blank, -1), sequential: true }];
+}
+
 function lmsDashRuleMovePadding(before, leadingBreaks) {
   // At offset zero one blank also keeps the rule out of YAML frontmatter.
   if (!before) return leadingBreaks ? '' : '\n';
@@ -6978,7 +7007,7 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
   };
 
   const isDashRule = source => source.kind === 'horizontal-rule' && !source.callout &&
-    /^ {0,3}-{3,}[ \t]*$/.test(doc.line(source.first).text);
+    LMS_DASH_RULE.test(doc.line(source.first).text);
   // An unspaced run of hyphens immediately below text can be a Setext
   // underline. Do not detach it from its heading as a standalone rule.
   if (sources.some(source => {
@@ -7577,11 +7606,12 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
     insert: source.kind === 'empty' && retainedSeparators.has(source.first) ? '>\n' : ''
   }));
   if (redundantSourceSeparator) changes.push(redundantSourceSeparator);
-  changes.push({
+  const insertion = {
     from: insertAt,
     to: replaceEmptyCalloutPlaceholderTo ?? insertAt,
     insert: text
-  });
+  };
+  changes.push(insertion);
   // Preserve the cursor's effective inserted-text offset when a mandatory
   // separator is retained before the destination (same effect as its original
   // source removal being shorter by the retained `>\n`).
@@ -7702,17 +7732,24 @@ function moveTextRanges(view, sources, insertAt, destinationBlock = null, destin
     return true;
   }
 
-  if (parkCursorAfterMove) {
-    const insertion = changes[changes.length - 1];
+  changes.sort((a, b) => a.from - b.from || a.to - b.to);
+  if (firstIsDashRule) {
+    // The first blank after the moved block is structural. Put the caret
+    // on a separate editable line, reusing blank lines at the destination.
+    const preview = ChangeSet.of(changes, doc.length).apply(doc);
+    const last = preview.lineAt(newFrom + text.trimEnd().length).number;
+    let following = last + 1;
+    while (following <= preview.lines && !preview.line(following).text.trim()) following++;
+    const nextIsDashRule = following <= preview.lines && LMS_DASH_RULE.test(preview.line(following).text);
+    const blankCount = following - last - 1;
+    const required = nextIsDashRule ? 3 : 2;
+    insertion.insert += '\n'.repeat(Math.max(0, required - blankCount));
+    const result = ChangeSet.of(changes, doc.length).apply(doc);
+    parkCursorOutsideAt = result.line(last + 2).from;
+  } else if (parkCursorAfterMove) {
     insertion.insert += '\n';
     newFrom += text.length;
-  } else if (firstIsDashRule) {
-    // Prefer the separator already at the destination, if present.
-    if (text.startsWith('\n')) newFrom += text.match(/^\n*/)[0].length - 1;
-    else if (newFrom > 0) newFrom--;
   }
-
-  changes.sort((a, b) => a.from - b.from || a.to - b.to);
 
   // 0.18.143: A quoted empty line moved WITHIN its existing callout must
   // not leave the editor cursor on the moved `>` source line. That would
@@ -10749,6 +10786,7 @@ const editorExtension = [
   // putting the caret into a rendered media source even for native arrows.
   Prec.highest(EditorState.transactionFilter.of(lmsRenderedMediaTransaction)),
   Prec.highest(EditorState.transactionFilter.of(lmsHeadingBackspaceTransaction)),
+  Prec.highest(EditorState.transactionFilter.of(lmsRetainDashRuleSeparator)),
   lmsRequiredOuterSeparatorField,
   // Erlaubt mehrere voneinander getrennte Auswahlbereiche. Das ist die
   // technische Voraussetzung für Command-Klick auf mehrere einzelne Zeilen.
