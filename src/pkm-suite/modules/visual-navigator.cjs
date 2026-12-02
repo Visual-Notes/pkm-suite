@@ -3730,15 +3730,16 @@ class NotePicker extends Modal {
     for(const [linked,label]of [[false,uiText("ui.select-notes")],[true,uiText("ui.managing-links")]]){
       const button=el('button','',label);button.type='button';button.onclick=()=>{if(this.sourceSaving)return;this.linked=linked;this.render();};tabs.append(button);this.tabButtons.set(linked,button);
     }
-    this.search=el('input','ovn-picker-search');this.search.type='search';this.search.placeholder=uiText("ui.search-for-titles-or-paths-across-the");this.search.setAttribute('aria-label',uiText("ui.search-notes"));
+    this.search=el('input','ovn-picker-search');this.search.type='search';this.search.placeholder=uiText("ui.search-for-titles-or-paths-across-the");
+    const searchField = el('label','ovn-picker-search-field');
+    searchField.append(el('span','ovn-sr-only',uiText("ui.search-notes")),this.search);
     this.search.oninput=()=>{this.query=this.search.value;this.limit=100;this.render();};
     this.breadcrumb=el('div','ovn-picker-breadcrumb');this.list=el('div','ovn-picker-list');
-    this.list.setAttribute('role','group');this.list.setAttribute('aria-label',uiText("ui.notes-and-folders"));
     this.error=el('p','ovn-form-error');this.error.setAttribute('role','alert');
     const footer=el('div','ovn-modal-actions');this.count=el('span','ovn-picker-count');this.count.setAttribute('role','status');
     const cancel=el('button','',uiText("dialog.close"));cancel.type='button';cancel.onclick=()=>this.close();
     this.save=el('button','mod-cta',uiText("ui.linking-selection"));this.save.type='button';this.save.onclick=()=>this.linkSelection();
-    footer.append(this.count,cancel,this.save);this.contentEl.append(tabs,this.search,this.breadcrumb,this.list,this.error,footer);this.render();
+    footer.append(this.count,cancel,this.save);this.contentEl.append(tabs,searchField,this.breadcrumb,this.list,this.error,footer);this.render();
   }
   render() {
     this.list.replaceChildren();this.breadcrumb.replaceChildren();
@@ -3754,7 +3755,7 @@ class NotePicker extends Modal {
       this.breadcrumb.textContent=uiText("ui.linkages-in")+collection.name+'“';
       for(const path of collection.source.paths.filter(path=>!q||path.toLocaleLowerCase('de').includes(q))){
         const row=el('div','ovn-picker-row');const label=el('span','ovn-picker-file');label.append(el('strong','',path.split('/').pop().replace(/\.md$/i,'')),el('small','ovn-suggestion-path',path));
-        const remove=el('button','',uiText("ui.removal"));remove.type='button';remove.setAttribute('aria-label',uiText("ui.remove-linkage")+path);remove.disabled=this.sourceSaving;
+        const remove=el('button','',uiText("ui.removal"));remove.type='button';remove.append(el('span','ovn-sr-only',' '+path));remove.disabled=this.sourceSaving;
         remove.onclick=async()=>{if(await vnSaveCollectionSource(this,store=>{if(!store.removeNotes(this.collectionId,[path]))throw Error(uiText("ui.linkage-no-longer-exists"));})){this.selected.delete(path);this.render();}};
         row.append(label,remove);this.list.append(row);
       }
@@ -3776,7 +3777,7 @@ class NotePicker extends Modal {
     }
     const matching=files.filter(file=>q?file.path.toLocaleLowerCase('de').includes(q):file.path.startsWith(prefix)&&!file.path.slice(prefix.length).includes('/'));
     for(const file of matching.slice(0,this.limit)){
-      const row=el('label','ovn-picker-row'),check=el('input');check.type='checkbox';check.checked=this.selected.has(file.path);check.disabled=assigned.has(file.path)||this.sourceSaving;check.setAttribute('aria-label',uiText("ui.select-note")+file.path);
+      const row=el('label','ovn-picker-row'),check=el('input');check.type='checkbox';check.checked=this.selected.has(file.path);check.disabled=assigned.has(file.path)||this.sourceSaving;
       const label=el('span','ovn-picker-file');label.append(el('strong','',file.basename),el('small','ovn-suggestion-path',file.path));if(assigned.has(file.path))label.append(el('small','',uiText("ui.already-linked")));
       check.onchange=()=>{if(check.checked)this.selected.add(file.path);else this.selected.delete(file.path);this.count.textContent=this.selected.size+uiText("ui.selected");this.save.disabled=!this.selected.size;};row.append(check,label);this.list.append(row);
     }
@@ -5440,6 +5441,7 @@ class FolderSourcesModal extends Modal {
       const close=el('button','',uiText("dialog.close"));close.type='button';close.onclick=()=>this.close();this.contentEl.append(close);return;
     }
     this.contentEl.append(el('h3','',uiText("ui.folders-for-this-collection")));
+    this.contentEl.append(el('div','ovn-field-label ovn-collection-summary-heading',uiText("ui.collection-heading")));
     const collectionSummary = el('div','ovn-source-list');
     const collectionRow = el('div','ovn-source-row ovn-current-collection');
     const collectionName = el('div','ovn-source-details');
@@ -5610,12 +5612,15 @@ class CollectionFolderCreationModal extends Modal {
     const root = el('option', '', uiText('ui.root-vault-label'));
     root.value = '';
     parent.append(root);
-    if (this.selectedPath) {
-      const selection = el('option', '', this.selectedPath);
-      selection.value = this.selectedPath;
-      parent.append(selection);
-      parent.value = this.selectedPath;
+    const folders = this.app.vault.getAllLoadedFiles().filter(file=>file instanceof TFolder && file.parent);
+    folders.sort((a,b)=>a.path.localeCompare(b.path,getLanguage?.(),{numeric:true}));
+    for (const folder of folders) {
+      const option = el('option','',folder.path);
+      option.value = folder.path;
+      parent.append(option);
     }
+    if (folders.some(folder=>folder.path===this.selectedPath)) parent.value = this.selectedPath;
+    parent.disabled = !folders.length;
     location.append(parent);
     const error = el('p', 'ovn-form-error');
     error.setAttribute('role', 'alert');

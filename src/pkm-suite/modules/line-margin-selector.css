@@ -507,6 +507,11 @@
   height: 32px;
 }
 
+.markdown-source-view.is-live-preview
+  .callout[data-callout]:not([data-callout^="lms-"]) > .callout-content {
+  cursor: text;
+}
+
 /* Rendered empty ordinary callout: interactive CSS-only invitation. It does
  * not create a Markdown row or alter Obsidian's widget DOM. LMS inserts one
  * real quoted content row only when the user clicks the invitation. */

@@ -4972,12 +4972,7 @@ function lmsGridBlankClickGuard(event) {
   event.stopImmediatePropagation();
 }
 
-// 0.19.158: Keep rendered ordinary callouts and horizontal rules in Live
-// Preview when their visible surface is clicked. The existing LMS left-margin
-// selection/drag still operates OUTSIDE these elements. Do not intercept Source
-// Mode, right-clicks, modifier gestures or genuine interactive controls.
-// Capture pointerdown/mousedown BEFORE CodeMirror converts a rendered widget
-// back to Markdown; cancelling click alone is too late.
+// Keep horizontal rules and managed Weblink cards rendered on click.
 function lmsRenderedCalloutOrRuleClickGuard(event) {
   if (event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey ||
       event.shiftKey || !(event.target instanceof Element)) return;
@@ -5005,18 +5000,7 @@ function lmsRenderedCalloutOrRuleClickGuard(event) {
       event.stopImmediatePropagation();
       return;
     }
-    // Existing gallery and file-card click/drag behavior is unchanged.
-    if (['lms-grid', 'lms-file'].includes(kind)) return;
-    const explicitControl = target.closest(
-      'a, button, input, textarea, select, [role="button"], .edit-block-button, .callout-fold, [contenteditable="true"]');
-    // CodeMirror's OUTER contenteditable ancestor must not count as a control.
-    // An actual control within the callout, including explicit edit/fold, works.
-    if (explicitControl && callout.contains(explicitControl)) return;
-    // Obsidian toggles collapsible callouts by clicking the complete title.
-    if (callout.classList.contains('is-collapsible') &&
-        target.closest('.callout-title')) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
+    // Ordinary callouts enter editing in the view's own mousedown handler.
     return;
   }
 
@@ -5068,6 +5052,21 @@ function parseLmsCalloutMarker(text) {
   };
 }
 
+// Recognize Obsidian's other callout types for editing without changing
+// which structured callouts LMS treats as movable containers.
+function lmsEditableCalloutMarker(text) {
+  const match = /^([ \t]*>[ \t]*\[!)([\w-]+)(?:\|[^\]\r\n]*)?\][-+]?(?:[ \t]+.*)?$/i.exec(text);
+  return match ? {type:match[2].toUpperCase(), offset:match[1].length, length:match[2].length} : null;
+}
+
+const lmsCalloutTypes = [
+  ['note','pencil'], ['abstract','clipboard-list','summary','tldr'], ['info','info'],
+  ['todo','check-circle-2'], ['tip','flame','hint','important'],
+  ['success','check','check','done'], ['question','help-circle','help','faq'],
+  ['warning','alert-triangle','caution','attention'], ['failure','x','fail','missing'],
+  ['danger','zap','error'], ['bug','bug'], ['example','list'], ['quote','quote','cite']
+];
+
 // Reading postprocessor and the existing Live Preview render pass share this
 // idempotent annotation. Arbitrary Markdown/CSS never becomes a style value.
 function lmsGridBordersRendered(root) {
@@ -5090,7 +5089,7 @@ function lmsGridBordersRendered(root) {
   }
 }
 
-function calloutLineInfo(view, lineNumber) {
+function calloutLineInfo(view, lineNumber, parseMarker = parseLmsCalloutMarker) {
   const doc = view.state.doc;
   if (lineNumber < 1 || lineNumber > doc.lines) return null;
 
@@ -5099,7 +5098,7 @@ function calloutLineInfo(view, lineNumber) {
 
   for (let n = lineNumber; n >= 1; n--) {
     const text = doc.line(n).text;
-    const parsed = parseLmsCalloutMarker(text);
+    const parsed = parseMarker(text);
     if (parsed) {
       markerLine = n;
       marker = parsed;
@@ -5166,8 +5165,8 @@ function selectedCalloutContainerMarker(view, selectedRanges, selectedTarget) {
 // so blocked every click-to-continue handler in 0.19.32. Only nested editable
 // controls and genuine interactive elements are excluded.
 function lmsCalloutClickIsInteractiveTarget(target, contentDOM) {
-  if (!(target instanceof Element)) return true;
-  if (target.closest('a, button, input, textarea')) return true;
+  if (target?.nodeType !== 1) return true;
+  if (target.closest('a, button, input, textarea, select, [role="button"]')) return true;
   const editable = target.closest('[contenteditable="true"]');
   return Boolean(editable && editable !== contentDOM);
 }
@@ -8164,17 +8163,17 @@ function trailingQuotedEmptyLines(view, info) {
 // first callout in the document. Using an unconditional ordinal match breaks
 // child-hover, selection and the inside-empty drop target simultaneously.
 // Never fabricate a source mapping when the visible widgets are ambiguous.
-function lmsCalloutPairs(view) {
+function lmsCalloutPairs(view, parseMarker = parseLmsCalloutMarker) {
   const doc = view.state.doc;
   const root = view.dom;
   if (!root) return [];
   const callouts = Array.from(root.querySelectorAll('.callout'))
-    .filter(el => el instanceof Element && !el.parentElement?.closest('.callout'));
+    .filter(el => !el.parentElement?.closest('.callout, .markdown-embed'));
   if (!callouts.length) return [];
   const infos = [];
   for (let n = 1; n <= doc.lines; n++) {
-    if (!parseLmsCalloutMarker(doc.line(n).text)) continue;
-    const info = calloutLineInfo(view, n);
+    if (!parseMarker(doc.line(n).text)) continue;
+    const info = calloutLineInfo(view, n, parseMarker);
     if (!info) continue;
     infos.push(info);
     n = Math.max(n, info.last);
@@ -8201,7 +8200,7 @@ function lmsCalloutPairs(view) {
       try {
         const pos = view.posAtDOM(node, 0);
         if (!Number.isInteger(pos) || pos < 0 || pos > doc.length) continue;
-        const info = calloutLineInfo(view, doc.lineAt(pos).number);
+        const info = calloutLineInfo(view, doc.lineAt(pos).number, parseMarker);
         if (!info || !sameType(el, info) || claimed.has(info.first)) continue;
         pairs.set(el, {el, info});
         claimed.add(info.first);
@@ -8224,6 +8223,29 @@ function lmsCalloutPairs(view) {
     }
   }
   return callouts.map(el => pairs.get(el)).filter(Boolean);
+}
+
+function lmsOrdinaryCalloutAtY(view, y) {
+  const selector = '.callout[data-callout]:not([data-callout^="lms-"])';
+  const hit = [...view.dom.querySelectorAll(selector)].some(el => {
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && y >= rect.top && y < rect.bottom;
+  });
+  if (hit) {
+    return lmsCalloutPairs(view, lmsEditableCalloutMarker).find(({el,info}) => {
+      const rect = el.getBoundingClientRect();
+      return !info.type.startsWith('LMS-') && rect.width > 0 && y >= rect.top && y < rect.bottom;
+    })?.info ?? null;
+  }
+  // Live Preview displays raw quote rows while this callout is being edited.
+  for (const row of view.contentDOM.querySelectorAll('.cm-line.HyperMD-quote')) {
+    const rect = row.getBoundingClientRect();
+    if (y < rect.top || y >= rect.bottom) continue;
+    const line = view.state.doc.lineAt(view.posAtDOM(row, 0)).number;
+    const info = calloutLineInfo(view, line, lmsEditableCalloutMarker);
+    if (info && !info.type.startsWith('LMS-')) return info;
+  }
+  return null;
 }
 
 function syncCalloutTrailingEmptyVisuals(view) {
@@ -11161,6 +11183,8 @@ const editorExtension = [
     this.onPaste = this.onPaste.bind(this);
     this.onBeforeInput = this.onBeforeInput.bind(this);
     this.onDocumentMouseDown = this.onDocumentMouseDown.bind(this);
+    this.onOrdinaryCalloutMouseDown = this.onOrdinaryCalloutMouseDown.bind(this);
+    this.onOrdinaryCalloutClick = this.onOrdinaryCalloutClick.bind(this);
     this.onGalleryContextMenu = this.onGalleryContextMenu.bind(this);
     this.onGalleryImageClick = this.onGalleryImageClick.bind(this);
     this.onGalleryImageMouseDown = this.onGalleryImageMouseDown.bind(this);
@@ -11262,6 +11286,8 @@ const editorExtension = [
     document.addEventListener('mousedown', this.onStandaloneImageModifierMouseDown, true);
     document.addEventListener('mousedown', this.onGalleryImageMouseDown, true);
     document.addEventListener("mousedown", this.onDocumentMouseDown, true);
+    this.view.dom.addEventListener("mousedown", this.onOrdinaryCalloutMouseDown, true);
+    this.view.dom.addEventListener("click", this.onOrdinaryCalloutClick, true);
     this.view.contentDOM.addEventListener('contextmenu', this.onGalleryContextMenu, true);
     this.view.contentDOM.addEventListener('contextmenu', this.onStandaloneImageContextMenu, true);
     this.view.contentDOM.addEventListener('click', this.onGalleryImageClick, true);
@@ -11870,6 +11896,58 @@ const editorExtension = [
     this.clearMarginSelection();
   }
 
+  editOrdinaryCallout(info, targetLine = info.contentFirst) {
+    if (!this.isLivePreview() || this.view.state.readOnly) return;
+    const doc = this.view.state.doc;
+    const line = doc.line(Math.min(info.last, Math.max(info.contentFirst, targetLine)));
+    const empty = info.first === info.last;
+    const insert = empty && info.last < doc.lines && doc.line(info.last + 1).text.trim()
+      ? '\n> \n' : '\n> ';
+    this.clearMarginSelection();
+    this.dispatchSelection({
+      ...(empty ? {changes:{from:line.to,insert}} : {}),
+      selection:{anchor:empty ? line.to + 3 : line.from + (/^[ \t]*>[ \t]?/.exec(line.text)?.[0].length ?? 0)},
+      scrollIntoView:true,
+      userEvent:empty ? 'input.lms-empty-callout-edit' : 'select'
+    });
+    this.view.focus();
+  }
+
+  onOrdinaryCalloutMouseDown(event) {
+    this.calloutClick = null;
+    if (this.isLivePreview() && event.button === 0 && event.detail === 1 && !event.metaKey &&
+        !event.ctrlKey && !event.altKey && !event.shiftKey &&
+        !this.view.state.readOnly && !this.contextMenuOpen &&
+        !this.insideOverlay(event.clientX,event.clientY) &&
+        !lmsCalloutClickIsInteractiveTarget(event.target,this.view.contentDOM)) {
+      const el = event.target.closest('.callout');
+      if (el && this.view.dom.contains(el) &&
+          !el.dataset.callout?.startsWith('lms-') &&
+          !event.target.closest('.callout-fold,.edit-block-button,.internal-embed') &&
+          !(el.classList.contains('is-collapsible') && event.target.closest('.callout-title'))) {
+        const pair = lmsCalloutPairs(this.view,lmsEditableCalloutMarker).find(pair=>pair.el===el);
+        if (pair) {
+          const hit = calloutChildLineAtY(this.view,event.clientY);
+          const targetLine = typeof hit === 'number' ? hit : hit?.line;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          this.calloutClick = {el,info:pair.info,targetLine,doc:this.view.state.doc};
+          return;
+        }
+      }
+    }
+  }
+
+  onOrdinaryCalloutClick(event) {
+    const pending = this.calloutClick;
+    this.calloutClick = null;
+    if (!pending || event.button !== 0 || !pending.el.contains(event.target) ||
+        pending.doc !== this.view.state.doc) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    this.editOrdinaryCallout(pending.info,pending.targetLine);
+  }
+
   onDocumentMouseDown(event) {
     // Only the gutter owns block selection in Source Mode. A normal click
     // elsewhere hands the interaction back to the native editor.
@@ -11897,137 +11975,6 @@ const editorExtension = [
           event.stopPropagation();
         }
         return;
-      }
-    }
-    // The CSS-only invitation at the bottom of a marker-only callout is a
-    // user-initiated editing target. Do not handle clicks on the title itself,
-    // a different split editor, or a real content line. No timer or synthetic
-    // keyboard event is involved. The source marker is checked again before
-    // writing, so outdated DOM pairings cannot overwrite another block.
-    if (event.button === 0 && !event.metaKey && !event.ctrlKey &&
-        !event.altKey && !event.shiftKey && event.target instanceof Element) {
-      const emptyEl = event.target.closest('.callout.lms-callout-empty-editor');
-      if (emptyEl && this.view.dom.contains(emptyEl)) {
-        const title = emptyEl.querySelector('.callout-title');
-        const titleBottom = title?.getBoundingClientRect().bottom ??
-          emptyEl.getBoundingClientRect().top;
-        const rect = emptyEl.getBoundingClientRect();
-        if (event.clientY > titleBottom && event.clientY <= rect.bottom &&
-            event.clientX >= rect.left && event.clientX <= rect.right) {
-          const pair = lmsCalloutPairs(this.view).find(pair => pair.el === emptyEl);
-          const info = pair?.info;
-          const doc = this.view.state.doc;
-          if (info && info.first === info.last &&
-              (info.type === 'NOTE' || info.type === 'INFO' || info.type === 'WARNING')) {
-            const marker = doc.line(info.first);
-            if (parseLmsCalloutMarker(marker.text)?.type === info.type &&
-                calloutLineInfo(this.view, info.first)?.last === info.first) {
-              // Insertion at the marker's end preserves the existing outer
-              // blank. If a foreign note has no separator before following
-              // prose, add exactly one neutral boundary to prevent Markdown
-              // lazy continuation from swallowing that prose.
-              const hasFollowingContent = info.first < doc.lines &&
-                doc.line(info.first + 1).text.trim() !== '';
-              const insert = hasFollowingContent ? '\n> \n' : '\n> ';
-              event.preventDefault();
-              event.stopImmediatePropagation();
-              this.clearMarginSelection();
-              this.dispatchSelection({
-                changes: { from: marker.to, insert },
-                selection: { anchor: marker.to + 3 },
-                scrollIntoView: true,
-                userEvent: 'input.lms-empty-callout-edit'
-              });
-              this.view.focus();
-              return;
-            }
-          }
-        }
-      }
-    }
-    // 0.19.33: Entering a rendered ordinary callout for the FIRST time is an
-    // edit transition, not a request to select its raw Markdown. Resolve the
-    // clicked widget against its actual Markdown source (never by a guessed
-    // DOM ordinal). Subsequent clicks while editing the same callout remain
-    // native, so individual words can still be edited and selected.
-    if (event.button === 0 && event.detail === 1 && !event.metaKey &&
-        !event.ctrlKey && !event.altKey && !event.shiftKey &&
-        event.target instanceof Element &&
-        // A rendered callout widget may be mounted under view.dom but
-        // outside contentDOM. The same widget is already accepted by the
-        // marker-only invitation and by lmsCalloutPairs(view).
-        (this.view.contentDOM.contains(event.target) ||
-          (event.target.closest('.callout') && this.view.dom.contains(event.target))) &&
-        !this.insideOverlay(event.clientX, event.clientY) &&
-        !this.contextMenuOpen &&
-        !lmsCalloutClickIsInteractiveTarget(event.target, this.view.contentDOM)) {
-      const calloutEl = event.target.closest('.callout');
-      let markerLine = null;
-      const isFoldAction = Boolean(calloutEl && (
-        event.target.closest('.callout-fold') ||
-        (calloutEl.classList.contains('is-collapsible') &&
-          event.target.closest('.callout-title'))));
-      if (calloutEl && this.view.dom.contains(calloutEl) && !isFoldAction) {
-        const pair = lmsCalloutPairs(this.view).find(pair => pair.el === calloutEl);
-        if (pair && ['INFO', 'WARNING', 'NOTE'].includes(pair.info.type)) {
-          markerLine = pair.info.first;
-        }
-      } else if (this.marginSelectionActive) {
-        // A selected callout can already have switched to raw CodeMirror
-        // source. Resolve it by the exact selected source range, not by the
-        // now-missing rendered widget or the stale selectedHoverTarget.
-        const ranges = this.selectionLineRangesForLms();
-        if (ranges.length === 1) {
-          const [first, last] = ranges[0];
-          const info = calloutLineInfo(this.view, first);
-          if (info && info.first === first && info.last === last &&
-              ['INFO', 'WARNING', 'NOTE'].includes(info.type)) {
-            try {
-              const pos = this.view.posAtCoords({x:event.clientX, y:event.clientY});
-              const clicked = pos == null ? null : this.view.state.doc.lineAt(pos);
-              if (clicked && clicked.number >= info.first && clicked.number <= info.last) {
-                markerLine = info.first;
-              }
-            } catch (_) {}
-          }
-        }
-      }
-      if (markerLine != null) {
-        const selection = this.view.state.selection.main;
-        const caretInfo = calloutLineInfo(
-          this.view, this.view.state.doc.lineAt(selection.head).number);
-        // If the native caret is already editing this callout, do not hijack
-        // ordinary in-text clicks. An LMS block selection or a nonempty native
-        // source selection is instead resolved to a safe single caret.
-        // A stored CM caret inside a callout does NOT imply the clicked
-        // widget is already in source-edit mode. This is especially common
-        // after LMS created a `> ` row: the caret remains there while the
-        // callout itself is again rendered. Trust the clicked rendered widget
-        // over that stale caret; only raw-source clicks keep native editing.
-        const alreadyEditingHere = !calloutEl && !this.marginSelectionActive &&
-          selection.empty && this.view.hasFocus &&
-          caretInfo?.first === markerLine;
-        if (!alreadyEditingHere) {
-          const spec = lmsCalloutContinueSpec(this.view, markerLine);
-          if (spec) {
-            // 0.19.35: On the FIRST click into a rendered, filled Callout,
-            // CodeMirror's native mousedown can select/show the full Markdown
-            // source before a later mouseup correction runs. The correction
-            // may then never win the ensuing Live Preview update. Enter edit
-            // mode synchronously, like the already working empty-callout
-            // invitation: prevent native mousedown and set one safe caret.
-            // This first gesture is for entering the editor. Once the content
-            // is in source-edit mode, ordinary mouse positioning/selection is
-            // handed back to CodeMirror on subsequent gestures.
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            if (this.marginSelectionActive) this.clearMarginSelection();
-            try { window.getSelection()?.removeAllRanges(); } catch (_) {}
-            this.dispatchSelection(spec);
-            this.view.focus();
-            return;
-          }
-        }
       }
     }
     // Der Klick auf einen Menüeintrag unseres LMS-Kontextmenüs läuft ebenfalls
@@ -15706,6 +15653,32 @@ const editorExtension = [
       if (caretPosition != null) this.view.focus();
     };
 
+    const editableCallout = this.isLivePreview() && !this.view.state.readOnly && lmsOrdinaryCalloutAtY(this.view,event.clientY);
+    if (editableCallout) {
+      menu.addSeparator();
+      menu.addItem(item=>item.setTitle(uiText("ui.edit-callout")).setIcon('pencil')
+        .onClick(()=>{
+          // Wait for Obsidian's menu to restore its prior focus before
+          // positioning the insertion point in the callout.
+          this.view.dom.ownerDocument.defaultView.requestAnimationFrame(()=>{
+            if (!this.lmsViewDestroyed && menuSourceUnchanged()) this.editOrdinaryCallout(editableCallout);
+          });
+        }));
+      const types = lmsCreateSubmenu(uiText("ui.callout-type"),'panel-top');
+      const marker = menuDocument.line(editableCallout.first);
+      const source = lmsEditableCalloutMarker(marker.text);
+      for (const [type,icon,...aliases] of lmsCalloutTypes) {
+        const current = [type,...aliases].includes(source.type.toLowerCase());
+        types.addItem(item=>item.setTitle(uiText('callout.type.'+type)).setIcon(icon).setChecked(current)
+          .onClick(()=>{
+            if (current || !menuSourceUnchanged() || this.view.state.readOnly) return;
+            this.lmsGalleryApply({
+              from:marker.from+source.offset, to:marker.from+source.offset+source.length, insert:type
+            },'input.lms-callout-type');
+          }));
+      }
+    }
+
     const selectedContainerLine = selectedCalloutRanges.length === 1
       ? selectedCalloutContainerMarker(this.view,selectedCalloutRanges,calloutHoverTarget)
       : null;
@@ -18009,6 +17982,8 @@ const editorExtension = [
     document.removeEventListener('mousedown', this.onStandaloneImageModifierMouseDown, true);
     document.removeEventListener('mousedown', this.onGalleryImageMouseDown, true);
     document.removeEventListener("mousedown", this.onDocumentMouseDown, true);
+    this.view.dom.removeEventListener("mousedown", this.onOrdinaryCalloutMouseDown, true);
+    this.view.dom.removeEventListener("click", this.onOrdinaryCalloutClick, true);
     this.view.contentDOM.removeEventListener('contextmenu', this.onGalleryContextMenu, true);
     this.view.contentDOM.removeEventListener('contextmenu', this.onStandaloneImageContextMenu, true);
     this.view.contentDOM.removeEventListener('click', this.onGalleryImageClick, true);

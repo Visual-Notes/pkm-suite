@@ -9,7 +9,7 @@ const DEFAULTS=Object.freeze({
  desktopSmall:Object.freeze({ui:18,tree:18,heading:20,note:20,title:32,properties:16,table:20,width:900,headings:HEADING_DEFAULTS}),
  mobile:Object.freeze({ui:16,tree:17,heading:22,note:22,title:31,properties:16,table:18,width:1100,headings:HEADING_DEFAULTS}),
  responsive:Object.freeze({enabled:true,breakpoint:1500}),
- collapseNoteProperties:false,
+ collapseNoteProperties:true,
  additionalStyling:true,
  additionalStylingCss:null,
  additionalStylingDefaultCss:null
@@ -25,7 +25,8 @@ function normalizeAppearance(raw){
   result[profile].headings=headings;
  }
  result.responsive={enabled:raw?.responsive?.enabled!==false,breakpoint:bounded(raw?.responsive?.breakpoint,600,2800,1500)};
- result.collapseNoteProperties=raw?.collapseNoteProperties===true;
+ result.collapseNoteProperties=typeof raw?.collapseNoteProperties==='boolean'
+  ? raw.collapseNoteProperties : DEFAULTS.collapseNoteProperties;
  result.additionalStyling=typeof raw?.additionalStyling==='boolean'?raw.additionalStyling:DEFAULTS.additionalStyling;
  result.additionalStylingCss=typeof raw?.additionalStylingCss==='string'?raw.additionalStylingCss:null;
  result.additionalStylingDefaultCss=typeof raw?.additionalStylingDefaultCss==='string'?raw.additionalStylingDefaultCss:null;

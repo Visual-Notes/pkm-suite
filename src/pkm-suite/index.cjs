@@ -327,7 +327,8 @@ class PkmSuitePlugin extends Plugin{
  }
  applyNoteProperties(){
   if(this.stopping||!this.storage?.data)return;
-  const enabled=this.storage.data.preferences.appearance?.collapseNoteProperties===true;
+  const config=this.storage.data.preferences.appearance;
+  const enabled=typeof config?.collapseNoteProperties==='boolean' ? config.collapseNoteProperties : DEFAULTS.collapseNoteProperties;
   const views=new Set();
   if(enabled){
    this.app.workspace.iterateAllLeaves?.(leaf=>{if(leaf.view?.metadataEditor)views.add(leaf.view);});
