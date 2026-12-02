@@ -2335,6 +2335,56 @@ function lmsGridAction(view, markerLine, action, index = -1) {
 // Image-grid drag/drop operates on Markdown source, not thumbnail DOM. Images
 // never change physical attachment locations; captions stay with the embed.
 // A destination position is a slot BEFORE image N (0..number of images).
+function lmsGridDragOrigin(view, source) {
+  const origin = Number.isInteger(source.marker) ? lmsGridItems(view, source.marker) : null;
+  if (!origin || !Number.isInteger(source.index) || !origin.images[source.index]) return null;
+  const {images, info} = origin;
+  const retained = source.all ? [] : images.filter((_, index) => index !== source.index);
+  const doc = view.state.doc;
+  return {
+    info,
+    moved: source.all ? images : [images[source.index]],
+    change: {
+      from: doc.line(info.first).from,
+      to: doc.line(info.last).to,
+      insert: retained.length >= 2
+        ? lmsGridMarkdown(retained, info.columns, info.aspectRatio, info)
+        : retained[0] || ''
+    }
+  };
+}
+
+function lmsGridDragChange(view, source, destination) {
+  if (destination.position === undefined)
+    return lmsGridDragMoveChange(view, source, destination.marker, destination.slot);
+  if (source.kind !== 'grid') return null;
+  const origin = lmsGridDragOrigin(view, source);
+  if (!origin) return null;
+  const doc = view.state.doc;
+  const at = destination.position;
+  const removal = origin.change;
+  if ((at > removal.from && at < removal.to) ||
+      !lmsMoveChangesRespectFrontmatter(doc, [{from: at}, removal])) return null;
+  const grid = lmsGridMarkdown(origin.moved, origin.info.columns, origin.info.aspectRatio, origin.info);
+
+  // At a shared boundary replace the old range in one edit. Use the same
+  // blank lines as when inserting at a separate block boundary.
+  const touchesOrigin = at === removal.from || at === removal.to;
+  if (touchesOrigin && !removal.insert) return null;
+  const from = touchesOrigin ? removal.from : at;
+  const to = touchesOrigin ? removal.to : at;
+  const before = doc.sliceString(Math.max(0, from - 2), from);
+  const after = doc.sliceString(to, Math.min(doc.length, to + 2));
+  const beforeGap = !before || before.endsWith('\n\n') ? '' : before.endsWith('\n') ? '\n' : '\n\n';
+  const afterGap = !after || after.startsWith('\n\n') ? '' : after.startsWith('\n') ? '\n' : '\n\n';
+  let insert = grid;
+  if (touchesOrigin) insert = at === removal.from
+    ? grid + '\n\n' + removal.insert
+    : removal.insert + '\n\n' + grid;
+  const placement = {from, to, insert: beforeGap + insert + afterGap};
+  return touchesOrigin ? placement : {changes: [removal, placement].sort((a, b) => a.from - b.from)};
+}
+
 function lmsGridDragMoveChange(view, source, targetMarker, slot) {
   if (!source || !Number.isInteger(targetMarker)) return null;
   const doc = view.state.doc;
@@ -2342,10 +2392,10 @@ function lmsGridDragMoveChange(view, source, targetMarker, slot) {
   if (!destination || !Number.isInteger(slot) || slot < 0 || slot > destination.images.length) return null;
   const dest = destination.images.slice();
   if (source.kind === 'grid') {
-    if (!Number.isInteger(source.marker) || !Number.isInteger(source.index)) return null;
-    const origin = lmsGridItems(view, source.marker);
-    if (!origin || source.index < 0 || source.index >= origin.images.length) return null;
+    const origin = lmsGridDragOrigin(view, source);
+    if (!origin) return null;
     if (source.marker === targetMarker) {
+      if (source.all) return null;
       const at = source.index;
       const insert = slot > at ? slot - 1 : slot;
       if (insert === at) return null;
@@ -2354,16 +2404,9 @@ function lmsGridDragMoveChange(view, source, targetMarker, slot) {
       return {from:doc.line(destination.info.first).from, to:doc.line(destination.info.last).to,
         insert:lmsGridMarkdown(dest, destination.info.columns, destination.info.aspectRatio, destination.info)};
     }
-    const image = origin.images[source.index];
-    dest.splice(slot, 0, image);
-    const retained = origin.images.filter((_, i) => i !== source.index);
-    // Removing the penultimate image dissolves the 1-image raster, as the
-    // existing "Bild aus Raster lösen" command does. Never leave a phantom grid.
-    const sourceMarkdown = retained.length >= 2
-      ? lmsGridMarkdown(retained, origin.info.columns, origin.info.aspectRatio, origin.info)
-      : (retained[0] || '');
+    dest.splice(slot, 0, ...origin.moved);
     return {changes:[
-      {from:doc.line(origin.info.first).from, to:doc.line(origin.info.last).to, insert:sourceMarkdown},
+      origin.change,
       {from:doc.line(destination.info.first).from, to:doc.line(destination.info.last).to,
         insert:lmsGridMarkdown(dest, destination.info.columns, destination.info.aspectRatio, destination.info)}
     ].sort((a,b)=>a.from-b.from)};
@@ -2512,6 +2555,88 @@ function lmsGridDragDestination(view, target, x, y, markerAt = null) {
   return {marker, slot: best.index + (after ? 1 : 0),
     x: after ? best.rect.right : best.rect.left,
     y: best.rect.top, height:best.rect.height};
+}
+
+function lmsGridDragInternalDestination(view, source, target, x, y, reading = null) {
+  if (!(target instanceof Element) || !view.dom.contains(target) ||
+      target.closest('.markdown-embed,.metadata-container,.inline-title,button,input,textarea')) return null;
+  if (target.closest('.callout[data-callout="lms-grid"]'))
+    return lmsGridDragDestination(view, target, x, y, reading?.markerAt);
+  if (source.kind !== 'grid') return null;
+
+  const doc = view.state.doc;
+  const fm = lmsProtectedFrontmatter(doc);
+  let first, last, rect;
+  if (reading) {
+    let section = target.closest('.markdown-preview-section > div');
+    let info = section && reading.sectionInfo(section);
+    if (!section && target.matches('.markdown-preview-section')) {
+      // The visual gap between rendered blocks belongs to the section root.
+      // Use the nearest rendered edge with a verified Markdown location.
+      let distance = Infinity;
+      for (const child of target.children) {
+        const bounds = child.getBoundingClientRect();
+        const next = Math.max(bounds.top - y, y - bounds.bottom, 0);
+        if (!bounds.height || next >= distance) continue;
+        const candidate = reading.sectionInfo(child);
+        if (!candidate || candidate.lineStart < (fm?.lastLine ?? 0)) continue;
+        section = child;
+        info = candidate;
+        distance = next;
+      }
+    }
+    if (!info) return null;
+    first = info.lineStart + 1;
+    last = info.lineEnd + 1;
+    rect = section.getBoundingClientRect();
+  } else {
+    if (!view.scrollDOM.contains(target)) return null;
+    const point = view.posAtCoords({x, y}, false);
+    if (point == null) return null;
+    const line = doc.lineAt(point);
+    const block = markdownBlockRange(view, line.number);
+    if (!block) return null;
+    let list = lmsListGroupAtLine(view, line.number);
+    if (!list && !line.text.trim()) {
+      const previous = lmsListGroupAtLine(view, line.number - 1);
+      if (previous && previous === lmsListGroupAtLine(view, line.number + 1)) list = previous;
+    }
+    first = list?.first ?? block.callout?.first ?? block.first;
+    last = list?.last ?? block.callout?.last ?? block.last;
+    // Adjacent source lines can belong to a multiline paragraph, list, or
+    // Setext heading even when LMS exposes individual movable lines.
+    if (line.text.trim()) {
+      const bodyStart = (fm?.lastLine ?? 0) + 1;
+      while (first > bodyStart && doc.line(first - 1).text.trim()) first--;
+      while (last < doc.lines && doc.line(last + 1).text.trim()) last++;
+      // When a run borders a fenced block, anchor outside the complete fence.
+      first = markdownBlockRange(view, first)?.first ?? first;
+      last = markdownBlockRange(view, last)?.last ?? last;
+    }
+    const content = view.contentDOM.getBoundingClientRect();
+    const top = view.documentTop + view.lineBlockAt(doc.line(first).from).top;
+    const bottom = view.documentTop + view.lineBlockAt(doc.line(last).to).bottom;
+    rect = {left: content.left, width: content.width, top, bottom};
+  }
+  if (!Number.isInteger(first) || !Number.isInteger(last) || first < 1 || last > doc.lines ||
+      first > last || (fm && first <= fm.lastLine) || !rect.width) return null;
+  const after = y >= (rect.top + rect.bottom) / 2;
+  const edge = markdownBlockRange(view, after ? last : first);
+  if (after && edge?.kind === 'codeblock' &&
+      (edge.first === edge.last || !isClosingFence(doc.line(edge.last).text, fenceInfo(doc.line(edge.first).text)))) return null;
+  const position = after ? doc.line(last).to : doc.line(first).from;
+  return {position, x: rect.left, y: after ? rect.bottom : rect.top, width: rect.width};
+}
+
+function lmsDrawGridDragLine(marker, destination) {
+  const horizontal = destination.position !== undefined;
+  Object.assign(marker.style, {
+    display: 'block',
+    left: Math.round(destination.x - (horizontal ? 0 : 2)) + 'px',
+    top: Math.round(destination.y - (horizontal ? 2 : 0)) + 'px',
+    width: (horizontal ? Math.round(destination.width) : 4) + 'px',
+    height: (horizontal ? 4 : Math.round(destination.height)) + 'px'
+  });
 }
 
 // Find the *actual* source container of a rendered grid. CM6 can render the
@@ -3626,21 +3751,23 @@ function lmsInstallImageGridPointer(host, createContext) {
     if(gesture.cancelled)return;
     const dest=destination(event);hide();if(!dest)return;
     marker=doc.createElement('div');marker.className='lms-grid-drag-insert-line';marker.setAttribute('aria-hidden','true');
-    Object.assign(marker.style,{display:'block',left:Math.round(dest.x-2)+'px',top:Math.round(dest.y)+'px',height:Math.round(dest.height)+'px'});doc.body.append(marker);
+    lmsDrawGridDragLine(marker,dest);doc.body.append(marker);
   }
   function up(event){
     if(!gesture||event.pointerId!==gesture.id)return;
     const state=gesture;let change=null;
     if(state.moved&&!state.cancelled&&state.context.current()){
-      const dest=destination(event);if(dest)change=lmsGridDragMoveChange(state.context.view,state.context.source,dest.marker,dest.slot);
+      const dest=destination(event);
+      const source={...state.context.source,all:state.all||event.shiftKey};
+      if(dest)change=lmsGridDragChange(state.context.view,source,dest);
     }
     if(state.moved||state.cancelled){suppressClick();event.preventDefault();event.stopImmediatePropagation();}
     clear();if(change)Promise.resolve().then(()=>state.context.apply(change)).catch(error=>new Notice(uiText("ui.could-not-move-the-image")+error.message,8000));
   }
   function down(event){
-    if(dead||event.defaultPrevented||event.button!==0||event.pointerType==='touch'||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||!event.target?.closest?.('.image-embed')||event.target.closest('.image-resize-corner,.edit-block-button,button,a,.lms-grid-caption'))return;
-    const context=createContext(event);if(!context)return;
-    clear();gesture={context,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,cancelled:false};
+    if(dead||event.defaultPrevented||event.button!==0||event.pointerType==='touch'||event.altKey||event.ctrlKey||event.metaKey||!event.target?.closest?.('.image-embed')||event.target.closest('.image-resize-corner,.edit-block-button,button,a,.lms-grid-caption'))return;
+    const context=createContext(event);if(!context||(event.shiftKey&&context.source.kind!=='grid'))return;
+    clear();gesture={context,id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,cancelled:false,all:event.shiftKey};
     // Suppress compatibility mousedown: the old grid viewer otherwise opens
     // before a drag threshold can be reached. A simple click remains a click.
     event.preventDefault();event.stopImmediatePropagation();
@@ -3673,7 +3800,8 @@ function lmsReadingImageGridContext(app,note,element,context,owner,event) {
     if(matches.length!==1)return null;source={kind:'standalone',line:matches[0]};
   }
   const current=()=>!owner?.readingCoverDisposed&&root.isConnected&&element.isConnected&&note.path===path&&app.vault.getAbstractFileByPath(path)===note&&native.file===note&&native.getMode?.()==='preview'&&!native.dirty&&native.getViewData?.()===raw;
-  return{view,source,current,destination:(target,x,y)=>lmsGridDragDestination(view,target,x,y,markerAt),apply:async change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));await app.vault.process(note,text=>{if(text!==raw||!current())throw Error(uiText("ui.the-note-has-since-been-changed"));return view.state.update({changes:change.changes||change}).state.doc.toString();});}};
+  const reading={markerAt,sectionInfo:section=>context.getSectionInfo?.(section)};
+  return{view,source,current,destination:(target,x,y)=>lmsGridDragInternalDestination(view,source,target,x,y,reading),apply:async change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));await app.vault.process(note,text=>{if(text!==raw||!current())throw Error(uiText("ui.the-note-has-since-been-changed"));return view.state.update({changes:change.changes||change}).state.doc.toString();});}};
 }
 
 function lmsInstallReadingCoverMenu(app,element,context,owner) {
@@ -12316,7 +12444,7 @@ const editorExtension = [
     else{const line=this.lmsStandaloneImageLine(event);if(line==null)return null;source={kind:'standalone',line};}
     const doc=this.view.state.doc,note=lmsPluginApp&&lmsFileForEditor(lmsPluginApp,this.view),path=note?.path;if(!note)return null;
     const current=()=>!this.lmsViewDestroyed&&this.isLivePreview()&&!this.view.state.readOnly&&this.view.state.doc===doc&&note.path===path&&lmsFileForEditor(lmsPluginApp,this.view)===note&&lmsPluginApp.vault.getAbstractFileByPath(path)===note;
-    return{view:this.view,source,current,destination:(target,x,y)=>lmsGridDragDestination(this.view,target,x,y),apply:change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));this.lmsGalleryApply(change,'input.lms-image-grid-drag');}};
+    return{view:this.view,source,current,destination:(target,x,y)=>lmsGridDragInternalDestination(this.view,source,target,x,y),apply:change=>{if(!current())throw Error(uiText("ui.the-note-has-since-been-changed"));this.lmsGalleryApply(change,'input.lms-image-grid-drag');}};
   }
 
   onStandaloneImageDragStart(event) {
@@ -12329,7 +12457,7 @@ const editorExtension = [
         event.target.closest('.image-resize-corner,.edit-block-button,button,a,.lms-grid-caption')) return;
     const context=this.lmsPointerImageGridContext(event);if(!context)return;
     const note=lmsFileForEditor(lmsPluginApp,this.view);
-    this.gridDrag={source:context.source,doc:this.view.state.doc,note,notePath:note.path};
+    this.gridDrag={source:{...context.source,all:event.shiftKey},doc:this.view.state.doc,note,notePath:note.path};
     this.gridDragDrop=null;
     // No file/URL payload: this is a move of one existing Markdown reference,
     // never a second import of the same physical attachment.
@@ -12344,7 +12472,9 @@ const editorExtension = [
         this.view.state.doc !== this.gridDragHover.doc || !event.dataTransfer) {
       event.preventDefault(); return;
     }
-    this.gridDrag = this.gridDragHover;
+    const note=lmsFileForEditor(lmsPluginApp,this.view);
+    this.gridDrag = {...this.gridDragHover, note, notePath:note?.path,
+      source:{...this.gridDragHover.source,all:event.shiftKey}};
     this.gridDragDrop = null;
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('application/x-lms-grid-image', 'lms-grid-image');
@@ -12357,7 +12487,7 @@ const editorExtension = [
     const internal=Array.from(event.dataTransfer?.types||[]).includes('application/x-lms-grid-image');
     if(!this.gridDrag&&!internal)return;
     const dest=this.gridDrag&&this.view.state.doc===this.gridDrag.doc&&!this.view.state.readOnly&&this.isLivePreview()
-      ?lmsGridDragDestination(this.view,event.target,event.clientX,event.clientY):null;
+      ?lmsGridDragInternalDestination(this.view,this.gridDrag.source,event.target,event.clientX,event.clientY):null;
     // An internal image drag is never normal editor text/file input. Consume it even
     // over an invalid region so CM cannot insert a stray drag payload.
     event.preventDefault();
@@ -12371,10 +12501,7 @@ const editorExtension = [
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
     this.gridDragDrop = dest;
     if (this.gridDragLine.parentNode !== document.body) document.body.appendChild(this.gridDragLine);
-    this.gridDragLine.style.left = `${Math.round(dest.x - 2)}px`;
-    this.gridDragLine.style.top = `${Math.round(dest.y)}px`;
-    this.gridDragLine.style.height = `${Math.round(dest.height)}px`;
-    this.gridDragLine.style.display = 'block';
+    lmsDrawGridDragLine(this.gridDragLine,dest);
   }
 
   onGridDrop(event) {
@@ -12385,19 +12512,18 @@ const editorExtension = [
       return;
     }
     // Consume this internal payload even at an invalid destination; only a
-    // verified grid in the unchanged originating editor may move its source.
-    const dest = lmsGridDragDestination(this.view, event.target,
-      event.clientX, event.clientY);
+    // verified destination in the unchanged originating editor may move it.
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!dest || this.view.state.doc !== this.gridDrag.doc || this.view.state.readOnly ||
+    if (this.view.state.doc !== this.gridDrag.doc || this.view.state.readOnly ||
         !this.isLivePreview() || (this.gridDrag.note &&
           (lmsFileForEditor(lmsPluginApp,this.view)!==this.gridDrag.note ||
            this.gridDrag.note.path!==this.gridDrag.notePath))) {
       this.clearGridDrag(); return;
     }
-    const change = lmsGridDragMoveChange(this.view, this.gridDrag.source,
-      dest.marker, dest.slot);
+    const source={...this.gridDrag.source,all:this.gridDrag.source.all||event.shiftKey};
+    const dest=lmsGridDragInternalDestination(this.view,source,event.target,event.clientX,event.clientY);
+    const change=dest&&lmsGridDragChange(this.view,source,dest);
     this.clearGridDrag();
     if (change) this.lmsGalleryApply(change, 'input.lms-image-grid-drag');
   }
@@ -12427,10 +12553,7 @@ const editorExtension = [
     this.hideExternalImageDropMarker();
     if (this.gridDragLine.parentNode !== document.body)
       document.body.appendChild(this.gridDragLine);
-    this.gridDragLine.style.left = `${Math.round(dest.x - 2)}px`;
-    this.gridDragLine.style.top = `${Math.round(dest.y)}px`;
-    this.gridDragLine.style.height = `${Math.round(dest.height)}px`;
-    this.gridDragLine.style.display = 'block';
+    lmsDrawGridDragLine(this.gridDragLine,dest);
   }
 
   onGridExternalDrop(event) {
