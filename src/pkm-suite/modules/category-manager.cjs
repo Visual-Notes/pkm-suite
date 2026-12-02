@@ -2,7 +2,7 @@
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource } = require('../attachment-location.cjs');
 
 /* Category Manager 0.2.50 – eigenständiges Obsidian-Plugin, ohne Laufzeit-Abhängigkeiten zu VN/LMS. */
-const { getLanguage, Plugin, Modal, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, RenderContext, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
+const { getLanguage, Plugin, Modal, Menu, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, RenderContext, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 
 // Obsidian converts aria-label into a large black hover tooltip. Retain a
@@ -3204,6 +3204,11 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }
     this.disposed = false;
     this.bulkMoving = false;
+    if (customColumns) this.registerDomEvent(this.host.ownerDocument, 'click', event => {
+      const active = this.activePropertyEditor;
+      if (!active || active.cell.contains(event.target) || event.target.closest?.('.suggestion-container, .popover')) return;
+      this.closePropertyEditor(active);
+    });
   }
   updatePageSize() {
     const next = validBasesPageSize(this.config?.get?.('cmgrPageSize'));
@@ -3367,6 +3372,10 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     });
   }
   applyDataUpdated() {
+    if (this.activePropertyEditor) {
+      this.activePropertyEditor.refreshPending = true;
+      return;
+    }
     if (this.bulkMoving || this.disposed) return; // pro Dateibewegung keine komplette 1000-Zeilen-Tabelle neu erzeugen
     const configuredColumn=validBasesSortColumn(this.config?.get?.('cmgrSortColumn'));
     const configuredDirection=validBasesSortDirection(this.config?.get?.('cmgrSortDirection'));
@@ -3490,7 +3499,9 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     const previousScroll = host.querySelector('.cmgr-bases-scroll');
     const previousTop = !resetScroll && previousScroll ? previousScroll.scrollTop : 0;
     const previousLeft = !resetScroll && previousScroll ? previousScroll.scrollLeft : 0;
+    const focusedResizeKey = host.ownerDocument.activeElement?.dataset?.cmgrResizeKey;
     host.empty();
+    this.activePropertyEditor = null;
     this.cellButtons = new Map();
     this.selectionCheckboxes = new Map();
     this.selectionTotal = entries.length;
@@ -3573,6 +3584,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
         this.toggleRowSelection(file, select.checked, useShift);
       });
       if (this.customColumns) {
+        row.dataset.cmgrPropertyPath = file.path;
         this.renderPropertyCells(row, entry, columns);
         continue;
       }
@@ -3622,6 +3634,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }, { cls: 'cmgr-bases-reset-widths', disabled: same(this.columnWidths, BASES_COLUMN_DEFAULTS) });
     scroll.scrollTop = previousTop;
     scroll.scrollLeft = previousLeft;
+    if (focusedResizeKey) this.propertyResizeHandles?.get(focusedResizeKey)?.focus({ preventScroll:true });
   }
 
   renderCategoryHeaders(table) {
@@ -3674,6 +3687,24 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
   }
 
   renderPropertyHeaders(table, columns) {
+    const widths = { ...this.config.get('cmgrPropertyWidths') };
+    const colgroup = table.createEl('colgroup');
+    for (let i = 0; i < 2; i++) colgroup.createEl('col').style.width = '3rem';
+    const columnEls = new Map(columns.map(key => [key, colgroup.createEl('col')]));
+    const widthFor = key => Object.hasOwn(widths,key) && Number.isFinite(widths[key])
+      ? Math.min(1200, Math.max(80,widths[key]))
+      : key === 'file.name' ? 260 : 175;
+    const applyWidths = () => {
+      let total = 0;
+      for (const [key, col] of columnEls) {
+        const width = widthFor(key);
+        col.style.width = width + 'px';
+        total += width;
+      }
+      table.style.width = 'calc(6rem + ' + total + 'px)';
+    };
+    applyWidths();
+    this.propertyResizeHandles = new Map();
     const header = table.createEl('thead').createEl('tr');
     const number = header.createEl('th', { cls: 'cmgr-bases-row-number', text: '#' });
     number.setAttribute('title', uiText("ui.row-number-in-the-filtered-and-sorted"));
@@ -3727,6 +3758,52 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
         draggedKey = null;
         clearDropTarget();
       });
+      const handle = th.createSpan({ cls:'cmgr-bases-resize-handle', attr:{ role:'separator', 'aria-orientation':'vertical' } });
+      handle.dataset.cmgrResizeKey = key;
+      handle.tabIndex = 0;
+      handle.title = uiText("ui.drag-to-resize-the-column-or-use");
+      setCmgrAccessibleName(handle, uiText('catalog.resizeColumns', {name:label}));
+      this.propertyResizeHandles.set(key, handle);
+      const clamp = width => Math.max(80, Math.min(1200, Math.round(width)));
+      const resize = width => {
+        if (widthFor(key) === width) return;
+        widths[key] = width;
+        applyWidths();
+        try { this.config.set('cmgrPropertyWidths', { ...widths }); }
+        catch (error) { notifyError(error); }
+      };
+      handle.addEventListener('keydown', event => {
+        if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+        event.preventDefault();
+        resize(clamp(widthFor(key) + (event.key === 'ArrowRight' ? 12 : -12)));
+      });
+      handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        const start = event.clientX, initial = widthFor(key), pointer = event.pointerId;
+        handle.setPointerCapture(pointer);
+        handle.addClass('cmgr-bases-dragging');
+        let proposed = initial;
+        const move = next => {
+          if (next.pointerId !== pointer) return;
+          proposed = clamp(initial + next.clientX - start);
+          handle.style.transform = 'translateX(' + (proposed - initial) + 'px)';
+        };
+        const finish = next => {
+          if (next.pointerId !== pointer) return;
+          handle.removeEventListener('pointermove', move);
+          handle.removeEventListener('lostpointercapture', finish);
+          handle.removeEventListener('pointerup', finish);
+          handle.style.transform = '';
+          handle.removeClass('cmgr-bases-dragging');
+          if (next.type === 'pointerup') resize(proposed);
+        };
+        handle.addEventListener('lostpointercapture', finish);
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', finish);
+      });
+      handle.addEventListener('dragstart', event => event.preventDefault());
     }
   }
 
@@ -3752,12 +3829,157 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     cell.textContent = value.toString();
   }
 
-  renderPropertyCells(row, entry, columns) {
-    for (const key of columns) {
-      const cell = row.createEl('td');
-      if (key === 'file.name') this.renderFileLink(cell, entry.file);
-      else this.renderPropertyValue(cell, entry.getValue(key));
+  async openCategoryCell(cell, file, field) {
+    try {
+      const key = cell.dataset.cmgrPropertyKey;
+      if (this.activePropertyEditor) await this.closePropertyEditor(this.activePropertyEditor);
+      const catalog = this.plugin.catalog;
+      if (!catalog) throw new Error(uiText("ui.categories-not-available"));
+      const fm = extractRawFrontmatter(await this.app.vault.read(file));
+      cell = this.currentPropertyCell(cell,file,key);
+      if (!cell) return;
+      const selected = readValues(fm,field);
+      const cats = new Set(readValues(fm,PROPERTY_CAT).map(keyOf));
+      const available = field === PROPERTY_CAT ? catalog.categories
+        : catalog.categories.filter(cat => cats.has(keyOf(cat.name))).flatMap(cat => cat.subs);
+      const choices = new Map([...selected,...available.map(item => item.name)].map(value => [keyOf(value),value]));
+      const menu = new Menu();
+      if (!choices.size) menu.addItem(item => item.setTitle(uiText("bases.noCategoryChoices")).setDisabled(true));
+      for (const value of [...choices.values()].sort(sortDe)) {
+        const checked = selected.some(item => keyOf(item) === keyOf(value));
+        menu.addItem(item => item.setTitle(value).setChecked(checked).onClick(async () => {
+          try {
+            await this.app.fileManager.processFrontMatter(file, current => {
+              const values = readValues(current,field);
+              if (!same(values, selected)) throw new Error(uiText("bases.propertyChanged"));
+              const change = modifyBulkValues(catalog,readValues(current,PROPERTY_CAT),readValues(current,PROPERTY_SUB),
+                field,checked ? 'remove' : 'add',value);
+              if (change.status === 'blocked') throw new Error(change.reason);
+              if (change.status === 'changed') writeProperty(current,field,field === PROPERTY_CAT ? change.cats : change.subs);
+            });
+          } catch (error) { notifyError(error); }
+        }));
+      }
+      const bounds = cell.getBoundingClientRect();
+      menu.showAtPosition({ x:bounds.left, y:bounds.bottom, doc:cell.ownerDocument });
+    } catch (error) { notifyError(error); }
+  }
+
+  currentPropertyCell(cell, file, key) {
+    if (cell.isConnected) return cell;
+    return this.host.querySelector(
+      'tr[data-cmgr-property-path="' + CSS.escape(file.path) + '"] td[data-cmgr-property-key="' + CSS.escape(key) + '"]');
+  }
+
+  closePropertyEditor(active) {
+    if (active.closing) return active.closing;
+    // Native inputs commit text on blur. Let the blur listener enqueue its write first.
+    const focused = active.cell.ownerDocument.activeElement;
+    if (active.cell.contains(focused)) focused.blur();
+    active.closing = active.writes.finally(() => {
+      if (this.activePropertyEditor !== active) return;
+      this.activePropertyEditor = null;
+      if (active.refreshPending) this.applyDataUpdated();
+      else if (active.cell.isConnected) this.renderPropertyCell(active.cell,active.entry,active.key);
+    });
+    return active.closing;
+  }
+
+  async editPropertyCell(cell, entry, key, field) {
+    const previous = this.activePropertyEditor;
+    if (previous?.cell === cell) return;
+    if (previous) await this.closePropertyEditor(previous);
+    const {file} = entry;
+    if (this.disposed) return;
+    try {
+      const raw = extractRawFrontmatter(await this.app.vault.read(file));
+      cell = this.currentPropertyCell(cell,file,key);
+      if (!cell || this.activePropertyEditor) return;
+      entry = this.currentEntries?.find(item => item.file === file) ?? entry;
+      const findKey = fm => Object.keys(fm).find(name => keyOf(name) === keyOf(field)) ?? field;
+      const property = findKey(raw);
+      let expected = Object.hasOwn(raw,property) ? raw[property] : null;
+      const widget = this.app.metadataTypeManager.getTypeInfo(field,expected).inferred;
+      const active = { cell, entry, key, writes:Promise.resolve() };
+      this.activePropertyEditor = active;
+      cell.empty();
+      const host = cell.createDiv({ cls:'metadata-property-value cmgr-bases-inline-property', attr:{'data-property-type':widget.type} });
+      widget.render(host,expected == null ? expected : clone(expected),{
+        app:this.app, key:field, sourcePath:file.path, hoverSource:'bases', blur:()=>{},
+        onChange:value=>{
+          const next = value == null || value === '' || Array.isArray(value) && !value.length ? null : clone(value);
+          active.writes = active.writes.then(async () => {
+            if (JSON.stringify(next ?? null) === JSON.stringify(expected ?? null)) return;
+            if (this.app.vault.getFileByPath(file.path) !== file) throw new Error(uiText("ui.choose-an-existing-markdown-note"));
+            await this.app.fileManager.processFrontMatter(file,fm=>{
+              const property = findKey(fm);
+              const current = Object.hasOwn(fm,property) ? fm[property] : null;
+              if (JSON.stringify(current ?? null) !== JSON.stringify(expected ?? null))
+                throw new Error(uiText("bases.propertyChanged"));
+              Object.defineProperty(fm,property,{value:next,writable:true,enumerable:true,configurable:true});
+            });
+            expected = next;
+          }).catch(error => {
+            notifyError(error);
+            this.closePropertyEditor(active);
+          });
+        }
+      });
+      const input = host.querySelector('input:not([type="checkbox"]), textarea, [contenteditable="true"]');
+      (input || host.querySelector('button, input, [tabindex]'))?.focus({ preventScroll:true });
+      host.addEventListener('keydown', event => {
+        if (event.key === 'Tab') {
+          setTimeout(() => {
+            if (this.activePropertyEditor === active && !host.contains(host.ownerDocument.activeElement))
+              void this.closePropertyEditor(active);
+          });
+          return;
+        }
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        this.closePropertyEditor(active);
+      });
+    } catch (error) {
+      if (this.activePropertyEditor?.cell === cell) this.closePropertyEditor(this.activePropertyEditor);
+      notifyError(error);
     }
+  }
+
+  renderPropertyCell(cell, entry, key) {
+    cell.empty();
+    cell.dataset.cmgrPropertyKey = key;
+    if (key === 'file.name') { this.renderFileLink(cell,entry.file); return; }
+    const field = key === 'file.tags' ? 'tags' : key.startsWith('note.') ? key.slice(5) : null;
+    const normalized = field?.toUpperCase();
+    const category = normalized === PROPERTY_CAT || normalized === PROPERTY_SUB;
+    if (!field || !isMarkdownFile(entry.file) || [PROPERTY_CAT_IDS,PROPERTY_SUB_IDS].includes(normalized) ||
+        !category && typeof this.app.metadataTypeManager?.getTypeInfo !== 'function') {
+      this.renderPropertyValue(cell,entry.getValue(key));
+      return;
+    }
+    const display = cell.createDiv({ cls:'cmgr-bases-editable-value', attr:{role:'button',tabindex:'0'} });
+    const label = uiText(key === 'file.tags' ? "bases.editNoteTags" : "bases.editProperty",{name:this.config.getDisplayName(key)});
+    display.title = label;
+    display.setAttribute('aria-label',label);
+    this.renderPropertyValue(display,entry.getValue(key));
+    if (!display.textContent?.trim() && !display.children.length) display.append('—');
+    const activate = () => category ? this.openCategoryCell(cell,entry.file,normalized) : this.editPropertyCell(cell,entry,key,field);
+    if (display.querySelector('a')) {
+      const edit = cell.createEl('button',{ cls:'cmgr-bases-edit-property', attr:{ type:'button', title:label } });
+      setIcon(edit,'pencil');
+      setCmgrAccessibleName(edit,label);
+      edit.addEventListener('click', () => void activate());
+    }
+    display.addEventListener('click', event => { if (!event.target.closest('a')) void activate(); });
+    display.addEventListener('keydown', event => {
+      if (event.target !== display || !['Enter',' '].includes(event.key)) return;
+      event.preventDefault();
+      void activate();
+    });
+  }
+
+  renderPropertyCells(row, entry, columns) {
+    for (const key of columns) this.renderPropertyCell(row.createEl('td'),entry,key);
   }
 
 }

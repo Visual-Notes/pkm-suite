@@ -250,11 +250,13 @@
 
 /* Feste, pro Ansicht einstellbare Spalten – unabhängig von Zeilenanzahl. */
 .cmgr-bases-table { width: 100%; min-width: 1150px; table-layout: fixed; border-collapse: collapse; font-size: var(--font-ui-small); }
-.cmgr-bases-selection-table .cmgr-bases-table { min-width: 430px; table-layout: auto; }
+.cmgr-bases-selection-table .cmgr-bases-table { min-width: 0; table-layout: fixed; }
 .cmgr-bases-selection-table .cmgr-bases-row-number,
 .cmgr-bases-selection-table .cmgr-bases-select-cell { width: 3rem; }
 .cmgr-bases-selection-table .cmgr-bases-group { position: static; background: var(--background-secondary); }
-.cmgr-bases-selection-table th.cmgr-bases-property-header { padding: 3px; }
+.cmgr-bases-selection-table th.cmgr-bases-property-header { padding: 3px 9px 3px 3px; }
+.cmgr-bases-selection-table .cmgr-bases-property-header .cmgr-bases-resize-handle { right: 0; }
+.cmgr-bases-selection-table .cmgr-bases-property-header button { overflow: hidden; }
 .cmgr-bases-selection-table th.cmgr-bases-drop-before { box-shadow: inset 3px 0 var(--interactive-accent); }
 .cmgr-bases-selection-table th.cmgr-bases-drop-after { box-shadow: inset -3px 0 var(--interactive-accent); }
 .cmgr-bases-table .cmgr-bases-resize-handle { position: absolute; inset-block: 0; right: -5px; width: 12px; z-index: 3; cursor: col-resize; touch-action: none; user-select: none; }
@@ -267,6 +269,17 @@
 .cmgr-bases-reset-widths { font-size: var(--font-ui-smaller); }
 .cmgr-bases-table th, .cmgr-bases-table td { padding: 8px 10px; vertical-align: middle; text-align: left; border-bottom: 1px solid var(--background-modifier-border); overflow-wrap: anywhere; }
 .cmgr-bases-table th { position: sticky; top: 0; z-index: 1; background: var(--background-primary); color: var(--text-muted); font-weight: 600; }
+
+.cmgr-bases-editable-value { min-height: 1.4em; cursor: text; }
+.cmgr-bases-editable-value:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
+.cmgr-bases-selection-table td:has(.cmgr-bases-edit-property) { position: relative; padding-inline-end: 32px; }
+.cmgr-bases-selection-table button.cmgr-bases-edit-property {
+  position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; padding: 3px; width: 24px; height: 24px;
+  background: transparent; box-shadow: none; color: var(--text-muted);
+}
+.cmgr-bases-inline-property { max-width: 100%; }
+.cmgr-bases-inline-property input { max-width: 100%; min-width: 0; }
 
 .cmgr-bases-table tr:hover { background: var(--background-modifier-hover); }
 
