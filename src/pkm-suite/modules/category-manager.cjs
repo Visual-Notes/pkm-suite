@@ -134,7 +134,7 @@ function getMoveFolder(vault, path) {
   const folder = path === '/' ? vault.getRoot?.() : vault.getAbstractFileByPath?.(path);
   return folder && Array.isArray(folder.children) ? folder : null;
 }
-function planFolderMoves(app, files, folder) {
+function planFolderMoves(app, files, folder, allFiles = false) {
   if (!getMoveFolder(app.vault, folder)) throw new Error(uiText("ui.the-destination-folder-no-longer-exists-please-select-an"));
   const unique = [...new Map(files.map(file => [file.path, file])).values()];
   const targets = new Map();
@@ -146,10 +146,10 @@ function planFolderMoves(app, files, folder) {
     const from = file.path;
     const to = destFilePath(folder, file);
     let status = 'ready', reason = '';
-    if (app.vault.getAbstractFileByPath(from) !== file || file.extension !== 'md') {
+    if (app.vault.getAbstractFileByPath(from) !== file || !(allFiles ? isVaultFile(file) : isMarkdownFile(file))) {
       status = 'skip'; reason = uiText("ui.file-is-no-longer-available-on-its-original-path");
     } else if (to === from) { status = 'same'; reason = uiText("ui.already-in-the-destination-folder"); }
-    else if (targets.get(to) > 1) { status = 'skip'; reason = uiText("ui.several-selected-notes-have-the-same-destination-filename"); }
+    else if (targets.get(to) > 1) { status = 'skip'; reason = uiText(allFiles ? "bases.moveNameConflict" : "ui.several-selected-notes-have-the-same-destination-filename"); }
     else if (app.vault.getAbstractFileByPath(to)) { status = 'skip'; reason = uiText("ui.at-the-target-there-is-already-a-file-with"); }
     return {file, from, to, status, reason};
   });
@@ -3430,11 +3430,12 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }
     const any = this.selectedPaths.size > 0;
     const canEditNotes = any && (!this.customColumns ||
-      [...this.selectedPaths].every(path => isMarkdownFile(this.plugin.app.vault.getFileByPath(path))));
+      [...this.selectedPaths].some(path => isMarkdownFile(this.plugin.app.vault.getFileByPath(path))));
+    if (this.customColumns && this.bulkEditButton) this.bulkEditButton.title = uiText("bases.categoriesMarkdownOnly");
     if (this.clearSelectionButton) this.clearSelectionButton.disabled = !any;
     if (this.bulkEditButton) this.bulkEditButton.disabled = !canEditNotes || !this.plugin.catalog;
-    if (this.moveSelectionButton) this.moveSelectionButton.disabled = !canEditNotes;
-    if (this.deleteSelectionButton) this.deleteSelectionButton.disabled = !canEditNotes || typeof this.plugin.suiteTrashNotes !== 'function';
+    if (this.moveSelectionButton) this.moveSelectionButton.disabled = !any;
+    if (this.deleteSelectionButton) this.deleteSelectionButton.disabled = !any || typeof this.plugin.suiteTrashNotes !== 'function';
     if (updateVisibleCheckboxes) {
       for (const [path, checkbox] of this.selectionCheckboxes) {
         const selected = this.selectedPaths.has(path);
@@ -3505,25 +3506,29 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     this.clearSelectionButton = createButton(actions, uiText("ui.clear-selection"), () => { this.selectedPaths.clear(); this.selectionAnchorPath = null; this.scheduleSelectionControls(true); }, { disabled: !this.selectedPaths.size });
     this.bulkEditButton = createButton(actions, uiText("ui.assign-categories"), () => {
       const files = entries.filter(entry => this.selectedPaths.has(entry.file.path)).map(entry => entry.file);
-      if (files.length) new CmgrBulkModal(this.plugin.app, this.plugin, files).open();
+      const notes = files.filter(isMarkdownFile);
+      if (notes.length) new CmgrBulkModal(this.plugin.app, this.plugin, notes).open();
     }, { disabled: !this.selectedPaths.size || !this.plugin.catalog });
     this.moveSelectionButton = createButton(actions, uiText("ui.move-to-folders"), () => {
       const files = entries.filter(entry => this.selectedPaths.has(entry.file.path)).map(entry => entry.file);
-      if (files.length) new CmgrMoveModal(this.plugin.app, files, this).open();
+      if (files.length) {
+        const allFiles = this.customColumns && files.some(file => !isMarkdownFile(file));
+        new CmgrMoveModal(this.plugin.app, files, this, allFiles).open();
+      }
     }, { disabled: !this.selectedPaths.size });
-    this.deleteSelectionButton = createButton(actions, uiText("ui.delete-notes"), () => {
+    this.deleteSelectionButton = createButton(actions, uiText(this.customColumns ? "bases.deleteFiles" : "ui.delete-notes"), () => {
       if(this.disposed)return;
       const paths=(this.currentEntries||this.viewEntries()).filter(entry=>this.selectedPaths.has(entry.file.path)).map(entry=>entry.file.path);
       if(!paths.length)return;
       try{this.plugin.suiteTrashNotes(paths,result=>{
         if(this.disposed)return;
-        const removed=new Set(result.deleted);
+        const removed=new Set([...result.deleted,...result.assets]);
         for(const path of removed)this.selectedPaths.delete(path);
         if(removed.has(this.selectionAnchorPath))this.selectionAnchorPath=null;
         this.currentEntries=(this.currentEntries||this.viewEntries()).filter(entry=>!removed.has(entry.file.path));
         this.page=Math.min(this.page,Math.max(0,Math.ceil(this.currentEntries.length/this.pageSize)-1));
         this.render();
-      });}catch(error){notifyError(error);}
+      }, this.customColumns);}catch(error){notifyError(error);}
     }, { disabled: !this.selectedPaths.size || typeof this.plugin.suiteTrashNotes !== 'function' });
     const scroll = host.createDiv({ cls: 'cmgr-bases-scroll' });
     const table = scroll.createEl('table', { cls: 'cmgr-bases-table' });
@@ -3649,13 +3654,79 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     });
   }
 
+  sortPropertyColumn(key) {
+    if (typeof this.config.setSortProperty !== 'function') return;
+    try {
+      this.page = 0;
+      this.selectionAnchorPath = null;
+      this.config.setSortProperty(key, 'TOGGLE');
+    } catch (error) { notifyError(error); }
+  }
+
+  movePropertyColumn(source, target, after) {
+    const order = this.config.getOrder();
+    if (typeof this.config.setOrder !== 'function' || source === target || !order.includes(source) || !order.includes(target)) return;
+    const next = order.filter(key => key !== source);
+    next.splice(next.indexOf(target) + Number(after), 0, source);
+    if (same(order, next)) return;
+    try { this.config.setOrder(next); }
+    catch (error) { notifyError(error); }
+  }
+
   renderPropertyHeaders(table, columns) {
     const header = table.createEl('thead').createEl('tr');
     const number = header.createEl('th', { cls: 'cmgr-bases-row-number', text: '#' });
     number.setAttribute('title', uiText("ui.row-number-in-the-filtered-and-sorted"));
     header.createEl('th', { cls: 'cmgr-bases-select-cell' });
+    const sort = this.config.getSort();
+    let draggedKey = null;
+    const clearDropTarget = () => {
+      header.querySelector('.cmgr-bases-drop-before, .cmgr-bases-drop-after')
+        ?.classList.remove('cmgr-bases-drop-before','cmgr-bases-drop-after');
+    };
     for (const key of columns) {
-      header.createEl('th', { text: this.config.getDisplayName(key) });
+      const label = this.config.getDisplayName(key);
+      const direction = sort.find(item => item.property === key)?.direction;
+      const th = header.createEl('th', { cls:'cmgr-bases-sort-header cmgr-bases-property-header' });
+      if (sort[0]?.property === key) th.setAttribute('aria-sort', direction === 'ASC' ? 'ascending' : 'descending');
+      const button = createButton(th, label, () => this.sortPropertyColumn(key), { cls:'cmgr-bases-sort' });
+      const indicator = button.createSpan({ cls:'cmgr-bases-sort-indicator', text:direction === 'ASC' ? '↑' : direction === 'DESC' ? '↓' : '↕' });
+      indicator.setAttribute('aria-hidden', 'true');
+      setCmgrAccessibleName(button, uiText(direction === 'ASC' ? 'catalog.sortedAscending' : direction === 'DESC'
+        ? 'catalog.sortedDescending' : 'catalog.sortColumn', {label}));
+      button.title = uiText("bases.propertyHeaderHint", {label});
+      th.draggable = typeof this.config.setOrder === 'function';
+      th.addEventListener('dragstart', event => {
+        if (!event.dataTransfer) return;
+        event.dataTransfer.setData('text/plain', label);
+        event.dataTransfer.effectAllowed = 'move';
+        draggedKey = key;
+      });
+      const dropAfter = event => {
+        const bounds = th.getBoundingClientRect();
+        return event.clientX > bounds.left + bounds.width / 2;
+      };
+      th.addEventListener('dragover', event => {
+        clearDropTarget();
+        if (!draggedKey || draggedKey === key) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        th.classList.add(dropAfter(event) ? 'cmgr-bases-drop-after' : 'cmgr-bases-drop-before');
+      });
+      th.addEventListener('dragleave', event => {
+        if (!th.contains(event.relatedTarget)) clearDropTarget();
+      });
+      th.addEventListener('drop', event => {
+        if (!draggedKey) return;
+        event.preventDefault();
+        clearDropTarget();
+        this.movePropertyColumn(draggedKey, key, dropAfter(event));
+        draggedKey = null;
+      });
+      th.addEventListener('dragend', () => {
+        draggedKey = null;
+        clearDropTarget();
+      });
     }
   }
 
@@ -4234,10 +4305,11 @@ async function cmgrMoveNoteAndAssets(app, file, to) {
 // Sicherer Batch-Move mit existierenden Ordnern, sichtbarer Vorschau und
 // Konfliktbehandlung ohne stillschweigendes Umbenennen/Überschreiben.
 class CmgrMoveModal extends Modal {
-  constructor(app, files, view) {
+  constructor(app, files, view, allFiles = false) {
     super(app);
     this.files = files.slice();
     this.view = view;
+    this.allFiles = allFiles;
     this.destination = '';
     this.search = '';
     this.busy = false;
@@ -4246,7 +4318,7 @@ class CmgrMoveModal extends Modal {
   onOpen() {
     this.modalEl.addClass('cmgr-modal');
     this.modalEl.addClass('cmgr-move-modal');
-    this.setTitle(uiText("ui.move-notes-to-a-folder"));
+    this.setTitle(uiText(this.allFiles ? "bases.moveFilesTitle" : "ui.move-notes-to-a-folder"));
     this.render();
   }
   onClose() { this.files = []; }
@@ -4254,7 +4326,7 @@ class CmgrMoveModal extends Modal {
     if (this.done) return;
     const root = this.contentEl;
     root.empty();
-    root.createDiv({ cls:'cmgr-hint', text: this.files.length + uiText("ui.selected-markdown-notes-the-associated-attachments-are") });
+    root.createDiv({ cls:'cmgr-hint', text: this.allFiles ? uiText("bases.moveFilesHint", {count:this.files.length}) : this.files.length + uiText("ui.selected-markdown-notes-the-associated-attachments-are") });
     const folders = existingMoveFolders(this.app.vault);
     const label = root.createEl('label', { cls: 'cmgr-move-label' });
     label.createSpan({ text: uiText("ui.find-an-existing-destination-folder") });
@@ -4283,7 +4355,7 @@ class CmgrMoveModal extends Modal {
     }
     let plan = null;
     if (this.destination && folders.includes(this.destination)) {
-      try { plan = planFolderMoves(this.app, this.files, this.destination); }
+      try { plan = planFolderMoves(this.app, this.files, this.destination, this.allFiles); }
       catch (error) { root.createDiv({cls:'cmgr-warning',text:error.message || String(error)}); }
     }
     if (plan) {
@@ -4308,7 +4380,7 @@ class CmgrMoveModal extends Modal {
   async apply() {
     if (this.busy || this.done || !this.destination) return;
     let plan;
-    try { plan = planFolderMoves(this.app, this.files, this.destination); }
+    try { plan = planFolderMoves(this.app, this.files, this.destination, this.allFiles); }
     catch (error) { notifyError(error); this.render(); return; }
     if (!plan.some(item=>item.status==='ready')) { this.render(); return; }
     this.busy = true;
@@ -4327,6 +4399,17 @@ class CmgrMoveModal extends Modal {
           if (!getMoveFolder(this.app.vault, this.destination)) throw new Error(uiText("ui.destination-folder-no-longer-exists"));
           if (this.app.vault.getAbstractFileByPath(item.from) !== item.file || item.file.path !== item.from) throw new Error(uiText("ui.source-file-has-since-been-changed"));
           if (this.app.vault.getAbstractFileByPath(item.to)) throw new Error(uiText("ui.at-the-target-there-is-now-a-file-with"));
+          if (this.allFiles) {
+            if (await this.app.vault.adapter.exists(item.to))
+              throw new Error(uiText("ui.at-the-target-there-is-now-a-file-with"));
+            if (this.app.vault.getFileByPath(item.from) !== item.file)
+              throw new Error(uiText("ui.source-file-has-since-been-changed"));
+            await this.app.fileManager.renameFile(item.file, item.to);
+            if (this.app.vault.getFileByPath(item.to) !== item.file)
+              throw new Error(uiText("bases.moveNotVerified", {path:item.to}));
+            moved.push(item);
+            continue;
+          }
           const result = await cmgrMoveNoteAndAssets(this.app, item.file, item.to);
           moved.push(result);
           const retained = result.retained?.length || 0;
@@ -4353,8 +4436,8 @@ class CmgrMoveModal extends Modal {
     }
     this.done = true;
     this.contentEl.empty();
-    this.contentEl.createEl('strong',{text:moved.length+uiText("ui.notes-with-secure-asset-check-moved")});
-    this.contentEl.createDiv({cls:'cmgr-hint',text:this.assetCopied+uiText("ui.attachment-copies-verified")+this.assetTrashed+uiText("ui.unused-originals-in-the-trash")+this.retainedDetails.length+uiText("ui.notes-with-retained-original-attachments")});
+    this.contentEl.createEl('strong',{text:this.allFiles ? uiText("bases.filesMoved", {count:moved.length}) : moved.length+uiText("ui.notes-with-secure-asset-check-moved")});
+    if (!this.allFiles) this.contentEl.createDiv({cls:'cmgr-hint',text:this.assetCopied+uiText("ui.attachment-copies-verified")+this.assetTrashed+uiText("ui.unused-originals-in-the-trash")+this.retainedDetails.length+uiText("ui.notes-with-retained-original-attachments")});
     this.contentEl.createDiv({cls:'cmgr-hint',text:skipped+uiText("ui.unchanged-skipped")+failures.length+uiText("ui.failed-during-the-shifting")});
     if (failures.length || this.retainedDetails.length) {
       const list = this.contentEl.createDiv({cls:'cmgr-move-preview'});
@@ -4362,7 +4445,8 @@ class CmgrMoveModal extends Modal {
       for (const detail of this.retainedDetails.slice(0,80)) list.createDiv({text:uiText("ui.maintain-for-safety")+detail});
     }
     createButton(this.contentEl,uiText("dialog.close"),()=>this.close());
-    new Notice('PKM Suite: '+moved.length+uiText("ui.notes-postponed")+(skipped+failures.length)+uiText("ui.skipped-failed"));
+    const movedMessage = this.allFiles ? uiText("bases.filesMoved", {count:moved.length})+' · ' : moved.length+uiText("ui.notes-postponed");
+    new Notice('PKM Suite: '+movedMessage+(skipped+failures.length)+uiText("ui.skipped-failed"));
   }
 }
 
