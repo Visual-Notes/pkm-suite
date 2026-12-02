@@ -3268,7 +3268,7 @@ body.is-mobile .ovn-root .ovn-cards-pane:not([data-card-display-mode="compact"])
 .ovn-note-picker {width:min(800px,calc(100vw - 32px));max-width:calc(100vw - 32px);}
 .ovn-note-picker .modal-content {display:flex;flex-direction:column;gap:12px;max-height:80vh;overflow:auto;}
 .ovn-picker-tabs,.ovn-picker-breadcrumb {display:flex;gap:8px;flex-wrap:wrap;}
-.ovn-picker-search {width:100%;}
+.ovn-note-picker .ovn-picker-search {width:100%;margin-block:10px;}
 .ovn-picker-list {overflow:auto;min-height:160px;max-height:45vh;border:1px solid var(--background-modifier-border);border-radius:var(--radius-m,8px);}
 .ovn-picker-row {display:flex;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--background-modifier-border);}
 .ovn-picker-file {flex:1;min-width:0;overflow-wrap:anywhere;display:flex;flex-direction:column;gap:3px;}

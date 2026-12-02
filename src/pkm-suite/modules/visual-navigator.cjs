@@ -183,13 +183,41 @@ function normalizeContainerColor(value) {
 // Classify the configuration, not the currently resolved number of cards. An
 // empty or missing folder still counts as a folder-backed source.
 function vnManualCollection(item){return !!item&&item.kind==='collection'&&Array.isArray(item.source?.paths)&&!collectionFolderSources(item).length&&!collectionPropertyFilters(item).length&&collectionPoolMode(item)!=='vault';}
-function vnCopyTargets(store,fromId,paths){
- const source=store.get(fromId);if(!vnManualCollection(source)||!source.source.paths.length)return[];
- const chosen=uniquePaths(paths).filter(path=>source.source.paths.includes(path));if(!chosen.length)return[];
- return store.data.containers.filter(item=>item.id!==fromId&&vnManualCollection(item)&&chosen.some(path=>!item.source.paths.includes(path))).map(item=>{
-  const names=[item.name],seen=new Set([item.id]);let parent=store.get(item.parentId);while(parent&&!seen.has(parent.id)){seen.add(parent.id);names.unshift(parent.name);parent=store.get(parent.parentId);}return{id:item.id,name:item.name,fullPath:names.join(' / '),count:item.source.paths.length};
- }).sort((a,b)=>a.fullPath.localeCompare(b.fullPath,'de',{numeric:true}));
+function vnManualLinkTarget(item) {
+  return vnManualCollection(item) && !item.source.propertyFilters?.length;
 }
+function vnCopyTargets(store, fromId, paths) {
+  if (store.get(fromId)?.kind !== 'collection' || !paths.length) return [];
+  const chosen = uniquePaths(paths);
+  return store.data.containers
+    .filter(item => item.id !== fromId && vnManualLinkTarget(item) &&
+      chosen.some(path => !item.source.paths.includes(path)))
+    .map(item => {
+      const names = [item.name], seen = new Set([item.id]);
+      for (let parent = store.get(item.parentId); parent && !seen.has(parent.id); parent = store.get(parent.parentId)) {
+        seen.add(parent.id);
+        names.unshift(parent.name);
+      }
+      return {id:item.id, name:item.name, fullPath:names.join(' / '), count:item.source.paths.length};
+    })
+    .sort((a,b) => a.fullPath.localeCompare(b.fullPath,'de',{numeric:true}));
+}
+
+function vnLinkToCollection(picker, fromId, paths, toId) {
+  picker.collectionId = toId;
+  let added = 0;
+  return vnSaveCollectionSource(picker, store => {
+    const source = store.get(fromId);
+    const {app} = picker.plugin;
+    const categoryApi = vnCategoryApi(app);
+    const visiblePaths = paths.filter(path => collectionMatchesMarkdownFile(
+      source, app.vault.getFileByPath(path), app.metadataCache, store.data.propertyExcludedFolders, categoryApi
+    ) === true);
+    added = store.duplicateNoteLinks(fromId,visiblePaths,toId);
+    if (!added) throw Error(uiText('collections.linkFailed'));
+  }).then(saved => saved ? added : 0);
+}
+
 function containerSourceType(item) {
   if (!item || item.kind !== 'collection') return 'none';
   const manual = Array.isArray(item.source?.paths) && item.source.paths.length > 0;
@@ -1808,15 +1836,6 @@ class NavigationStore {
     this.data.selectedId = newIdByOldId.get(id);
     return this.get(this.data.selectedId);
   }
-  // Duplication of a note LINK intentionally targets a different collection:
-  // a path may appear only once within the same collection; folder sources are exclusive.
-  duplicateNoteLink(fromId, path, toId) {
-    const source = this.get(fromId);
-    const target = this.get(toId);
-    if (!source || source.kind !== 'collection' || (!source.source.paths.includes(path) && !collectionFolderSources(source).length && !collectionPropertyFilters(source).length)) return false;
-    if (!target || target.kind !== 'collection' || fromId === toId) return false;
-    return this.addNote(toId, path);
-  }
   move(id, parentId) {
     if (!this.canParent(id, parentId)) return false;
     const item = this.get(id);
@@ -2072,12 +2091,11 @@ class NavigationStore {
   duplicateNoteLinks(fromId, paths, toId) {
     const source = this.get(fromId);
     const target = this.get(toId);
-    if (!vnManualCollection(source)||!source.source.paths.length||!vnManualCollection(target)||fromId===toId)return 0;
-    const allowed = new Set(source.source.paths);
+    if (source?.kind !== 'collection' || !vnManualLinkTarget(target) || fromId === toId) return 0;
     const existing = new Set(target.source.paths);
     let added = 0;
     for (const path of paths) {
-      if (!allowed.has(path) || existing.has(path) || !path.endsWith('.md')) continue;
+      if (existing.has(path) || !/\.md$/i.test(path)) continue;
       target.source.paths.push(path);
       existing.add(path);
       added++;
@@ -8807,37 +8825,19 @@ class DuplicateNoteLinkPicker extends SuggestModal {
     this.emptyStateText = uiText('collections.noOtherCopyTargets');
     this.limit = 100;
   }
-  containerPath(item) {
-    const parts = [item.name];
-    const seen = new Set([item.id]);
-    let parent = this.plugin.store.get(item.parentId);
-    while (parent && !seen.has(parent.id)) {
-      parts.unshift(parent.name);
-      seen.add(parent.id);
-      parent = this.plugin.store.get(parent.parentId);
-    }
-    return parts.join(' / ');
-  }
   getSuggestions(query) {
     const q = query.trim().toLocaleLowerCase();
-    return this.plugin.store.data.containers
-      .filter((item) => item.kind === 'collection' && item.id !== this.sourceId && !collectionFolderSources(item).length && !collectionPropertyFilters(item).length && collectionPoolMode(item) !== 'vault' && !item.source.paths.includes(this.path))
-      .map((item) => ({ id: item.id, name: item.name, fullPath: this.containerPath(item) }))
-      .filter((item) => !q || item.fullPath.toLocaleLowerCase().includes(q))
-      .sort((a, b) => a.fullPath.localeCompare(b.fullPath, 'de', { numeric: true }))
-      .slice(0, 100);
+    return vnCopyTargets(this.plugin.store,this.sourceId,[this.path])
+      .filter(item => !q || item.fullPath.toLocaleLowerCase().includes(q))
+      .slice(0,100);
   }
   renderSuggestion(option, element) {
     element.append(el('div', 'ovn-suggestion-title', option.name));
     element.append(el('small', 'ovn-suggestion-path', option.fullPath));
   }
-  onChooseSuggestion(option) {
-    if (this.plugin.store.duplicateNoteLink(this.sourceId, this.path, option.id)) {
-      this.plugin.commit();
-      new Notice(uiText('collections.linkAdded', {collection: option.fullPath}));
-    } else {
-      new Notice(uiText('collections.linkFailed'));
-    }
+  async onChooseSuggestion(option) {
+    const saved = await vnLinkToCollection(this,this.sourceId,[this.path],option.id);
+    new Notice(saved ? uiText('collections.linkAdded',{collection:option.fullPath}) : uiText('collections.linkFailed'));
   }
 }
 
@@ -8863,12 +8863,12 @@ class BatchNoteLinkPicker extends Modal {
   }
   close(){if(!this.sourceSaving)super.close();}
   async choose(id){
-    if(this.sourceSaving)return;this.collectionId=id;let count=0;
-    const saved=await vnSaveCollectionSource(this,store=>{
-      if(!vnCopyTargets(store,this.fromId,this.paths).some(item=>item.id===id))throw Error(uiText('collections.linkFailed'));
-      count=store.duplicateNoteLinks(this.fromId,this.paths,id);if(!count)throw Error(uiText('collections.linkFailed'));
-    });
-    if(saved){new Notice(uiText(count===1?'collections.oneLinkAdded':'collections.linksAdded', {count}));this.close();}
+    if (this.sourceSaving) return;
+    const count = await vnLinkToCollection(this,this.fromId,this.paths,id);
+    if (count) {
+      new Notice(uiText(count === 1 ? 'collections.oneLinkAdded' : 'collections.linksAdded',{count}));
+      this.close();
+    }
   }
 }
 
@@ -11021,7 +11021,7 @@ class VisualNavigatorView extends ItemView {
     else picker.open();
   }
 
-  canEditSelectedLinks(){const c=this.plugin.store.get(this.selectionContainerId);return vnManualCollection(c)&&c.source.paths.length>0;}
+  canEditSelectedLinks(){return this.plugin.store.get(this.selectionContainerId)?.kind === 'collection';}
 
   copySelectedNotesToFolder() {
     const paths = this.selectedPathsInView();
@@ -11742,7 +11742,7 @@ class VisualNavigatorView extends ItemView {
           { title: uiText("ui.move-card-down"), icon: 'arrow-down', disabled: orderedFiles[orderedFiles.length - 1].path === file.path,
             run: () => { const pos = orderedFiles.findIndex((f) => f.path === file.path); if (pos >= 0 && pos < orderedFiles.length - 1 && this.plugin.store.moveNote(current.id, file.path, orderedFiles[pos + 1].path, true, orderedFiles.map((f) => f.path))) this.plugin.commit(); } },
           { separator: true },
-          { title: uiText('collections.linkToCollection'), icon: 'link', disabled:!vnManualCollection(current)||!current.source.paths.length, run: () => {
+          { title: uiText('collections.linkToCollection'), icon: 'link', run: () => {
             const picker = new DuplicateNoteLinkPicker(this.app, this.plugin, current.id, file.path);
             if (!picker.getSuggestions('').length) {
               new Notice(uiText('collections.noOtherCopyTargets'));
