@@ -1431,7 +1431,7 @@ module.exports = {
   "ui.open-defaults": "Voreinstellungen öffnen",
   "ui.open-desktop-column-settings": "Desktop-Spalten öffnen",
   "ui.open-folders-or-search-throughout-the-vault": "Ordner öffnen oder im gesamten Vault suchen. Mehrere Notizen auswählen; die Dateien bleiben an ihrem Ort.",
-  "ui.open-in-editor-dialog": "Im Editor-Dialog öffnen",
+  "ui.open-in-editor-dialog": "Im Dialogfenster öffnen",
   "ui.open-in-integrated-editor-dialog": "Im integrierten Modal-Editor öffnen",
   "ui.open-in-tab": "Im Tab öffnen",
   "ui.open-note-in-an-obsidian-tab": "Notiz im regulären Obsidian-Tab öffnen",
