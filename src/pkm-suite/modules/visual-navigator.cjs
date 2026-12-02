@@ -5440,6 +5440,22 @@ class FolderSourcesModal extends Modal {
       const close=el('button','',uiText("dialog.close"));close.type='button';close.onclick=()=>this.close();this.contentEl.append(close);return;
     }
     this.contentEl.append(el('h3','',uiText("ui.folders-for-this-collection")));
+    const collectionSummary = el('div','ovn-source-list');
+    const collectionRow = el('div','ovn-source-row ovn-current-collection');
+    const collectionName = el('div','ovn-source-details');
+    collectionName.append(el('strong','',collection.name));
+    const rename = el('button','',uiText("ui.rename"));
+    rename.type = 'button';
+    rename.addEventListener('click', () => new TextPrompt(this.app, uiText("ui.renamed-collection"), collection.name, name => {
+      const current = this.plugin.store.get(this.collectionId);
+      if (!current || current.kind !== 'collection' || current.name === name) return;
+      current.name = name;
+      this.plugin.commit();
+      if (this.plugin.folderSourcesModal === this) this.render();
+    }).open());
+    collectionRow.append(collectionName,rename);
+    collectionSummary.append(collectionRow);
+    this.contentEl.append(collectionSummary);
     this.contentEl.append(el('p','ovn-source-hint',
       uiText("ui.choose-the-folders-whose-notes-web-links")));
     const sources = collectionFolderSources(collection);
@@ -13525,6 +13541,7 @@ class VnNativeEditorModal extends Modal {
       // Native visibility preference remains unchanged; expand only this
       // freshly opened Weblink view, without saving a global fold preference.
       try {
+        this.plugin.suiteApplyNoteProperties?.();
         if (managedWeblink) expandWeblinkProperties(view, this.file);
         else if (this.newNote && view.canShowProperties?.() !== false) {
           const editor = view.metadataEditor;

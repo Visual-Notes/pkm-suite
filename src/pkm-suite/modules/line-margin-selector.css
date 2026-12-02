@@ -1246,27 +1246,6 @@
 
 /* LMS 0.19.95 – Image sorting/insertion uses one deferred grip per editor.
    No global :has() selector; avoids the confirmed forced-reflow regression. */
-.lms-grid-drag-grip {
-  position: fixed;
-  z-index: 80;
-  width: 27px;
-  height: 27px;
-  box-sizing: border-box;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: var(--background-primary);
-  color: var(--text-normal);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  box-shadow: var(--shadow-s);
-  font-size: 22px;
-  line-height: 1;
-  cursor: grab;
-  user-select: none;
-  -webkit-user-select: none;
-}
-.lms-grid-drag-grip:active { cursor: grabbing; }
 .lms-grid-drag-insert-line {
   position: fixed;
   z-index: 81;

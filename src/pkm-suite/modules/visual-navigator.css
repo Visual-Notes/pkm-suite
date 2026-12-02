@@ -978,6 +978,12 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 .ovn-folder-sources-modal .ovn-source-details {
   flex:none; width:100%; min-width:0; overflow-wrap:anywhere;
 }
+.ovn-folder-sources-modal .ovn-current-collection {
+  flex-direction:row; align-items:center;
+}
+.ovn-folder-sources-modal .ovn-current-collection .ovn-source-details {
+  flex:1 1 auto; width:auto;
+}
 .ovn-folder-sources-modal .ovn-source-scope {
   align-self:flex-start;
 }

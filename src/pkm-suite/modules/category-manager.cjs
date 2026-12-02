@@ -35,7 +35,7 @@ const CMGR_BACKUP_DIR = '.obsidian/category-manager-backups';
 const CMGR_ID_BACKUP_RE = /^identity-migration-\d{8}T\d{6}-\d{3}(?:-\d+)?\.json$/;
 const CMGR_BACKUP_FILE_RE = /^category-manager-(?:manual|automatic|pre-restore)-\d{8}T\d{6}-\d{3}(?:-\d+)?\.json$/;
 const BASES_VIEW_TYPE = 'category-manager-table';
-const BASES_SELECTION_TABLE_TYPE = 'pkm-suite-selection-table';
+const { SELECTION_LAYOUT: BASES_SELECTION_TABLE_TYPE } = require('../starter-base.cjs');
 const BASES_PAGE_SIZE = 100; // Standardwert für bestehende Views
 const BASES_PAGE_SIZES = Object.freeze([50, 100, 200, 500, 1000]);
 function validBasesPageSize(value) {

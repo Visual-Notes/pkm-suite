@@ -111,6 +111,7 @@ const { getLanguage, Plugin,
   Setting,
   TFolder,
   TFile,
+  FileSystemAdapter,
   setIcon,
 } = require('obsidian');
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
@@ -475,6 +476,22 @@ function vtnTrashDeleteFailure(message, removed, expected, phase) {
   error.vtnTrashPhase = phase;
   return error;
 }
+async function vtnRemoveEmptyTrashFolder(adapter, folder) {
+  if (!(typeof FileSystemAdapter === 'function' && adapter instanceof FileSystemAdapter)) {
+    await adapter.rmdir(folder, false);
+    return;
+  }
+  // Obsidian's desktop adapter uses fs.rm even with recursive=false.
+  // Use the directory-only syscall so concurrent contents are never removed.
+  const fs = require('node:fs/promises');
+  const path = require('node:path');
+  const root = await fs.realpath(adapter.getBasePath());
+  const full = path.join(root, folder);
+  if ((await fs.realpath(full)).normalize('NFC') !== full.normalize('NFC'))
+    throw new Error(uiText("ui.invalid-subfolder"));
+  await fs.rmdir(full);
+  await adapter.reconcileInternalFile?.(folder);
+}
 async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
   if (!vtnUsesLocalTrash(app)) throw new Error(uiText("ui.the-local-obsidian-paper-basket-is-not-activated"));
   const adapter = app.vault.adapter;
@@ -513,7 +530,7 @@ async function vtnPermanentlyEmptyLocalTrash(app, snapshot, onProgress) {
         throw new Error(uiText("ui.directory-is-not-empty-or-could-not-be-read"));
       // Keep the operation non-recursive. If the host cannot remove the
       // directory, the existing partial-progress error names the remainder.
-      await adapter.rmdir(folder, false);
+      await vtnRemoveEmptyTrashFolder(adapter, folder);
       if (await adapter.stat(folder)) throw new Error(uiText("ui.the-folder-still-exists"));
       directories++;
     } catch (error) {

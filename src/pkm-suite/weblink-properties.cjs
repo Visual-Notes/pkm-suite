@@ -1,6 +1,7 @@
 'use strict';
 // Native view defaults only. Files are saved by the existing native/CM writers
 // after an explicit edit, never by opening a Weblink.
+const {notePropertiesAreManaged} = require('./note-properties-display.cjs');
 const sessions = new WeakMap();
 function defaults(properties) {
   if (!properties || typeof properties !== 'object' || Array.isArray(properties)) return {value:properties, added:[]};
@@ -60,6 +61,6 @@ function expandWeblinkProperties(view, file) {
     try { editor.synchronize(editor.serialize()); }
     catch (error) { endDefaults(view,editor,session,false); throw error; }
   }
-  if (view.canShowProperties?.() !== false) editor?.setCollapse?.(false, false);
+  if (!notePropertiesAreManaged(editor) && view.canShowProperties?.() !== false) editor?.setCollapse?.(false, false);
 }
 module.exports = { expandWeblinkProperties, clearStaleWeblinkProperties };

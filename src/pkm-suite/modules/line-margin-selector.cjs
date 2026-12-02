@@ -4398,6 +4398,27 @@ function lmsStandalonePdfLine(doc, number) {
   const link = lmsFileWikiLink(doc.line(number).text,true);
   return link && /\.pdf$/i.test(link.filePath) ? link : null;
 }
+function lmsPdfLinkForEmbed(app, note, source) {
+  const text = source.trim();
+  const wiki = lmsFileWikiLink(text, false);
+  if (wiki) {
+    const file = lmsFileResolve(app, note.path, wiki.target);
+    return file?.extension.toLowerCase() === 'pdf' ? '!' + text : null;
+  }
+  const markdown = /^\[(?:\\.|[^\]\\])*\]\(\s*(?:<([^>]+)>|([^\s]+))\s*\)$/.exec(text);
+  if (!markdown) return null;
+  const href = markdown[1] || markdown[2];
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/)/i.test(href)) return null;
+  let linkPath;
+  try { linkPath = decodeURIComponent(href.split(/[?#]/, 1)[0].replace(/\\([()])/g, '$1')); }
+  catch (_) { return null; }
+  if (!/\.pdf$/i.test(linkPath) || /[\r\n\\]/.test(linkPath)) return null;
+  const file = app.metadataCache.getFirstLinkpathDest(linkPath, note.path);
+  if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'pdf') return null;
+  const fragment = href.includes('#') ? href.slice(href.indexOf('#')) : '';
+  const target = file.path + fragment;
+  return /[\r\n|\[\]]/.test(target) ? null : `![[${target}]]`;
+}
 // Download-only support for a standalone portable Markdown PDF embed.
 // The existing PDF <-> file-card converter intentionally remains wiki-only.
 function lmsMarkdownPdfDownloadLine(doc, number) {
@@ -10665,37 +10686,8 @@ let lmsPluginInstance = null;
 let lmsPluginSettings = {
   autoScroll: DEFAULT_AUTO_SCROLL,
   scrollZone: DEFAULT_SCROLL_ZONE,
-  scrollSpeed: DEFAULT_SCROLL_SPEED,
-  gridImageDragEnabled: false
+  scrollSpeed: DEFAULT_SCROLL_SPEED
 };
-
-// One explicit, vault-local preference for every open editor. Default OFF:
-// dragging images is occasional, and hover grips must not clutter reading.
-async function lmsToggleGridImageDrag() {
-  const plugin = lmsPluginInstance;
-  if (!plugin) return;
-  const previous = Boolean(plugin.settings.gridImageDragEnabled);
-  const enabled = !previous;
-  plugin.settings.gridImageDragEnabled = enabled;
-  lmsPluginSettings = plugin.settings;
-  // Hide already-visible grips in ALL editor panes immediately (no mouse move).
-  document.dispatchEvent(new Event('lms-settings-changed'));
-  try {
-    await plugin.saveData(plugin.settings);
-  } catch (error) {
-    plugin.settings.gridImageDragEnabled = previous;
-    lmsPluginSettings = plugin.settings;
-    document.dispatchEvent(new Event('lms-settings-changed'));
-    console.error('[LMS] Bild-Drag-Modus konnte nicht gespeichert werden:', error);
-    new Notice(uiText("ui.could-not-save-image-drag-mode"));
-  }
-}
-
-function lmsAddGridImageDragToggle(menu) {
-  menu.addItem(item => item.setTitle(uiText("ui.move-images-by-dragging"))
-    .setChecked(Boolean(lmsPluginSettings.gridImageDragEnabled))
-    .onClick(() => { void lmsToggleGridImageDrag(); }));
-}
 
 // 0.18.280: Reine CodeMirror-Zeilendekoration für erforderliche ÄUSSERE
 // Markdown-Trennzeilen. Vorhandene Semantik aus lmsStructuralBlockIndex()
@@ -11014,16 +11006,6 @@ const editorExtension = [
     this.externalImageDropMarker = document.createElement('div');
     this.externalImageDropMarker.className = 'lms-external-image-drop-marker';
     this.externalImageDropMarker.setAttribute('aria-hidden', 'true');
-    // One lazily mounted, draggable grip per editor: no extra DOM in regular
-    // notes or per-tile overlays that can upset CodeMirror virtualization.
-    this.gridDragGrip = document.createElement('div');
-    this.gridDragGrip.className = 'lms-grid-drag-grip';
-    this.gridDragGrip.draggable = true;
-    this.gridDragGrip.textContent = '⠿';
-    this.gridDragGrip.setAttribute('role', 'button');
-    this.gridDragGrip.setAttribute('aria-label', uiText("ui.drag-image-into-a-grid"));
-    this.gridDragGrip.style.display = 'none';
-    this.gridDragHover = null;
     this.gridDrag = null;
     this.gridDragDrop = null;
     this.gridExternalDrop = null;
@@ -11163,9 +11145,6 @@ const editorExtension = [
     this.onMouseLeave = this.onMouseLeave.bind(this);
     this.onContextMenu = this.onContextMenu.bind(this);
     this.onExternalImageDrop = this.onExternalImageDrop.bind(this);
-    this.onGridDragPointerMove = this.onGridDragPointerMove.bind(this);
-    this.onGridDragGlobalPointerMove = this.onGridDragGlobalPointerMove.bind(this);
-    this.onGridDragStart = this.onGridDragStart.bind(this);
     this.onStandaloneImageDragStart = this.onStandaloneImageDragStart.bind(this);
     this.onGridDragOver = this.onGridDragOver.bind(this);
     this.onGridDrop = this.onGridDrop.bind(this);
@@ -11261,12 +11240,9 @@ const editorExtension = [
     // with the displayed inter-image gap; it never imports or cancels files.
     this.view.dom.addEventListener('drop', this.onExternalImageDrop, true);
     this.view.dom.addEventListener('dragleave', this.onExternalImageDragLeave, true);
-    this.view.dom.addEventListener('pointermove', this.onGridDragPointerMove, {passive:true});
-    this.gridDragGrip.addEventListener('dragstart', this.onGridDragStart);
     this.view.dom.addEventListener('dragstart', this.onStandaloneImageDragStart, true);
     document.addEventListener('dragend', this.onGridDragEnd, true);
     window.addEventListener('blur', this.onGridDragEnd);
-    this.gridDragGrip.addEventListener('dragend', this.onGridDragEnd);
     // External Finder/Yoink files use a separate target path. Only an actual
     // grid hit is consumed; normal file drops elsewhere remain Obsidian-native.
     this.view.dom.addEventListener('dragover', this.onGridExternalDragOver, true);
@@ -11278,7 +11254,7 @@ const editorExtension = [
     document.addEventListener('drop', this.hideExternalImageDropMarker, true);
     document.addEventListener('dragend', this.hideExternalImageDropMarker, true);
     window.addEventListener('blur', this.hideExternalImageDropMarker, true);
-    document.addEventListener("keydown", this.onKeyDown, true);
+    this.bindKeyDocument();
     this.view.contentDOM.addEventListener("beforeinput", this.onBeforeInput, true);
     this.view.contentDOM.addEventListener("paste", this.onPaste, true);
     // Protect the native rendered thumbnail before CodeMirror receives its
@@ -11459,6 +11435,14 @@ const editorExtension = [
     this.view.focus();
   }
 
+  bindKeyDocument() {
+    const doc = this.view.dom.ownerDocument;
+    if (doc === this.keyDocument) return;
+    this.keyDocument?.removeEventListener('keydown', this.onKeyDown, true);
+    this.keyDocument = doc;
+    doc.addEventListener('keydown', this.onKeyDown, true);
+  }
+
   onKeyDown(event) {
     // Source keyboard editing remains native. Modifier keys must not clear
     // the anchor for the next gutter click.
@@ -11468,15 +11452,16 @@ const editorExtension = [
     // PDFs, callouts), so restricting keys to .cm-content or <body> alone
     // breaks the longstanding LMS Delete shortcut. However a title, native
     // Properties field, modal or another editor must NEVER be intercepted.
+    const doc = this.view.dom.ownerDocument;
     const keyTarget = event.target;
-    const keyElement = keyTarget instanceof Element ? keyTarget
-      : (keyTarget instanceof Node ? keyTarget.parentElement : null);
+    const keyElement = keyTarget?.nodeType === 1 ? keyTarget
+      : (keyTarget?.nodeType ? keyTarget.parentElement : null);
     const editableSelector = 'input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"], [role="combobox"], [role="searchbox"]';
     const isForeignEditable = element => {
-      const editor = element instanceof Element ? element.closest(editableSelector) : null;
+      const editor = element?.nodeType === 1 ? element.closest(editableSelector) : null;
       return !!editor && editor !== this.view.contentDOM;
     };
-    const activeElement = document.activeElement;
+    const activeElement = doc.activeElement;
     if (isForeignEditable(keyElement) || isForeignEditable(activeElement)) return;
     // The VN modal hosts THIS registered Markdown CodeMirror editor. A
     // blanket `.modal` rejection used to suppress Backspace on every LMS
@@ -11484,30 +11469,30 @@ const editorExtension = [
     // dialogs, menus, search fields and other modal editors remain protected.
     const ownModal = this.view.dom.closest('.lms-modal-editor-window');
     const keyModal = keyElement?.closest('.modal');
-    const activeModal = activeElement instanceof Element ? activeElement.closest('.modal') : null;
+    const activeModal = activeElement?.nodeType === 1 ? activeElement.closest('.modal') : null;
     if ((keyModal && keyModal !== ownModal) ||
         (activeModal && activeModal !== ownModal) ||
         keyElement?.closest('.menu, .suggestion-container') ||
-        (activeElement instanceof Element && activeElement.closest('.menu, .suggestion-container'))) return;
+        (activeElement?.nodeType === 1 && activeElement.closest('.menu, .suggestion-container'))) return;
     // With multiple CodeMirror panes, an LMS selection from a different pane
     // must not capture that pane's keystrokes.
     const keyEditor = keyElement?.closest('.cm-editor');
     if (keyEditor && keyEditor !== this.view.dom) return;
-    const focusedEditor = activeElement instanceof Element ? activeElement.closest('.cm-editor') : null;
+    const focusedEditor = activeElement?.nodeType === 1 ? activeElement.closest('.cm-editor') : null;
     if (focusedEditor && focusedEditor !== this.view.dom) return;
 
-    const inThisEditor = keyTarget instanceof Node && this.view.dom.contains(keyTarget);
+    const inThisEditor = keyTarget?.nodeType && this.view.dom.contains(keyTarget);
     const ownLeaf = this.view.dom.closest('.workspace-leaf');
     const modalNavigationTarget = Boolean(ownModal && keyElement?.closest?.('.vn-modal-note-navigation') &&
       ownModal.contains(keyElement) && this.view.dom.closest('.lms-modal-editor-window') === ownModal);
     const selectionKeyboardTarget = this.marginSelectionActive && (
-      keyTarget === document || keyTarget === document.body ||
-      keyTarget === document.documentElement ||
+      keyTarget === doc || keyTarget === doc.body ||
+      keyTarget === doc.documentElement ||
       modalNavigationTarget ||
       // The modal's focus trap can restore focus to its container after the
       // native editor was blurred by an image/PDF block selection.
       (ownModal && keyTarget === ownModal) ||
-      (keyTarget instanceof Node && (this.overlay.contains(keyTarget) ||
+      (keyTarget?.nodeType && (this.overlay.contains(keyTarget) ||
         (ownLeaf && ownLeaf.contains(keyTarget))))
     );
     if (!inThisEditor && !selectionKeyboardTarget) return;
@@ -11698,7 +11683,7 @@ const editorExtension = [
     if (event.key === "Escape" && !this.marginSelectionActive) {
       const editorFocused = !!this.view.hasFocus ||
         (this.view.contentDOM instanceof Element &&
-          this.view.contentDOM.contains(document.activeElement));
+          this.view.contentDOM.contains(activeElement));
       if (!editorFocused) return;
 
       event.preventDefault();
@@ -12235,7 +12220,6 @@ const editorExtension = [
   }
 
   onSettingsChanged() {
-    if (!lmsPluginSettings.gridImageDragEnabled) this.clearGridDrag();
     this.scheduleOverlayPositionUpdate();
   }
 
@@ -12373,67 +12357,10 @@ const editorExtension = [
     this.hoverRefreshFrame = requestAnimationFrame(this.refreshHoverLoop);
   }
 
-  hideGridDragGrip() {
-    this.gridDragHover = null;
-    this.gridDragGrip.style.display = 'none';
-    document.removeEventListener('pointermove', this.onGridDragGlobalPointerMove, true);
-  }
-
   clearGridDrag() {
     this.gridDrag = null;
     this.gridDragDrop = null;
     this.gridDragLine.style.display = 'none';
-    this.gridDragGrip.style.opacity = '';
-    this.hideGridDragGrip();
-  }
-
-  onGridDragGlobalPointerMove(event) {
-    if (this.gridDrag || this.gridDragGrip.contains(event.target) ||
-        this.view.dom.contains(event.target)) return;
-    this.hideGridDragGrip();
-  }
-
-  onGridDragPointerMove(event) {
-    // Do not even hit-test or measure the editor while the mode is OFF.
-    if (!lmsPluginSettings.gridImageDragEnabled) return;
-    if (this.gridDrag || this.view.state.readOnly || !(event.target instanceof Element)) return;
-    const image = event.target.closest('img, .image-embed');
-    if (!image || !this.view.dom.contains(image)) {
-      this.hideGridDragGrip();
-      return;
-    }
-    const gallery = image.closest('.callout[data-callout="lms-grid"]');
-    let source = null, host = null;
-    if (gallery) {
-      const marker = lmsGridMarkerAtElement(this.view, gallery);
-      const index = lmsGridDomImageIndex(gallery, image);
-      const data = marker != null ? lmsGridItems(this.view, marker) : null;
-      if (data && index >= 0 && index < data.images.length) {
-        source = {kind:'grid', marker, index};
-        host = image.closest('p');
-      }
-    } else {
-      const line = this.lmsStandaloneImageLine({target:image});
-      if (line != null) {
-        source = {kind:'standalone', line};
-        host = image.closest('.image-embed') || image;
-      }
-    }
-    if (!source || !host) { this.hideGridDragGrip(); return; }
-    const id = source.kind === 'grid' ? `g:${source.marker}:${source.index}` : `i:${source.line}`;
-    if (this.gridDragHover?.id === id && this.gridDragGrip.style.display !== 'none') return;
-    const r = host.getBoundingClientRect();
-    if (!(r.width > 16 && r.height > 16)) { this.hideGridDragGrip(); return; }
-    this.gridDragHover = {id, source, doc:this.view.state.doc};
-    if (this.gridDragGrip.parentNode !== document.body) document.body.appendChild(this.gridDragGrip);
-    // Obsidian's block-edit control may occupy the upper-right corner of the
-    // last grid tile. Place the grip consistently at the upper-left instead.
-    const x = Math.min(window.innerWidth - 31, Math.max(0, r.left + 5));
-    const y = Math.min(window.innerHeight - 31, Math.max(0, r.top + 5));
-    this.gridDragGrip.style.left = `${Math.round(x)}px`;
-    this.gridDragGrip.style.top = `${Math.round(y)}px`;
-    this.gridDragGrip.style.display = 'flex';
-    document.addEventListener('pointermove', this.onGridDragGlobalPointerMove, true);
   }
 
   lmsPointerImageGridContext(event) {
@@ -12450,7 +12377,6 @@ const editorExtension = [
   onStandaloneImageDragStart(event) {
     // Native images already support dragging. Connect only an exact rendered
     // standalone source in this Live editor to the existing atomic grid move.
-    // The optional hover-grip preference does not disable native image drags.
     if (event.defaultPrevented || !event.dataTransfer || this.view.state.readOnly ||
         !this.isLivePreview() || this.moveDrag || this.shiftDrag ||
         !(event.target instanceof Element) || !event.target.closest('.image-embed') ||
@@ -12465,22 +12391,6 @@ const editorExtension = [
     event.dataTransfer.effectAllowed='move';
     event.dataTransfer.setData('application/x-lms-grid-image','lms-grid-image');
     event.stopImmediatePropagation();
-  }
-
-  onGridDragStart(event) {
-    if (!lmsPluginSettings.gridImageDragEnabled || !this.gridDragHover || this.view.state.readOnly ||
-        this.view.state.doc !== this.gridDragHover.doc || !event.dataTransfer) {
-      event.preventDefault(); return;
-    }
-    const note=lmsFileForEditor(lmsPluginApp,this.view);
-    this.gridDrag = {...this.gridDragHover, note, notePath:note?.path,
-      source:{...this.gridDragHover.source,all:event.shiftKey}};
-    this.gridDragDrop = null;
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('application/x-lms-grid-image', 'lms-grid-image');
-    // The draggable must remain in the DOM until native dragend.
-    this.gridDragGrip.style.opacity = '0.45';
-    event.stopPropagation();
   }
 
   onGridDragOver(event) {
@@ -12702,7 +12612,6 @@ const editorExtension = [
     // The next native dragover will compute a fresh insertion position.
     this.hideExternalImageDropMarker();
     this.hideGridExternalDropMarker();
-    if (!this.gridDrag) this.hideGridDragGrip();
     this.externalFileDrop=null;
   }
 
@@ -14570,8 +14479,7 @@ const editorExtension = [
     menu.addItem(item => item.setTitle(uiText("ui.image-information")).setIcon('info')
       .onClick(() => this.lmsOpenImageInformation(image)));
     this.lmsAddImageDownloadMenuItem(menu,image);
-    menu.addSeparator();
-    lmsAddGridImageDragToggle(menu);
+
     menu.showAtMouseEvent(event);
   }
 
@@ -14615,13 +14523,11 @@ const editorExtension = [
       menu.addItem(it => it.setTitle(uiText("ui.move-image-right")).setIcon('arrow-right')
         .setDisabled(index === items.images.length - 1)
         .onClick(() => this.lmsGalleryApply(lmsGridAction(this.view, marker, 'right', index))));
-      menu.addItem(it=>it.setTitle(uiText("ui.remove-image-from-grid")).setIcon('trash-2').onClick(()=>this.lmsGalleryOpenRemoveModal(marker,index,menuDoc)));
       menu.addItem(it => it.setTitle(uiText("ui.detach-image-from-grid")).setIcon('arrow-up-right')
         .onClick(() => this.lmsGalleryApply(lmsGridAction(this.view, marker, 'extract', index))));
+      menu.addItem(it=>it.setTitle(uiText("ui.remove-image-from-grid")).setIcon('trash-2').onClick(()=>this.lmsGalleryOpenRemoveModal(marker,index,menuDoc)));
       menu.addSeparator();
     }
-    lmsAddGridImageDragToggle(menu);
-    menu.addSeparator();
     menu.addItem(it => it.setTitle(uiText("ui.image-grid-settings-2")).setIcon('columns-3')
       .onClick(() => this.lmsGalleryOpenSettingsModal(marker)));
     menu.addItem(it => it.setTitle(uiText("ui.dissolve-image-grid")).setIcon('layout-grid')
@@ -14636,7 +14542,6 @@ const editorExtension = [
     if (index < 0) return;
     // The drag grip lives in document.body. Without explicitly hiding it,
     // it remains visible over the lightbox until the next pointer movement.
-    this.hideGridDragGrip();
     new LmsNoteImageLightbox(lmsPluginApp, images, index).open();
   }
 
@@ -15213,10 +15118,6 @@ const editorExtension = [
         if (!gridSourceUnchanged()) return;
         this.lmsGalleryApply(lmsGridAction(this.view, completeGrid.info.first, 'dissolve'));
       }));
-    if (gridMenu) {
-      gridMenu.addSeparator();
-      lmsAddGridImageDragToggle(gridMenu);
-    }
 
     // 0.19.66: Table creation is an INSERT action, not an operation that
     // requires one fully selected existing table. Keep the command visible
@@ -15457,6 +15358,16 @@ const editorExtension = [
     if(singleFileLine&&sourceFile&&!gridMenu&&lmsPdfWidth.parseLine(this.view.state.doc.line(fileBlockCandidate).text)){
       menu.addItem(item=>item.setTitle(uiText("ui.pdf-width-2")).setIcon('columns-2')
         .onClick(()=>{if(menuSourceUnchanged()&&lmsFileForEditor(lmsPluginApp,this.view)===sourceFile)this.lmsPdfOpenWidthModal(fileBlockCandidate);}));
+    }
+    if (singleFileLine && sourceFile && !gridMenu &&
+        lmsPdfLinkForEmbed(lmsPluginApp, sourceFile, this.view.state.doc.line(fileBlockCandidate).text)) {
+      menu.addSeparator();
+      menu.addItem(item => item.setTitle(uiText("ui.embed-pdf")).setIcon('file-text').onClick(() => {
+        if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp, this.view) !== sourceFile) return;
+        const line = this.view.state.doc.line(fileBlockCandidate);
+        const embed = lmsPdfLinkForEmbed(lmsPluginApp, sourceFile, line.text);
+        if (embed) this.lmsGalleryApply({from: line.from, to: line.to, insert: embed}, 'input.lms-link-to-pdf');
+      }));
     }
     if (pdfCandidate && sourceFile && !gridMenu) {
       menu.addSeparator();
@@ -17919,6 +17830,7 @@ const editorExtension = [
   }
 
   update(update) {
+    this.bindKeyDocument();
     if (this.inlineEditor) return;
     this.pdfWidths?.schedule();
     // CodeMirror can retain this ViewPlugin across mode changes. Drop the
@@ -18074,7 +17986,6 @@ const editorExtension = [
     this.view.dom.removeEventListener('dragover', this.onExternalImageDragOver, true);
     this.view.dom.removeEventListener('drop', this.onExternalImageDrop, true);
     this.view.dom.removeEventListener('dragleave', this.onExternalImageDragLeave, true);
-    this.view.dom.removeEventListener('pointermove', this.onGridDragPointerMove);
     this.view.dom.removeEventListener('dragover', this.onGridDragOver, true);
     this.view.dom.removeEventListener('drop', this.onGridDrop, true);
     this.view.dom.removeEventListener('dragover', this.onGridExternalDragOver, true);
@@ -18083,20 +17994,16 @@ const editorExtension = [
     document.removeEventListener('drop', this.hideGridExternalDropMarker, true);
     document.removeEventListener('dragend', this.hideGridExternalDropMarker, true);
     window.removeEventListener('blur', this.hideGridExternalDropMarker, true);
-    this.gridDragGrip.removeEventListener('dragstart', this.onGridDragStart);
     this.view.dom.removeEventListener('dragstart', this.onStandaloneImageDragStart, true);
     document.removeEventListener('dragend', this.onGridDragEnd, true);
     window.removeEventListener('blur', this.onGridDragEnd);
-    this.gridDragGrip.removeEventListener('dragend', this.onGridDragEnd);
-    document.removeEventListener('pointermove', this.onGridDragGlobalPointerMove, true);
     this.clearGridDrag();
     this.imageGridPointer?.dispose();
-    this.gridDragGrip.remove();
     this.gridDragLine.remove();
     document.removeEventListener('drop', this.hideExternalImageDropMarker, true);
     document.removeEventListener('dragend', this.hideExternalImageDropMarker, true);
     window.removeEventListener('blur', this.hideExternalImageDropMarker, true);
-    document.removeEventListener("keydown", this.onKeyDown, true);
+    this.keyDocument?.removeEventListener("keydown", this.onKeyDown, true);
     this.view.contentDOM.removeEventListener("beforeinput", this.onBeforeInput, true);
     this.view.contentDOM.removeEventListener("paste", this.onPaste, true);
     document.removeEventListener('mousedown', this.onStandaloneImageModifierMouseDown, true);
@@ -18976,21 +18883,13 @@ class LmsYoutubePosterController {
     img.decoding='async';
     img.loading='eager';
     img.draggable=false;
-    let imageIndex=0;
-    const variants=['maxresdefault.jpg','sddefault.jpg','hqdefault.jpg','mqdefault.jpg'];
+    // The standard poster is available for more videos than the optional
+    // maxres/sd variants. The play button also works without a thumbnail.
     img.addEventListener('load',()=>{
-      // Some missing high-resolution thumbnails return a tiny placeholder
-      // with HTTP 200; try the next known variant.
-      if(img.naturalWidth<300 && imageIndex+1<variants.length) {
-        imageIndex++;img.src=`https://i.ytimg.com/vi/${video.id}/${variants[imageIndex]}`;
-      }
+      if(img.naturalWidth<300)button.classList.add('lms-youtube-poster-noimage');
     });
-    img.addEventListener('error',()=>{
-      if(imageIndex+1<variants.length) {
-        imageIndex++;img.src=`https://i.ytimg.com/vi/${video.id}/${variants[imageIndex]}`;
-      } else button.classList.add('lms-youtube-poster-noimage');
-    });
-    img.src=`https://i.ytimg.com/vi/${video.id}/${variants[0]}`;
+    img.addEventListener('error',()=>button.classList.add('lms-youtube-poster-noimage'));
+    img.src=`https://i.ytimg.com/vi/${video.id}/hqdefault.jpg`;
     const play=document.createElement('span');
     play.className='lms-youtube-poster-play';
     play.setAttribute('aria-hidden','true');
@@ -19670,7 +19569,7 @@ class LineMarginSelector extends Plugin {
   }
   async onload() {
     const stored = await this.loadData() || {};
-    this.settings = Object.assign({ gap: DEFAULT_GAP, width: DEFAULT_WIDTH, minWidthVw: DEFAULT_MIN_WIDTH_VW, color: DEFAULT_COLOR, autoScroll: DEFAULT_AUTO_SCROLL, scrollZone: DEFAULT_SCROLL_ZONE, scrollSpeed: DEFAULT_SCROLL_SPEED, finalNewline: DEFAULT_FINAL_NEWLINE, gridColumns: DEFAULT_GRID_COLUMNS, gridImageDragEnabled: false, compactBlankLinesEnabled: true,
+    this.settings = Object.assign({ gap: DEFAULT_GAP, width: DEFAULT_WIDTH, minWidthVw: DEFAULT_MIN_WIDTH_VW, color: DEFAULT_COLOR, autoScroll: DEFAULT_AUTO_SCROLL, scrollZone: DEFAULT_SCROLL_ZONE, scrollSpeed: DEFAULT_SCROLL_SPEED, finalNewline: DEFAULT_FINAL_NEWLINE, gridColumns: DEFAULT_GRID_COLUMNS, compactBlankLinesEnabled: true,
       youtubeWidthMode: DEFAULT_YOUTUBE_WIDTH_MODE, youtubeFixedWidth: DEFAULT_YOUTUBE_FIXED_WIDTH,
       youtubePosterEnabled: DEFAULT_YOUTUBE_POSTER_ENABLED }, stored);
     // Vorhandene data.json benötigt keine Migration: 10 % ist der neue Default.
@@ -19688,7 +19587,6 @@ class LineMarginSelector extends Plugin {
     if (lmsGridUpgradeDefaultSettings(this.settings, stored)) {
       await this.saveData(this.settings);
     }
-    this.settings.gridImageDragEnabled = this.settings.gridImageDragEnabled === true;
     this.settings.compactBlankLinesEnabled = this.settings.compactBlankLinesEnabled !== false;
     this.settings.youtubeWidthMode = lmsYoutubeSizingMode(this.settings.youtubeWidthMode);
     this.settings.youtubeFixedWidth = lmsYoutubeSizingWidth(this.settings.youtubeFixedWidth);

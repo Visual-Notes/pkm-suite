@@ -11,7 +11,7 @@ function createSuitePresenter(suite,{validate=()=>{}}={}){
   if(unsupported.length)throw Error('Live settings application not yet supported: '+unsupported.join(', '));
   const oldPreferences=suite.storage.data.preferences,newPreferences=settings.preferences;
   const preferenceKeys=new Set([...Object.keys(oldPreferences),...Object.keys(newPreferences)]);
-  if([...preferenceKeys].some(key=>!['appearance','calendarEnabled','dialogWidths','sharedDefaults'].includes(key)&&canonical(oldPreferences[key])!==canonical(newPreferences[key])))throw Error('Live preference application not yet supported');
+  if([...preferenceKeys].some(key=>!['appearance','calendarEnabled','dialogWidths','sharedDefaults','starterBasePending'].includes(key)&&canonical(oldPreferences[key])!==canonical(newPreferences[key])))throw Error('Live preference application not yet supported');
   const nav=modulesChanged.includes('visual-navigator')?suite.getModule('visual-navigator'):null;
   if(modulesChanged.includes('visual-navigator')&&(!nav||!settings.modules['visual-navigator']))throw Error('Live navigation module unavailable');
   const before=copy(suite.storage.data),previousModule=nav?copy(nav.store.data):null;
@@ -37,6 +37,8 @@ function createSuitePresenter(suite,{validate=()=>{}}={}){
    else delete suite.storage.data.preferences.dialogWidths;
    if(Object.hasOwn(newPreferences,'sharedDefaults'))suite.storage.data.preferences.sharedDefaults=copy(newPreferences.sharedDefaults);
    else delete suite.storage.data.preferences.sharedDefaults;
+   if (newPreferences.starterBasePending === true) suite.storage.data.preferences.starterBasePending = true;
+   else delete suite.storage.data.preferences.starterBasePending;
    suite.storage.data.preferences.calendarEnabled=newPreferences.calendarEnabled;
    suite.applyAppearance();
    for(const {operation}of handlers)await operation.render();
