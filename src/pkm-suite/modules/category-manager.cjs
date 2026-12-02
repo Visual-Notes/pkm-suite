@@ -1063,7 +1063,10 @@ class CategoryManagerPlugin extends Plugin {
       this.registerBasesView(BASES_SELECTION_TABLE_TYPE, {
         name: uiText("bases.selectionTable"), icon: 'table',
         factory: (controller, containerEl) => new CmgrBasesTableView(controller, containerEl, this, true),
-        options: () => [{...pageOptions()[0], displayName: uiText("bases.rowsPerPage")}]
+        options: () => [
+          {...pageOptions()[0], displayName: uiText("bases.rowsPerPage")},
+          {type:'toggle', key:'cmgrOpenFilesInModal', displayName:uiText("bases.openFilesInModal"), default:true}
+        ]
       });
     }
 
@@ -3268,6 +3271,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }
     this.disposed = false;
     this.bulkMoving = false;
+    this.fileOpenRequest = 0;
     if (customColumns) this.registerDomEvent(this.host.ownerDocument, 'click', event => {
       const active = this.activePropertyEditor;
       if (!active || active.cell.contains(event.target) || event.target.closest?.('.suggestion-container, .popover')) return;
@@ -3876,8 +3880,23 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     if (this.customColumns) link.setAttribute('href', '#');
     link.addEventListener('click', event => {
       event.preventDefault();
-      void this.plugin.app.workspace.openLinkText(file.path, '', this.customColumns && (event.metaKey || event.ctrlKey));
+      void this.openFileLink(file, event).catch(notifyError);
     });
+  }
+
+  async openFileLink(file, event) {
+    const {app} = this.plugin;
+    const newTab = this.customColumns && (event.metaKey || event.ctrlKey);
+    const openModal = this.customColumns && !newTab && this.config.get('cmgrOpenFilesInModal') !== false;
+    const request = ++this.fileOpenRequest;
+    if (openModal) {
+      const paths = isMarkdownFile(file)
+        ? (this.currentEntries ?? this.viewEntries()).map(entry => entry.file).filter(isMarkdownFile).map(note => note.path)
+        : null;
+      if (await this.plugin.suiteOpenBaseFileInModal?.(file,paths)) return;
+      if (this.disposed || request !== this.fileOpenRequest) return;
+    }
+    await app.workspace.openLinkText(file.path,'',newTab || openModal);
   }
 
   renderPropertyValue(cell, value) {

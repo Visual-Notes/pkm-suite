@@ -454,6 +454,13 @@ class PkmSuitePlugin extends Plugin{
   module.suiteOpenDesktopLayout=()=>{this.app.setting.open();this.app.setting.openTabById(this.manifest.id);this.settingPage.section='layout';this.settingPage.display();};
   module.suiteNoteBackdrop=()=>this.getSharedModalBackdrop();module.suiteRefreshDialogBackdrops=()=>this.refreshDialogBackdrops();
   if(id==='category-manager'){
+   module.suiteOpenBaseFileInModal=(file,navigationPaths)=>{
+    const navigator=this.getModule('visual-navigator');
+    if(!navigator)return false;
+    return file.extension.toLowerCase()==='md'
+      ? navigator.openNoteInModal(file,navigationPaths)
+      : navigator.openAttachmentInModalConfirmed(file,true);
+   };
    module.suiteTrashNotes=(paths,onResult,allFiles)=>{const vn=this.getModule('visual-navigator');if(!vn)throw Error(uiText("ui.note-management-is-not-currently-available"));return vn.trashNotes(paths,onResult,allFiles);};
    module.suiteBeginNameMigration=async()=>{if(this.nameMigrationPending)throw Error(uiText("ui.a-name-change-is-already-underway"));const vn=this.getModule('visual-navigator');await Promise.all([vn?.saveQueue,vn?.sourceSaveQueue].filter(Boolean));this.nameMigrationPending=true;};
    module.suiteEndNameMigration=()=>{this.nameMigrationPending=false;};

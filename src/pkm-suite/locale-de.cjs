@@ -535,6 +535,7 @@ module.exports = {
   "ui.cat-selected": "{0} CAT ausgewählt",
   "ui.cat-sub-are-the-visible-names-cm": "CAT/SUB sind die sichtbaren Namen; CM_CAT_IDS und CM_SUB_IDS sind ihre technischen Katalog-IDs. Eindeutige Zuordnungen erhalten fehlende oder berichtigte IDs; Namen und Notizinhalt bleiben unverändert. Vollständige Original-Markdown-Dateien werden zuvor im Backup-Ordner als JSON gesichert.",
   "ui.cat-sub-catalogue-compared": "CAT/SUB-Katalog abgeglichen: ",
+  "bases.openFilesInModal": "Dateien im Modalfenster öffnen",
   "bases.selectionTable": "Tabelle mit Auswahl",
   "bases.rowsPerPage": "Zeilen pro Seite",
   "bases.selectedRows": "{total} Dateien · {count} ausgewählt",
