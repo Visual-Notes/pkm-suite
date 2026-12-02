@@ -1,8 +1,9 @@
 'use strict';
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource } = require('../attachment-location.cjs');
+const { normalizeTag, tagsFromProperty } = require('../note-tags.cjs');
 
 /* Category Manager 0.2.50 – eigenständiges Obsidian-Plugin, ohne Laufzeit-Abhängigkeiten zu VN/LMS. */
-const { getLanguage, Plugin, Modal, Menu, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, RenderContext, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
+const { getAllTags, getLanguage, Plugin, Modal, Menu, PluginSettingTab, Setting, Notice, MarkdownView, BasesView, RenderContext, TFile, TFolder, parseYaml, setIcon } = require('obsidian');
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 
 // Obsidian converts aria-label into a large black hover tooltip. Retain a
@@ -3945,11 +3946,122 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     }
   }
 
+  async updateTagCell(file, change) {
+    if (this.app.vault.getFileByPath(file.path) !== file)
+      throw new Error(uiText("ui.choose-an-existing-markdown-note"));
+    await this.app.fileManager.processFrontMatter(file, fm => {
+      const field = Object.keys(fm).find(name => keyOf(name) === 'tags') ?? 'tags';
+      const current = tagsFromProperty(fm[field]);
+      if (!current.valid) throw new Error(uiText("ui.the-existing-tags-property-has-an-unsupported"));
+      const updated = change(current.tags);
+      if (same(current.tags, updated)) return;
+      if (updated.length) fm[field] = updated;
+      else delete fm[field];
+    });
+  }
+
+  openTagInput(cell, entry, key) {
+    if (this.activePropertyEditor?.cell === cell) return;
+    if (this.activePropertyEditor) {
+      void this.closePropertyEditor(this.activePropertyEditor).then(() => {
+        const current = this.currentPropertyCell(cell,entry.file,key);
+        if (current) this.openTagInput(current,entry,key);
+      });
+      return;
+    }
+    const active = { cell, entry, key, writes:Promise.resolve() };
+    try {
+      const widget = this.app.metadataTypeManager.getWidget('tags');
+      const host = cell.createDiv({ cls:'metadata-property-value cmgr-bases-inline-property cmgr-bases-tag-input', attr:{'data-property-type':'tags'} });
+      this.activePropertyEditor = active;
+      widget.render(host,[],{
+        app:this.app, key:'tags', sourcePath:entry.file.path, hoverSource:'bases', blur:()=>{},
+        onChange:values=>{
+          if (!Array.isArray(values) || !values.length) return;
+          const added = values.map(normalizeTag).filter(Boolean);
+          if (!added.length) return;
+          active.writes = active.writes.then(() => this.updateTagCell(entry.file,tags => {
+            const updated = new Map(tags.map(tag => [keyOf(tag),tag]));
+            for (const tag of added) if (!updated.has(keyOf(tag))) updated.set(keyOf(tag),tag);
+            return [...updated.values()];
+          })).catch(notifyError);
+          void this.closePropertyEditor(active);
+        }
+      });
+      const input = host.querySelector('[contenteditable="true"], input');
+      if (input) {
+        setCmgrAccessibleName(input,uiText("bases.addTag"));
+        input.focus({preventScroll:true});
+      }
+      host.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation();
+        void this.closePropertyEditor(active);
+      });
+    } catch (error) {
+      if (this.activePropertyEditor === active) void this.closePropertyEditor(active);
+      notifyError(error);
+    }
+  }
+
+  renderTagCell(cell, entry, key) {
+    const cache = this.app.metadataCache.getFileCache(entry.file);
+    const fm = cache?.frontmatter ?? {};
+    const field = Object.keys(fm).find(name => keyOf(name) === 'tags') ?? 'tags';
+    const property = tagsFromProperty(fm[field]);
+    if (!property.valid) {
+      cell.title = uiText("ui.the-existing-tags-property-has-an-unsupported");
+      this.renderPropertyValue(cell,entry.getValue(key));
+      return;
+    }
+    const tags = cell.createDiv({ cls:'cmgr-bases-tag-list' });
+    const textTags = new Set((cache?.tags ?? []).map(item => normalizeTag(item.tag)).filter(Boolean).map(keyOf));
+    const assigned = new Set(property.tags.map(keyOf));
+    for (const tag of property.tags) {
+      const chip = tags.createSpan({ cls:'cmgr-bases-tag-chip' });
+      chip.createSpan({ text:tag });
+      const label = uiText("bases.removeTag",{tag});
+      const remove = chip.createEl('button',{ cls:'cmgr-bases-tag-button', attr:{type:'button', title:label} });
+      setIcon(remove,'x');
+      setCmgrAccessibleName(remove,label);
+      remove.addEventListener('click', async () => {
+        remove.disabled = true;
+        try {
+          if (this.activePropertyEditor) await this.closePropertyEditor(this.activePropertyEditor);
+          await this.updateTagCell(entry.file,current => current.filter(value => keyOf(value) !== keyOf(tag)));
+        } catch (error) { notifyError(error); }
+        finally { remove.disabled = false; }
+      });
+    }
+    if (key === 'file.tags' && cache) {
+      for (const raw of getAllTags(cache) ?? []) {
+        const tag = normalizeTag(raw);
+        if (!tag || assigned.has(keyOf(tag))) continue;
+        assigned.add(keyOf(tag));
+        const title = uiText(textTags.has(keyOf(tag)) ? "bases.tagInNoteText" : "bases.tagOutsideProperty",{tag});
+        const chip = tags.createSpan({ cls:'cmgr-bases-tag-chip cmgr-bases-tag-chip-reference', attr:{title}, text:tag });
+        const icon = chip.createSpan({ cls:'cmgr-bases-tag-source', attr:{'aria-hidden':'true'} });
+        setIcon(icon,textTags.has(keyOf(tag)) ? 'text' : 'tag');
+      }
+    }
+    if (typeof this.app.metadataTypeManager?.getWidget !== 'function') return;
+    const label = uiText("bases.addTag");
+    const add = tags.createEl('button',{ cls:'cmgr-bases-tag-button cmgr-bases-tag-add', attr:{type:'button', title:label} });
+    setIcon(add,'plus');
+    setCmgrAccessibleName(add,label);
+    add.addEventListener('click', () => this.openTagInput(cell,entry,key));
+  }
+
   renderPropertyCell(cell, entry, key) {
     cell.empty();
     cell.dataset.cmgrPropertyKey = key;
+    cell.removeAttribute('title');
+    if ((key === 'file.tags' || keyOf(key) === 'note.tags') && isMarkdownFile(entry.file)) {
+      this.renderTagCell(cell,entry,key);
+      return;
+    }
     if (key === 'file.name') { this.renderFileLink(cell,entry.file); return; }
-    const field = key === 'file.tags' ? 'tags' : key.startsWith('note.') ? key.slice(5) : null;
+    const field = key.startsWith('note.') ? key.slice(5) : null;
     const normalized = field?.toUpperCase();
     const category = normalized === PROPERTY_CAT || normalized === PROPERTY_SUB;
     if (!field || !isMarkdownFile(entry.file) || [PROPERTY_CAT_IDS,PROPERTY_SUB_IDS].includes(normalized) ||
@@ -3958,7 +4070,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       return;
     }
     const display = cell.createDiv({ cls:'cmgr-bases-editable-value', attr:{role:'button',tabindex:'0'} });
-    const label = uiText(key === 'file.tags' ? "bases.editNoteTags" : "bases.editProperty",{name:this.config.getDisplayName(key)});
+    const label = uiText("bases.editProperty",{name:this.config.getDisplayName(key)});
     display.title = label;
     display.setAttribute('aria-label',label);
     this.renderPropertyValue(display,entry.getValue(key));

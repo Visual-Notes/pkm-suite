@@ -281,6 +281,30 @@
 .cmgr-bases-inline-property { max-width: 100%; }
 .cmgr-bases-inline-property input { max-width: 100%; min-width: 0; }
 
+.cmgr-bases-tag-list { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.cmgr-bases-tag-chip {
+  display: inline-flex; align-items: center; max-width: 100%; gap: 1px;
+  padding-inline-start: 7px; border-radius: var(--radius-m);
+  background: var(--background-secondary); color: var(--text-normal);
+}
+.cmgr-bases-tag-chip > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.cmgr-bases-tag-chip-reference {
+  padding: 3px 7px; gap: 4px; color: var(--text-muted);
+  background: transparent; border: 1px solid var(--background-modifier-border);
+}
+.cmgr-bases-tag-source { display: inline-flex; }
+.cmgr-bases-tag-source .svg-icon { width: 12px; height: 12px; }
+.cmgr-bases-selection-table button.cmgr-bases-tag-button {
+  display: inline-grid; place-items: center; flex: none;
+  padding: 2px; min-width: 24px; height: 24px; border-radius: var(--radius-s);
+  background: transparent; box-shadow: none; color: var(--text-muted);
+}
+.cmgr-bases-selection-table button.cmgr-bases-tag-button:hover {
+  background: var(--background-modifier-hover); color: var(--text-normal);
+}
+.cmgr-bases-tag-button .svg-icon { width: 14px; height: 14px; }
+.cmgr-bases-tag-input { margin-top: 4px; }
+
 .cmgr-bases-table tr:hover { background: var(--background-modifier-hover); }
 
 
