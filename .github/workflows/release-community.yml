@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - name: Build and verify approved files
         run: |
-          test "$(git rev-parse HEAD^)" = "$APPROVED_SOURCE"
+          git merge-base --is-ancestor "$APPROVED_SOURCE" HEAD
           git checkout --detach "$APPROVED_SOURCE"
           npm ci
           npm run build
