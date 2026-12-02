@@ -303,7 +303,17 @@
   background: var(--background-modifier-hover); color: var(--text-normal);
 }
 .cmgr-bases-tag-button .svg-icon { width: 14px; height: 14px; }
-.cmgr-bases-tag-input { margin-top: 4px; }
+.modal.cmgr-bases-tag-picker { width: min(420px, 90vw); }
+.cmgr-bases-tag-search { display: grid; gap: 6px; }
+.cmgr-bases-tag-search input { width: 100%; }
+.cmgr-bases-tag-matches {
+  display: flex; flex-direction: column; gap: 2px; margin-block: 10px;
+  max-height: min(250px, 35vh); overflow-y: auto;
+}
+.cmgr-bases-tag-matches button {
+  justify-content: flex-start; flex: none; box-shadow: none; overflow-wrap: anywhere;
+}
+.cmgr-bases-tag-picker .cmgr-warning:empty { display: none; }
 
 .cmgr-bases-table tr:hover { background: var(--background-modifier-hover); }
 

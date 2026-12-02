@@ -3161,6 +3161,69 @@ class ImportModal extends Modal {
 // Ohne Bases-API muss das Modul trotzdem laden. Die Registrierung in onload
 // bleibt auf Hosts mit echter BasesView und registerBasesView beschränkt.
 const CmgrBasesViewBase = typeof BasesView === 'function' ? BasesView : class {};
+class CmgrTagPicker extends Modal {
+  constructor(app, tags, save) {
+    super(app);
+    this.tags = tags;
+    this.save = save;
+    this.busy = false;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('cmgr-bases-tag-picker');
+    this.setTitle(uiText("bases.addTag"));
+    const form = this.contentEl.createEl('form');
+    const label = form.createEl('label',{ cls:'cmgr-bases-tag-search' });
+    label.createSpan({ text:uiText("bases.searchOrCreateTag") });
+    const input = label.createEl('input',{type:'text', attr:{autocomplete:'off',spellcheck:'false'}});
+    const matches = form.createDiv({cls:'cmgr-bases-tag-matches'});
+    const error = form.createDiv({cls:'cmgr-warning',attr:{role:'status'}});
+    const submit = form.createEl('button',{text:uiText("bases.addTag"),cls:'mod-cta',attr:{type:'submit'}});
+    const render = () => {
+      const query = keyOf(input.value.replace(/^\s*#/, ''));
+      matches.empty();
+      for (const tag of this.tags) {
+        if (!keyOf(tag).includes(query)) continue;
+        createButton(matches,tag,() => void apply(tag));
+      }
+      if (!matches.childElementCount) matches.createDiv({cls:'cmgr-hint',text:uiText("bases.noMatchingTags")});
+      error.textContent = '';
+      submit.disabled = !query;
+    };
+    const apply = async tag => {
+      if (this.busy) return;
+      if (!tag) {
+        error.textContent = uiText("ui.invalid-tag-avoid-spaces-commas-and-empty");
+        return;
+      }
+      this.busy = true;
+      input.disabled = submit.disabled = true;
+      try {
+        await this.save(tag);
+        this.close();
+      } catch (err) {
+        error.textContent = err?.message || String(err);
+        this.busy = false;
+        input.disabled = submit.disabled = false;
+        input.focus();
+      }
+    };
+    input.addEventListener('input',render);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const tag = normalizeTag(input.value);
+      const existing = tag && this.tags.find(value => keyOf(value) === keyOf(tag));
+      const valid = tag && /^[\p{L}\p{M}\p{N}_/-]+$/u.test(tag);
+      void apply(existing || (valid ? tag : null));
+    });
+    render();
+    input.focus();
+  }
+
+  onClose() { this.contentEl.empty(); }
+}
+
+
 class CmgrBasesTableView extends CmgrBasesViewBase {
   constructor(controller, containerEl, plugin, customColumns = false) {
     super(controller);
@@ -3960,48 +4023,69 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     });
   }
 
-  openTagInput(cell, entry, key) {
-    if (this.activePropertyEditor?.cell === cell) return;
-    if (this.activePropertyEditor) {
-      void this.closePropertyEditor(this.activePropertyEditor).then(() => {
-        const current = this.currentPropertyCell(cell,entry.file,key);
-        if (current) this.openTagInput(current,entry,key);
+  async removeInlineTag(file, tag) {
+    const { vault, metadataCache, workspace } = this.app;
+    const assertCurrent = () => {
+      if (vault.getFileByPath(file.path) !== file) throw new Error(uiText("ui.choose-an-existing-markdown-note"));
+      workspace.iterateAllLeaves(leaf => {
+        if (leaf.view instanceof MarkdownView && leaf.view.file === file && (leaf.view.dirty || leaf.view.savePromise))
+          throw new Error(uiText("ui.unsaved-changes-please-save-first-and-try-again"));
       });
-      return;
+    };
+    assertCurrent();
+    const text = await vault.read(file);
+    // Reparse the actual saved source. A displayed Bases row can outlive
+    // the metadata cache entry that originally supplied the tag offsets.
+    const parsed = await metadataCache.computeMetadataAsync(new TextEncoder().encode(text).buffer);
+    if (!parsed) throw new Error(uiText("ui.the-note-changed-open-it-again"));
+    const matches = (parsed.tags ?? []).filter(item => keyOf(item.tag.slice(1)) === keyOf(tag))
+      .sort((a,b) => b.position.start.offset - a.position.start.offset);
+    if (!matches.length) return;
+    let updated = text;
+    for (const {tag:token, position} of matches) {
+      const start = position.start.offset, end = position.end.offset;
+      if (text.slice(start,end) !== token) throw new Error(uiText("ui.the-note-changed-open-it-again"));
+      updated = updated.slice(0,start) + updated.slice(end);
     }
-    const active = { cell, entry, key, writes:Promise.resolve() };
-    try {
-      const widget = this.app.metadataTypeManager.getWidget('tags');
-      const host = cell.createDiv({ cls:'metadata-property-value cmgr-bases-inline-property cmgr-bases-tag-input', attr:{'data-property-type':'tags'} });
-      this.activePropertyEditor = active;
-      widget.render(host,[],{
-        app:this.app, key:'tags', sourcePath:entry.file.path, hoverSource:'bases', blur:()=>{},
-        onChange:values=>{
-          if (!Array.isArray(values) || !values.length) return;
-          const added = values.map(normalizeTag).filter(Boolean);
-          if (!added.length) return;
-          active.writes = active.writes.then(() => this.updateTagCell(entry.file,tags => {
-            const updated = new Map(tags.map(tag => [keyOf(tag),tag]));
-            for (const tag of added) if (!updated.has(keyOf(tag))) updated.set(keyOf(tag),tag);
-            return [...updated.values()];
-          })).catch(notifyError);
-          void this.closePropertyEditor(active);
-        }
-      });
-      const input = host.querySelector('[contenteditable="true"], input');
-      if (input) {
-        setCmgrAccessibleName(input,uiText("bases.addTag"));
-        input.focus({preventScroll:true});
-      }
-      host.addEventListener('keydown', event => {
-        if (event.key !== 'Escape') return;
-        event.stopPropagation();
-        void this.closePropertyEditor(active);
-      });
-    } catch (error) {
-      if (this.activePropertyEditor === active) void this.closePropertyEditor(active);
-      notifyError(error);
+    await vault.process(file, current => {
+      assertCurrent();
+      if (current !== text) throw new Error(uiText("ui.the-note-changed-open-it-again"));
+      return updated;
+    });
+  }
+
+  async openTagPicker(entry) {
+    if (this.activePropertyEditor) await this.closePropertyEditor(this.activePropertyEditor);
+    if (this.disposed) return;
+    const {file} = entry;
+    const cache = this.app.metadataCache.getFileCache(file);
+    const fm = cache?.frontmatter ?? {};
+    const field = Object.keys(fm).find(name => keyOf(name) === 'tags') ?? 'tags';
+    const assigned = new Set(tagsFromProperty(fm[field]).tags.map(keyOf));
+    const known = new Map();
+    for (const raw of Object.keys(this.app.metadataCache.getTags?.() ?? {})) {
+      const tag = normalizeTag(raw);
+      if (tag && !assigned.has(keyOf(tag))) known.set(keyOf(tag),tag);
     }
+    const picker = new CmgrTagPicker(this.app,[...known.values()].sort(sortDe),async tag => {
+      await this.updateTagCell(file, tags => tags.some(value => keyOf(value) === keyOf(tag)) ? tags : [...tags,tag]);
+    });
+    picker.open();
+  }
+
+  renderTagRemove(chip, tag, action, inline = false) {
+    const label = uiText(inline ? "bases.removeInlineTag" : "bases.removeTag",{tag});
+    const remove = chip.createEl('button',{ cls:'cmgr-bases-tag-button', attr:{type:'button', title:label} });
+    setIcon(remove,'x');
+    setCmgrAccessibleName(remove,label);
+    remove.addEventListener('click', async () => {
+      remove.disabled = true;
+      try {
+        if (this.activePropertyEditor) await this.closePropertyEditor(this.activePropertyEditor);
+        await action();
+      } catch (error) { notifyError(error); }
+      finally { remove.disabled = false; }
+    });
   }
 
   renderTagCell(cell, entry, key) {
@@ -4020,36 +4104,27 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     for (const tag of property.tags) {
       const chip = tags.createSpan({ cls:'cmgr-bases-tag-chip' });
       chip.createSpan({ text:tag });
-      const label = uiText("bases.removeTag",{tag});
-      const remove = chip.createEl('button',{ cls:'cmgr-bases-tag-button', attr:{type:'button', title:label} });
-      setIcon(remove,'x');
-      setCmgrAccessibleName(remove,label);
-      remove.addEventListener('click', async () => {
-        remove.disabled = true;
-        try {
-          if (this.activePropertyEditor) await this.closePropertyEditor(this.activePropertyEditor);
-          await this.updateTagCell(entry.file,current => current.filter(value => keyOf(value) !== keyOf(tag)));
-        } catch (error) { notifyError(error); }
-        finally { remove.disabled = false; }
-      });
+      this.renderTagRemove(chip,tag,() =>
+        this.updateTagCell(entry.file,current => current.filter(value => keyOf(value) !== keyOf(tag))));
     }
     if (key === 'file.tags' && cache) {
       for (const raw of getAllTags(cache) ?? []) {
         const tag = normalizeTag(raw);
         if (!tag || assigned.has(keyOf(tag))) continue;
         assigned.add(keyOf(tag));
-        const title = uiText(textTags.has(keyOf(tag)) ? "bases.tagInNoteText" : "bases.tagOutsideProperty",{tag});
+        const inline = textTags.has(keyOf(tag));
+        const title = uiText(inline ? "bases.tagInNoteText" : "bases.tagOutsideProperty",{tag});
         const chip = tags.createSpan({ cls:'cmgr-bases-tag-chip cmgr-bases-tag-chip-reference', attr:{title}, text:tag });
         const icon = chip.createSpan({ cls:'cmgr-bases-tag-source', attr:{'aria-hidden':'true'} });
-        setIcon(icon,textTags.has(keyOf(tag)) ? 'text' : 'tag');
+        setIcon(icon,inline ? 'text' : 'tag');
+        if (inline) this.renderTagRemove(chip,tag,() => this.removeInlineTag(entry.file,tag),true);
       }
     }
-    if (typeof this.app.metadataTypeManager?.getWidget !== 'function') return;
     const label = uiText("bases.addTag");
     const add = tags.createEl('button',{ cls:'cmgr-bases-tag-button cmgr-bases-tag-add', attr:{type:'button', title:label} });
     setIcon(add,'plus');
     setCmgrAccessibleName(add,label);
-    add.addEventListener('click', () => this.openTagInput(cell,entry,key));
+    add.addEventListener('click', () => void this.openTagPicker(entry).catch(notifyError));
   }
 
   renderPropertyCell(cell, entry, key) {
