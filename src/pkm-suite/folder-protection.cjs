@@ -1,0 +1,163 @@
+'use strict';
+
+const {Modal, Notice, Setting, TFolder, normalizePath} = require('obsidian');
+const {translate, selectLocale} = require('./localization.cjs');
+
+const guards = new WeakMap();
+
+function normalPath(path) {
+  return typeof path === 'string' && path && path !== '/' ? normalizePath(path) : '';
+}
+
+function contains(root, path) {
+  return Boolean(root && (path === root || path.startsWith(root + '/')));
+}
+
+function protectionFor(app) {
+  return guards.get(app);
+}
+
+class FolderProtection {
+  constructor(suite) {
+    this.suite = suite;
+    this.app = suite.app;
+    this.t = (key, values) => translate(selectLocale(suite.locale), key, values);
+    this.disposers = [];
+  }
+
+  get settings() {
+    const saved = this.suite.storage?.data?.preferences?.folderProtection;
+    const paths = Array.isArray(saved?.paths) ? saved.paths.map(normalPath).filter(Boolean) : [];
+    return {paths: [...new Set(paths)].sort(), mode: saved?.mode === 'confirm' ? 'confirm' : 'block'};
+  }
+
+  covers(path) {
+    return this.settings.paths.some(root => contains(root, path));
+  }
+
+  affects(path, destination = '') {
+    return this.settings.paths.find(root => [path, destination].some(value =>
+      contains(root, value) || contains(value, root)));
+  }
+
+  async change(update) {
+    const storage = await this.suite.storageForWrite();
+    await storage.enqueue(next => {
+      const current = next.preferences.folderProtection;
+      const paths = Array.isArray(current?.paths) ? current.paths : [];
+      next.preferences.folderProtection = update({paths, mode: current?.mode === 'confirm' ? 'confirm' : 'block'});
+    });
+  }
+
+  install() {
+    guards.set(this.app, this);
+    const legacy = () => this.app.plugins?.enabledPlugins?.has('folder-delete-guard');
+    const wrap = (owner, key, destination = false, applies = () => true) => {
+      const original = owner?.[key];
+      if (typeof original !== 'function') return;
+      const guard = this;
+      const replacement = async function(file, ...args) {
+        const path = normalPath(file?.path);
+        const target = destination ? normalPath(args[0]) : '';
+        const match = !legacy() && path && applies.call(this) && guard.affects(path, target);
+        if (!match) return original.call(this, file, ...args);
+        const message = guard.t(destination ? 'folderProtection.move' : 'folderProtection.delete', {path: match});
+        if (guard.settings.mode === 'confirm' && await guard.confirm(message)) {
+          if (file.path !== path || guard.app.vault.getAbstractFileByPath(path) !== file) return false;
+          return original.call(this, file, ...args);
+        }
+        if (guard.settings.mode === 'block') new Notice(message);
+        throw Error(message);
+      };
+      owner[key] = replacement;
+      this.disposers.push(() => { if (owner[key] === replacement) owner[key] = original; });
+    };
+    const {vault, fileManager} = this.app;
+    wrap(vault, 'delete');
+    wrap(vault, 'trash');
+    wrap(vault, 'rename', true);
+    // Obsidian's system-trash branch goes directly to the vault adapter.
+    wrap(fileManager, 'trashFile', false, function() { return this.getTrashOption?.() === 'system'; });
+    const onRename = vault.on('rename', (entry, oldPath) => {
+      if (!(entry instanceof TFolder) || !this.settings.paths.some(path => contains(oldPath, path))) return;
+      void this.change(settings => ({...settings, paths: settings.paths.map(path =>
+        contains(oldPath, path) ? entry.path + path.slice(oldPath.length) : path)}))
+        .catch(error => new Notice(error.message));
+    });
+    this.disposers.push(() => vault.offref(onRename));
+  }
+
+  confirm(message) {
+    return new Promise(resolve => {
+      const dialog = new Modal(this.app);
+      this.confirmations ||= new Set();
+      this.confirmations.add(dialog);
+      let approved = false;
+      dialog.setTitle(this.t('folderProtection.title'));
+      dialog.contentEl.createEl('p', {text: message});
+      dialog.contentEl.createEl('button', {text: this.t('calendar.cancel')}).onclick = () => dialog.close();
+      dialog.contentEl.createEl('button', {text: this.t('folderProtection.continue'), cls: 'mod-warning'}).onclick = () => {
+        approved = true;
+        dialog.close();
+      };
+      dialog.onClose = () => {this.confirmations.delete(dialog); resolve(approved);};
+      dialog.open();
+    });
+  }
+
+  open(dialog) {
+    this.dialog?.close();
+    this.dialog = dialog;
+    dialog.setTitle(this.t('folderProtection.title'));
+    const draw = () => {
+      const root = dialog.contentEl;
+      root.replaceChildren();
+      root.createEl('p', {text: this.t('folderProtection.help')});
+      const {paths, mode} = this.settings;
+      const folders = this.app.vault.getAllLoadedFiles().filter(file => file instanceof TFolder && normalPath(file.path));
+      const pickerRow = new Setting(root).setName(this.t('folderProtection.select'));
+      const picker = pickerRow.controlEl.createEl('select', {attr: {'aria-label': this.t('folderProtection.select')}});
+      picker.createEl('option', {text: this.t('folderProtection.select'), value: ''});
+      for (const {path} of folders.sort((a,b) => a.path.localeCompare(b.path))) {
+        if (!paths.includes(path)) picker.createEl('option', {text: path, value: path});
+      }
+      const add = pickerRow.controlEl.createEl('button', {text: this.t('folderProtection.add')});
+      add.disabled = true;
+      picker.onchange = () => {add.disabled = !picker.value;};
+      const save = async (control, update) => {
+        control.disabled = true;
+        try { await this.change(update); }
+        catch (error) { new Notice(error.message); }
+        if (this.dialog === dialog) draw();
+      };
+      add.onclick = () => {
+        const path = picker.value;
+        if (path && this.app.vault.getAbstractFileByPath(path) instanceof TFolder)
+          void save(add, settings => ({...settings, paths: [...new Set([...settings.paths, path])]}));
+      };
+      const modeRow = new Setting(root).setName(this.t('folderProtection.mode'));
+      const modePicker = modeRow.controlEl.createEl('select', {attr: {'aria-label': this.t('folderProtection.mode')}});
+      for (const choice of ['block', 'confirm']) modePicker.createEl('option', {value: choice, text: this.t('folderProtection.' + choice)});
+      modePicker.value = mode;
+      modePicker.onchange = () => void save(modePicker, settings => ({...settings, mode: modePicker.value}));
+      for (const path of paths) {
+        new Setting(root).setName(path).addButton(button => {
+          button.setButtonText(this.t('folderProtection.remove')).onClick(() =>
+            save(button.buttonEl, settings => ({...settings, paths: settings.paths.filter(value => value !== path)})));
+        });
+      }
+    };
+    dialog.onClose = () => {if (this.dialog === dialog) this.dialog = null;};
+    draw();
+    dialog.open();
+  }
+
+  dispose() {
+    this.dialog?.close();
+    for (const dialog of this.confirmations || []) dialog.close();
+    for (const dispose of this.disposers.reverse()) dispose();
+    if (guards.get(this.app) === this) guards.delete(this.app);
+  }
+}
+
+module.exports = {FolderProtection, protectionFor};

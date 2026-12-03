@@ -6997,11 +6997,18 @@ function folderScanUnresolvedNameKeys(target) {
 function folderScanSnapshot(file) {
   return [file.path, file.stat?.mtime ?? '', file.stat?.size ?? ''].join('\u0000');
 }
-function listFolderAttachmentFiles(folder, recursive) {
+const {protectionFor}=require('../folder-protection.cjs');
+
+function listFolderAttachmentFiles(folder, recursive, protectedRoots = [], excluded = []) {
+  const covers = path => protectedRoots.some(root => path === root || path.startsWith(root + '/'));
   const files = [];
   const folders = [folder];
   while (folders.length) {
     const current = folders.pop();
+    if (covers(current.path)) {
+      excluded.push(current.path);
+      continue;
+    }
     for (const child of current.children || []) {
       if (child instanceof TFile && child.extension.toLowerCase() !== 'md') files.push(child);
       else if (recursive && child instanceof TFolder) folders.push(child);
@@ -7056,7 +7063,10 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
   const noteSnapshots = markdown.map(folderScanSnapshot);
   // Capture the folder inventory BEFORE indexing notes, so mutations in either
   // phase are visible during the final consistency pass.
-  const files = listFolderAttachmentFiles(folder, !!recursive);
+  const protection = protectionFor(app);
+  const protectedRoots = protection?.settings.paths ?? [];
+  const excludedFolders = [];
+  const files = listFolderAttachmentFiles(folder, !!recursive, protectedRoots, excludedFolders);
   const fileSnapshots = files.map(folderScanSnapshot);
   const cachesMissing = [];
   const unresolvedLinks = [];
@@ -7178,7 +7188,7 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
     stale = latestMd.length !== markdown.length || latestMd.some((file,i)=>file !== markdown[i] || folderScanSnapshot(file)!==noteSnapshots[i]);
   }
   if (!stale) {
-    const latestFiles = listFolderAttachmentFiles(folder,!!recursive);
+    const latestFiles = listFolderAttachmentFiles(folder,!!recursive,protectedRoots);
     stale = latestFiles.length !== files.length || latestFiles.some((file,i)=>file!==files[i] || folderScanSnapshot(file)!==fileSnapshots[i]);
   }
   if (!stale) {
@@ -7190,9 +7200,10 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
     }
   }
   if (isCancelled()) throw folderScanCancelled();
+  stale ||= JSON.stringify(protection?.settings.paths ?? []) !== JSON.stringify(protectedRoots);
   if (stale) for (const item of attachments) if (!item.noteCount) item.status='uncertain';
   const withReferences = attachments.filter(a=>a.noteCount>0).length;
-  return {folderPath,recursive:!!recursive,attachments,
+  return {folderPath,recursive:!!recursive,attachments,excludedFolders,protectedRoots,
     scanCoverage:{markdownNotesSeen:markdown.length,cachesAvailable:markdown.length-cachesMissing.length,
       cachesMissing,cacheReadErrors,unresolvedLinkCount,unclassifiableLinkCount,
       potentialUnresolvedMatches,metadataComplete:metadataAvailable&&!stale,
@@ -7200,6 +7211,52 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
     unresolvedLinks,unresolvedLinksTruncated:unresolvedLinkCount>unresolvedLinks.length,
     withReferences,withoutKnownReferences:attachments.length-withReferences,
     multipleReferences:attachments.filter(a=>a.noteCount>1).length};
+}
+
+function showFolderProtectionExclusions(container, paths) {
+  if (!paths?.length) return;
+  const details=el('details','ovn-folder-scan-section');
+  details.append(el('summary','',uiText("folderProtection.skipped",{count:paths.length})));
+  const list=el('ul','ovn-folder-scan-section-body');
+  for(const path of paths)list.append(el('li','ovn-asset-path',path));
+  details.append(list);
+  container.append(details);
+}
+
+const FOLDER_PREVIEW_AUDIO = new Set(['mp3','m4a','wav','ogg','flac']);
+const FOLDER_PREVIEW_VIDEO = new Set(['mp4','webm']);
+function folderInspectionPreviewButton(app, plugin, path) {
+  const file=app.vault.getAbstractFileByPath(path);
+  if(!(file instanceof TFile))return null;
+  const ext=file.extension.toLowerCase();
+  const native=vnIsModalAttachment(file);
+  const media=FOLDER_PREVIEW_AUDIO.has(ext)?'audio':FOLDER_PREVIEW_VIDEO.has(ext)?'video':null;
+  const text=ext==='txt' && file.stat.size<=1024*1024;
+  if(!native&&!media&&!text)return null;
+  const button=el('button','ovn-folder-inspect-preview',uiText("attachmentScan.previewFile"));
+  button.type='button';
+  button.setAttribute('aria-label',uiText("attachmentScan.previewNamed",{name:file.name}));
+  button.onclick=async()=>{
+    if(app.vault.getAbstractFileByPath(path)!==file){
+      new Notice(uiText("ui.the-file-is-missing",[path]));
+      return;
+    }
+    if(native){
+      if(!await plugin.openAttachmentInModalConfirmed(file,true))
+        new Notice(uiText("ui.pkm-suite-could-not-open-the-preview"));
+      return;
+    }
+    const modal=new Modal(app);
+    modal.setTitle(file.name);
+    modal.modalEl.classList.add('ovn-folder-file-preview');
+    if(media)modal.contentEl.createEl(media,{attr:{src:app.vault.getResourcePath(file),controls:'',preload:'metadata'}});
+    else{
+      try { modal.contentEl.createEl('pre',{text:await app.vault.read(file)}); }
+      catch { new Notice(uiText("ui.pkm-suite-could-not-open-the-preview"));return; }
+    }
+    modal.open();
+  };
+  return button;
 }
 
 // Step 1: select a real vault TFolder. No virtual container/source is involved.
@@ -7362,6 +7419,7 @@ class FolderAttachmentsResultsModal extends Modal {
     if(candidates.length && uncertain.length) result.append(el('p','ovn-folder-scan-outcome-sub',
       uiText("ui.in-addition-with-unexplained-use-which-are", {0: countFiles(uncertain.length)})));
     this.contentEl.append(result);
+    showFolderProtectionExclusions(this.contentEl,r.excludedFolders);
 
     // Action-oriented, compact summary. Do not mix unresolved link counts
     // from the WHOLE VAULT into the counts for the selected folder.
@@ -7436,6 +7494,10 @@ class FolderAttachmentsResultsModal extends Modal {
           const label=count ? uiText(count === 1 ? 'attachmentScan.oneReferringNote' : 'attachmentScan.referringNotes', {count}) :
             uiText(item.status === 'uncertain' ? 'attachmentScan.referenceUncertain' : 'attachmentScan.noNoteReference');
           row.append(el('small','ovn-asset-status',label));
+          if(item.status==='no-known-reference') {
+            const preview=folderInspectionPreviewButton(this.app,this.plugin,item.sourcePath);
+            if(preview) row.append(preview);
+          }
           if(item.possibleUnresolvedExamples?.length && !count){
             const refs=el('details','ovn-folder-scan-details');
             refs.append(el('summary','',uiText("ui.investigating-possible-references", {0: (item.possibleUnresolvedCount)})));
@@ -7539,7 +7601,7 @@ function folderCleanupPreviewSignature(model) {
     copies:model.copies.map(x=>[x.sourcePath,x.targetPath]),
     notes:model.notes.map(x=>[x.path,x.text,x.edits]),
     fingerprints:[...model.fingerprints.entries()].sort((a,b)=>a[0].localeCompare(b[0])),
-    blockers:model.blockers,scan:model.scan.scanCoverage});
+    blockers:model.blockers,scan:model.scan.scanCoverage,protectedRoots:model.scan.protectedRoots});
 }
 const FOLDER_CLEANUP_ATTACHMENT_EXTENSIONS = new Set([
   'png','jpg','jpeg','gif','webp','svg','avif','bmp','heic','heif','tif','tiff',
@@ -7612,7 +7674,12 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
     if(file instanceof TFile)fileObjects.set(row.sourcePath,file);
   }
   // A source with a suspected (not confirmed) target cannot be removed.
-  const used=files.filter(x=>x.noteCount>0&&x.eligible);
+  const protection=protectionFor(app);
+  const used=files.filter(row=>row.noteCount>0&&row.eligible);
+  for(const row of used) {
+    row.protectedRelocation=row.referencedBy.some(notePath =>
+      protection?.covers(notePath)||protection?.covers(folderCleanupTargetFolder(app,notePath)));
+  }
   const copies=[],notes=[],fingerprints=new Map(),originals=new Map();
   const reserved=new Set();
   const noteLinks=new Map();
@@ -7620,6 +7687,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
     if(used.length && typeof app.vault.getConfig!=='function')throw new Error(uiText("ui.the-attachments-setting-is-not-available"));
     if(used.length && typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
     for(const row of used){
+      if(row.protectedRelocation)continue;
       const source=app.vault.getAbstractFileByPath(row.sourcePath);
       if(!(source instanceof TFile))throw new Error(uiText("ui.the-file-is-missing", [row.sourcePath]));
       originals.set(row.sourcePath,source);
@@ -7699,6 +7767,10 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
     if(preview.signature!==fresh.signature || fresh.blockers.length)
       throw new Error(uiText("ui.since-the-preview-the-audit-has-changed-or-a"));
     if(!fresh.copies.length && !selected.size)return {...result,success:true};
+    const protection=protectionFor(app);
+    const assertUnprotected=(...paths)=>{
+      if(paths.some(path=>protection?.covers(path)))throw new Error(uiText("folderProtection.changed"));
+    };
     // Copy ALL assets and verify SHA-256 before editing ANY notes.
     for(const row of fresh.copies){
       const source=app.vault.getAbstractFileByPath(row.sourcePath);
@@ -7706,8 +7778,10 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       const before=folderScanSnapshot(source),data=await app.vault.readBinary(source);
       const expected=fresh.fingerprints.get(row.sourcePath);
       if(`${before}/${await assetSHA256(data)}`!==expected)throw new Error(uiText("ui.source-changed", [row.sourcePath]));
+      assertUnprotected(row.sourcePath,row.targetPath);
       await folderCleanupEnsureFolder(app,row.folder);
       if(!await assetDestinationAvailable(app,row.targetPath))throw new Error(uiText("ui.no-longer-free", [row.targetPath]));
+      assertUnprotected(row.sourcePath,row.targetPath);
       const created=await app.vault.createBinary(row.targetPath,data);
       result.copied.push(row.targetPath);
       if(!(created instanceof TFile)||created.path!==row.targetPath || await assetSHA256(await app.vault.readBinary(created))!==expected.split('/').pop())
@@ -7718,6 +7792,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       if(note!==n.file||await app.vault.read(note)!==n.text)throw new Error(uiText("ui.note-modified", [n.path]));
       const guard=assetEditorGuard(app,n.path,n.text);
       if(guard.issue||guard.view!==n.view)throw new Error(uiText("ui.editor-status-changed", [n.path]));
+      assertUnprotected(n.path);
       const expected=applyAssetLinkEdits(n.text,n.edits);
       if(guard.view){
         const editor=guard.view.editor;
@@ -7729,6 +7804,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
         await guard.view.save();
       }else{
         await app.vault.process(note,current=>{
+          assertUnprotected(n.path);
           if(current!==n.text)throw new Error(uiText("ui.note-modified", [n.path]));
           return applyAssetLinkEdits(current,n.edits);
         });
@@ -7758,6 +7834,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       const lastItem=last.attachments.find(x=>x.sourcePath===row.sourcePath);
       if(!last.scanCoverage.metadataComplete||last.scanCoverage.unclassifiableLinkCount||lastItem?.status!=='no-known-reference'||
          folderScanSnapshot(file)!==row.snapshot){result.retained.push(row.sourcePath);continue;}
+      if(protection?.covers(file.path)){result.retained.push(row.sourcePath);continue;}
       await folderCleanupTrash(app,file);
       result.trashed.push(row.sourcePath);
     }
@@ -7804,7 +7881,8 @@ class FolderCleanupModal extends Modal {
       details.append(list);this.contentEl.append(details);
     } else if(this.preview){
       const m=this.preview,used=m.files.filter(x=>x.noteCount&&x.eligible),cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
-      const uncertain=m.files.filter(x=>x.status==='uncertain'||x.canvasUsed||!x.eligible);
+      const uncertain=m.files.filter(x=>x.status==='uncertain'||x.canvasUsed||!x.eligible||x.protectedRelocation);
+      showFolderProtectionExclusions(this.contentEl,m.scan.excludedFolders);
       this.contentEl.append(el('p','ovn-asset-summary',
         uiText("ui.files-are-used-by-notes-files-are", {0: (used.length), 1: (cand.length)})+
         uiText("ui.files-are-not-removed-due-to-checking", {0: (uncertain.length)})));
@@ -7825,11 +7903,15 @@ class FolderCleanupModal extends Modal {
         const heading=el('details','ovn-folder-scan-section');heading.append(el('summary','',uiText("ui.view-files-before-deletion")));
         const list=el('div','ovn-folder-cleanup-select-list');
         for(const row of cand){
-          const line=el('label','ovn-folder-cleanup-select-row');
+          const line=el('div','ovn-folder-cleanup-select-row');
+          const label=el('label','ovn-folder-cleanup-select-label');
           const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=this.selected.has(row.sourcePath);
           checkbox.disabled=this.confirming;
           checkbox.addEventListener('change',()=>{if(checkbox.checked)this.selected.add(row.sourcePath);else this.selected.delete(row.sourcePath);this.updateCount();});
-          line.append(checkbox,el('span','ovn-asset-path',row.sourcePath));list.append(line);
+          label.append(checkbox,el('span','ovn-asset-path',row.sourcePath));line.append(label);
+          const preview=folderInspectionPreviewButton(this.app,this.plugin,row.sourcePath);
+          if(preview)line.append(preview);
+          list.append(line);
         }
         heading.append(list);this.contentEl.append(heading);
       }
@@ -14148,7 +14230,7 @@ class VisualNavigatorPlugin extends Plugin {
     this.registerView(VIEW_TYPE, (leaf) => new VisualNavigatorView(leaf, this));
     this.addSettingTab(new VisualNavigatorSettingTab(this.app, this));
     this.addRibbonIcon('layout-dashboard', uiText("welcome.open"), () => this.activateView());
-    const openFolderAttachments = () => new FolderAttachmentsPickerModal(this.app, this).open();
+    const openFolderAttachments = () => this.openFolderAttachmentPicker();
     this.addRibbonIcon('folder-search', uiText("ui.check-folder-attachments"), openFolderAttachments);
     this.addCommand({ id: 'open-visual-navigator', name: uiText("welcome.open"), callback: () => this.activateView() });
     this.addCommand({ id: 'open-note-in-native-modal', name: uiText("ui.open-active-note-in-editor-dialog"), checkCallback: (checking) => {
@@ -14164,11 +14246,14 @@ class VisualNavigatorPlugin extends Plugin {
     } });
     for(const event of ['file-open','layout-change','active-leaf-change'])this.registerEvent(this.app.workspace.on(event,()=>vnRefreshNotePropertiesActions(this)));
     this.app.workspace.onLayoutReady(()=>vnRefreshNotePropertiesActions(this));
-    this.registerEvent(this.app.workspace.on('file-menu', (menu, file) => {
+    this.registerEvent(this.app.workspace.on('file-menu', (menu, file, source) => {
       if (!vnIsMarkdownFile(file)) return;
       menu.addItem(item=>item.setTitle(uiText("ui.properties")).setIcon('list-checks').onClick(()=>this.editNoteProperties(file)));
-      menu.addItem(item => item.setTitle(uiText("ui.open-in-integrated-editor-dialog"))
-        .setIcon('panel-top').onClick(() => this.openNoteInModal(file)));
+      menu.addItem(item => {
+        if (source === 'file-explorer-context-menu') item.setSection('open');
+        item.setTitle(uiText("ui.open-in-integrated-editor-dialog"))
+          .setIcon('panel-top').onClick(() => this.openNoteInModal(file));
+      });
     }));
     this.addCommand({ id: 'link-current-note', name: uiText("ui.add-open-note-to-the-selected-collection"), callback: () => this.linkCurrentNote(this.store.data.selectedId) });
     this.addCommand({ id: 'inspect-folder-attachments', name: uiText("ui.check-folder-for-used-and-unused-attachments"), callback: openFolderAttachments });
@@ -14603,6 +14688,8 @@ class VisualNavigatorPlugin extends Plugin {
 
   // Compatibility entry points now delegate to the single Suite controller.
   restoreWorkspaceWidths() { this.suiteDesktopLayout?.reset(); }
+
+  openFolderAttachmentPicker() { new FolderAttachmentsPickerModal(this.app,this).open(); }
   scheduleWorkspaceWidths() { this.suiteDesktopLayout?.schedule(); }
   applyWorkspaceWidths() { this.suiteDesktopLayout?.apply(); }
 

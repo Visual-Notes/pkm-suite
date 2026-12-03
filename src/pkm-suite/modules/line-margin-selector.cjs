@@ -1,6 +1,7 @@
 const { normalizeTag: lmsNormalizeTag, tagsFromProperty: lmsTagsFromProperty } = require('../note-tags.cjs');
 const { isNoteLocalAttachment: lmsTrashLocalAssetOwnership } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
+const {protectionFor}=require('../folder-protection.cjs');
 const lmsPdfWidth=require('../pdf-width.cjs');
 const {openMobileWeblink}=require('../mobile-weblink.cjs');
 const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColor}=require('../backdrop.cjs');
@@ -4795,7 +4796,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
         try {
           if (app.vault.getAbstractFileByPath(asset.path)===asset.file)
             await app.vault.delete(asset.file);
-          else if (await app.vault.adapter.exists(asset.path))
+          else if (await app.vault.adapter.exists(asset.path) && !protectionFor(app)?.covers(asset.path))
             await app.vault.adapter.remove(asset.path);
         } catch(cleanupError) {
           console.warn('[LMS] Unvollständig bereinigter Dateiimport',asset.path,cleanupError);

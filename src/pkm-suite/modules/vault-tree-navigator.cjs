@@ -1,4 +1,5 @@
 'use strict';
+const {protectionFor}=require('../folder-protection.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
 const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
@@ -550,6 +551,12 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
   if (!filename || filename === '.' || filename === '..' || /[\/\x00-\x1f]/.test(filename))
     throw new Error(uiText("ui.invalid-file-name-in-the-trash"));
   const destination = `${targetFolder}/${filename}`;
+  const protection = protectionFor(app);
+  const approvedProtection = protection?.affects(destination);
+  if (approvedProtection) {
+    const message = uiText("folderProtection.move", {path:approvedProtection});
+    if (protection.settings.mode !== 'confirm' || !await protection.confirm(message)) throw new Error(message);
+  }
   if (await adapter.exists(destination) || app.vault.getAbstractFileByPath(destination))
     throw new Error(uiText("ui.at-the-restore-site-there-is-already-a-file"));
   if (!(await vtnTrashRestoreSourceMatches(adapter,source,expected)))
@@ -582,6 +589,9 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
     throw new Error(uiText("ui.the-target-file-has-since-been-created-restore-cancelled"));
   if (!(await vtnTrashRestoreSourceMatches(adapter,source,expected)))
     throw new Error(uiText("ui.the-source-has-been-changed-restoration-canceled"));
+  const currentProtection = protection?.affects(destination);
+  if (currentProtection && (currentProtection !== approvedProtection || protection.settings.mode !== 'confirm'))
+    throw new Error(uiText("folderProtection.move", {path:currentProtection}));
   await adapter.rename(source, destination); // Move, not copy+delete; preserves file bytes.
   if (!(await adapter.exists(destination)) || await adapter.exists(source))
     throw new Error(uiText("ui.restore-could-not-be-confirmed-as-complete-check-location"));
@@ -948,7 +958,8 @@ function vtnContextMenu(doc, trigger, point, actions) {
     }
     const item = node('button', 'vtn-context-item');
     item.type = 'button';
-    item.setAttribute('role', 'menuitem');
+    item.setAttribute('role', typeof action.checked === 'boolean' ? 'menuitemcheckbox' : 'menuitem');
+    if (typeof action.checked === 'boolean') item.setAttribute('aria-checked', String(action.checked));
     if (action.disabled) { item.disabled = true; item.setAttribute('aria-disabled', 'true'); }
     if (action.icon) {
       const glyph = node('span', 'vtn-context-icon');
@@ -957,6 +968,12 @@ function vtnContextMenu(doc, trigger, point, actions) {
       item.appendChild(glyph);
     }
     item.appendChild(node('span', 'vtn-context-label', action.title));
+    if (action.checked) {
+      const check = node('span', 'vtn-context-icon');
+      check.setAttribute('aria-hidden', 'true');
+      setIcon(check, 'check');
+      item.append(check);
+    }
     item.addEventListener('click', (event) => {
       event.preventDefault(); event.stopPropagation();
       if (action.disabled) return;
@@ -4108,7 +4125,6 @@ class VaultTreeView extends ItemView {
     this.activePath = null;
     this.searchQuery = '';
     this.folderSectionExpanded = plugin.settings.sectionExpanded?.folders ?? true;
-    this.searchSectionExpanded = plugin.settings.sectionExpanded?.search === true;
     this.searchDebounce = null;
     this.pendingFrames = new Set();
     this.openContextMenu = null;
@@ -4290,22 +4306,12 @@ class VaultTreeView extends ItemView {
     this.searchResults.hidden = true;
     this.scrollEl.append(this.treeWrap);
     this.folderSection.append(this.scrollEl);
-    this.searchSection = node('section','vtn-search-section');
-    const searchHeader = node('div','vtn-search-header vtn-section-header');
-    this.searchToggle = node('button','vtn-search-toggle vtn-section-toggle');
-    this.searchToggle.type = 'button';
-    const searchTitle = node('strong','vtn-section-title',uiText("ui.search"));
-    this.searchToggle.append(vtnSectionChevron(),searchTitle);
-    this.searchBody = node('div','vtn-search-body');
-    this.searchBody.id = `vtn-search-body-${++accessibleId}`;
-    this.searchToggle.setAttribute('aria-controls',this.searchBody.id);
-    this.searchToggle.addEventListener('click',()=>this.setSectionExpanded('search',!this.searchSectionExpanded));
     this.searchScroll = node('div','vtn-search-scroll');
+    this.searchScroll.hidden = true;
     this.searchScroll.append(this.searchResults);
-    this.searchBody.append(searchBox,this.searchScroll);
-    searchHeader.append(this.searchToggle);
-    this.searchSection.append(searchHeader,this.searchBody);
-    this.rootEl.append(this.searchSection);
+    const searchBody = node('div','vtn-search-body');
+    searchBody.append(searchBox,this.searchScroll);
+    this.rootEl.insertBefore(searchBody,this.pinnedSection);
 
     if(typeof this.plugin.suiteCalendar==='function'){
       const section=node('section','vtn-calendar-section');
@@ -4335,17 +4341,29 @@ class VaultTreeView extends ItemView {
 
   setupMobileFooter(titleButtons) {
     this.rootEl.classList.add('vtn-has-mobile-footer');
-    this.mobileViewsButton=node('button','vtn-new-folder-icon vtn-mobile-views-button');
+    this.mobileViewsButton=node('button','vtn-new-folder-icon vtn-mobile-views-button vtn-overview-actions');
     this.mobileViewsButton.type='button';setIcon(this.mobileViewsButton,'ellipsis');
     this.mobileViewsButton.setAttribute('aria-label',uiText("ui.more-overview-actions"));
     this.mobileViewsButton.setAttribute('aria-expanded','false');
     this.mobileViewsButton.setAttribute('aria-haspopup','menu');
     this.mobileViewsButton.addEventListener('click',event=>{
-      const drawer=this.mobileDrawer();
+      const mobile=this.rootEl.ownerDocument.body.classList.contains('is-mobile');
+      const drawer=mobile ? this.mobileDrawer() : null;
       const actions=(drawer?.children||[]).filter(leaf=>leaf.view).map(leaf=>({
         title:leaf.view.getDisplayText?.()||leaf.view.getViewType(),icon:leaf.view.getIcon?.()||'panel-left',
         run:()=>{drawer.selectTab?.(leaf);drawer.setTabOptionsCollapsed?.(true);this.app.workspace.setActiveLeaf?.(leaf,{focus:false});drawer.expand?.();}
       }));
+      const layout=this.plugin.suiteDesktopLayout;
+      if (!mobile && layout?.vn) actions.push({
+        title:uiText("overview.automaticWidths"),icon:'columns-3',checked:layout.data.desktopLayoutMode!=='manual',
+        run:()=>{if(layout.data.desktopLayoutMode==='manual')void layout.automatic().catch(error=>new Notice(error.message));}
+      });
+      if (this.plugin.suiteInspectFolder) actions.push({
+        title:uiText("overview.inspectFolderAttachments"),icon:'folder-search',run:()=>this.plugin.suiteInspectFolder()
+      });
+      if (this.plugin.suiteOpenFolderProtection) actions.push({
+        title:uiText("folderProtection.action"),icon:'shield',run:()=>this.plugin.suiteOpenFolderProtection()
+      });
       actions.push({title:uiText("ui.about-overview"),icon:'info',run:()=>this.showSectionInfo(this.mobileViewsButton,uiText("tab.vault-tree-navigator"),[
         uiText("ui.overview-brings-together-pinned-notes-folders-and"),
         uiText("ui.pinned-items-are-shortcuts-renaming-moving-and"),
@@ -4744,11 +4762,11 @@ class VaultTreeView extends ItemView {
   }
 
   setSectionExpanded(section,expanded) {
-    if (!['pinned','folders','search','trash'].includes(section)) return;
+    if (!['pinned','folders','trash'].includes(section)) return;
     const settings=this.plugin.settings;
     const before=settings.sectionExpanded?vtnSectionStates(settings):{
       pinned:settings.pinnedExpanded!==false,folders:this.folderSectionExpanded!==false,
-      search:!!this.searchSectionExpanded,trash:!!this.trashExpanded};
+      search:false,trash:!!this.trashExpanded};
     const next=expanded?{pinned:false,folders:false,search:false,trash:false}:{...before};
     next[section]=Boolean(expanded);
     const changed=JSON.stringify(before)!==JSON.stringify(next)||expanded&&settings.sectionActive!==section;
@@ -4767,28 +4785,20 @@ class VaultTreeView extends ItemView {
     const settings=this.plugin.settings;
     const state=settings.sectionExpanded?vtnSectionStates(settings):{
       pinned:settings.pinnedExpanded!==false,folders:this.folderSectionExpanded!==false,
-      search:!!this.searchSectionExpanded,trash:!!this.trashExpanded};
+      search:false,trash:!!this.trashExpanded};
     {
       // Every view projects one last deliberate choice, including old or merged
       // multi-open settings, without writing received values back on rendering.
+      state.search=false; // Legacy setting from the former search section.
       const active=state[settings.sectionActive]?settings.sectionActive:Object.keys(state).find(key=>state[key]);
       for(const key of Object.keys(state))state[key]=key===active;
     }
     if(this.folderSectionExpanded && !state.folders){
       this.clearMoveDrag();this.clearPinnedFolderReveal();this.collapseAll(false);
     }
-    if(this.searchSectionExpanded && !state.search){
-      this.searchInput.value='';this.onSearchChanged(true);
-    }
     this.folderSectionExpanded=state.folders;
-    this.searchSectionExpanded=state.search;
     this.pinnedSectionExpanded=state.pinned;
     this.renderPinned();this.refreshFoldToggleButton();
-    if(this.searchToggle){
-      this.searchToggle.setAttribute('aria-expanded',String(state.search));
-      this.searchBody.hidden=!state.search;
-      this.searchSection.classList.toggle('is-collapsed',!state.search);
-    }
     if(this.trashToggle){
       const wasOpen=this.trashExpanded;
       this.trashExpanded=state.trash&&vtnUsesLocalTrash(this.app);
@@ -5667,7 +5677,7 @@ class VaultTreeView extends ItemView {
       if (this.disposed) return;
       this.searchQuery = normalizeSearch(this.searchInput.value);
       // Search has its own viewport; it never replaces the folder tree.
-      this.searchResults.hidden = !this.searchQuery;
+      this.searchResults.hidden = this.searchScroll.hidden = !this.searchQuery;
       if (this.searchQuery) this.renderSearchResults();
       else {
         this.searchResults.replaceChildren();

@@ -3656,3 +3656,9 @@ body.is-mobile .vn-vtn-section-info-close svg {width:24px;height:24px;}
 .ovn-link-picker-actions {display:flex;justify-content:flex-end;padding:8px 12px;border-bottom:1px solid var(--background-modifier-border);}
 .ovn-linked-collection-field {display:flex;flex-direction:column;gap:6px;margin-block:10px;}
 .ovn-linked-collection-field select {max-width:100%;}
+
+.ovn-folder-cleanup-select-label {display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1;}
+.ovn-folder-inspect-preview {flex:none;margin-inline-start:auto;}
+.ovn-folder-scan-row > .ovn-folder-inspect-preview {margin-block-start:6px;}
+.ovn-folder-file-preview :is(video,audio) {display:block;width:100%;max-height:62vh;}
+.ovn-folder-file-preview pre {max-height:62vh;overflow:auto;white-space:pre-wrap;}

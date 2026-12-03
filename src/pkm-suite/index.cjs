@@ -14,6 +14,7 @@ const {ensureStarterBase}=require('./starter-base.cjs');
 const sharedDefaults=require('./shared-defaults.cjs');
 const sharedDefaultsUi=require('./shared-defaults-ui.cjs');
 const {DesktopLayout}=require('./desktop-layout.cjs');
+const {FolderProtection}=require('./folder-protection.cjs');
 const dialogBackdrop=require('./dialog-backdrop.cjs');
 const {Plugin,PluginSettingTab,Setting,Modal,Notice}=obsidian;
 const {SuiteStorage,IDS}=require('./storage.cjs');
@@ -148,6 +149,8 @@ class PkmSuitePlugin extends Plugin{
   this.t=(key,values)=>translate(this.locale,key,values);
   this.pendingCalendar=Promise.resolve();
   this.notePropertiesDisplay=new NotePropertiesDisplay();
+  this.folderProtection=new FolderProtection(this);
+  this.folderProtection.install();this.register(()=>this.folderProtection.dispose());
   this.desktopLayout=new DesktopLayout(this);this.modules=new Map();this.moduleModals=new Map();this.moduleApis=new Map();this.definitions=makeDefinitions(this);this.tabs=new Map();this.failure=null;this.stopping=false;this.settingPage=new SuiteSettings(this.app,this);this.addSettingTab(this.settingPage);
   this.addCommand({id:'open-settings',name:this.t('command.settings'),callback:()=>{this.app.setting.open();this.app.setting.openTabById(this.manifest.id);}});
   this.addCommand({id:'getting-started',name:this.t('command.onboarding'),callback:()=>this.openGettingStarted()});
@@ -486,6 +489,8 @@ class PkmSuitePlugin extends Plugin{
   if(id==='visual-navigator'||id==='vault-tree-navigator')sharedDefaults.attach(this,module);
   if(id==='vault-tree-navigator'){
    module.suiteIndependentOpenModes=true;
+   module.suiteOpenFolderProtection=()=>this.folderProtection.open(new SuiteModal(this.app,this,'selection'));
+   module.suiteInspectFolder=()=>this.getModule('visual-navigator')?.openFolderAttachmentPicker();
    const collectionLeaves=doc=>this.app.workspace.getLeavesOfType('visual-navigator-view')
     .filter(leaf=>leaf.view.containerEl?.ownerDocument===doc);
    module.suiteCollectionsOpen=doc=>collectionLeaves(doc).length>0;

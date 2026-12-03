@@ -1200,15 +1200,14 @@ body.is-mobile .vtn-root .vtn-trash-title {font-size:var(--vtn-mobile-subheading
    Only the available host height limits lists; reserve every section bar. */
 .vtn-root .vtn-scroll {flex:0 1 auto;}
 
-/* Four file sections, each with its own content. The viewport alone limits
+/* File sections, each with its own content. The viewport alone limits
    content height; collapsed bars never surrender their space to a long list. */
-.vtn-root > :is(.vtn-folder-section,.vtn-search-section,.vtn-calendar-section) {
+.vtn-root > :is(.vtn-folder-section,.vtn-calendar-section) {
  display:flex;flex-direction:column;min-height:53px;min-width:0;overflow:hidden;
  border-top:1px solid var(--background-modifier-border);
 }
 .vtn-root > .vtn-folder-section {flex:0 1 auto;}
-.vtn-root > .vtn-search-section {flex:0 1 auto;}
-.vtn-root > :is(.vtn-folder-section,.vtn-search-section).is-collapsed {flex:0 0 53px;}
+.vtn-root > .vtn-folder-section.is-collapsed {flex:0 0 53px;}
 .vtn-root .vtn-section-header {
  display:flex;align-items:center;box-sizing:border-box;height:52px;min-height:52px;flex:0 0 52px;
  background:var(--background-secondary);padding:0;
@@ -1228,10 +1227,10 @@ body.is-mobile .vtn-root .vtn-trash-title {font-size:var(--vtn-mobile-subheading
 .vtn-root .vtn-search-body > .vtn-search-wrap {flex:0 0 auto;}
 .vtn-root .vtn-search-scroll {min-height:0;overflow:auto;overscroll-behavior:contain;}
 .vtn-root .vtn-search-body[hidden] {display:none!important;}
-body.is-mobile .vtn-root > :is(.vtn-search-section,.vtn-trash-section) {
+body.is-mobile .vtn-root > .vtn-trash-section {
  flex:0 1 auto;min-height:53px;max-height:none;
 }
-body.is-mobile .vtn-root > :is(.vtn-folder-section,.vtn-search-section,.vtn-trash-section).is-collapsed {flex:0 0 53px;}
+body.is-mobile .vtn-root > :is(.vtn-folder-section,.vtn-trash-section).is-collapsed {flex:0 0 53px;}
 body.is-mobile .vtn-root .vtn-section-title {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
 .vtn-root .vtn-search-scroll {flex:1 1 auto;}
 body.is-mobile .vtn-root button.vtn-mobile-views-button {background:transparent;}
@@ -1267,11 +1266,22 @@ body.is-mobile .vtn-root button.vtn-section-toggle[aria-expanded="false"]:is(:ho
     height: auto;
     min-height: 100%;
   }
-  body.is-mobile .vtn-root > :is(.vtn-pinned-section,.vtn-folder-section,.vtn-search-section,.vtn-trash-section) {
+  body.is-mobile .vtn-root > :is(.vtn-pinned-section,.vtn-folder-section,.vtn-trash-section) {
     flex-shrink: 0;
   }
   body.is-mobile .vtn-root :is(.vtn-pinned-list,.vtn-scroll,.vtn-search-body,.vtn-search-scroll,.vtn-trash-body) {
     max-height: none;
     overflow: visible;
+  }
+}
+
+.vtn-root .vtn-overview-actions {display:inline-flex;align-items:center;justify-content:center;}
+.vtn-root > .vtn-search-body {flex:0 1 auto;min-height:max-content;}
+.vtn-root > .vtn-search-body .vtn-search-scroll {max-height:24vh;overflow:auto;}
+.vtn-root .vtn-search-scroll[hidden] {display:none;}
+
+@media (orientation: landscape) {
+  body.is-mobile .vtn-root > .vtn-search-body {
+    position:sticky;top:0;z-index:2;flex-shrink:0;background:var(--background-primary);
   }
 }
