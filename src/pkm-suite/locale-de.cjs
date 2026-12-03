@@ -2079,7 +2079,6 @@ module.exports = {
   "ui.view-all-executed-and-deferred-files": "Ausgeführte und zurückgestellte Dateivorgänge prüfen",
   "ui.view-destination-folders-and-copies": "Zielordner und Kopien prüfen ({0})",
   "ui.view-files-before-deletion": "Dateien vor dem Löschen prüfen",
-  "ui.view-notes-used": "Verweisende Notizen prüfen ({0})",
   "ui.view-original-attachment-paths": "Ursprüngliche Anhangspfade ansehen ({0})",
   "ui.view-pkm-settings": "PKM-Einstellungen ansehen",
   "ui.vn-checks-whether-they-are-already-in": "{0}: PKM Suite prüft, ob sie bereits in den von Obsidian vorgesehenen Anhangsordnern liegen. ",

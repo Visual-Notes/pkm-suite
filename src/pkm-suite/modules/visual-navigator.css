@@ -1587,6 +1587,7 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 }
 .ovn-folder-scan-results .ovn-folder-scan-row { overflow-wrap: anywhere; }
 .ovn-folder-scan-results .ovn-folder-scan-filename { overflow-wrap: anywhere; }
+.ovn-folder-scan-results .ovn-folder-scan-reference-path { padding-inline-start: 12px; margin-block-start: 4px; }
 .ovn-folder-scan-results .ovn-folder-scan-details { margin: 8px 0; }
 .ovn-folder-scan-results .ovn-folder-scan-details summary { cursor: pointer; color: var(--text-normal); }
 .ovn-folder-scan-results .ovn-folder-scan-note-list {

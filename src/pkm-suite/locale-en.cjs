@@ -2079,7 +2079,6 @@ module.exports = {
   "ui.view-all-executed-and-deferred-files": "Review completed and deferred file operations",
   "ui.view-destination-folders-and-copies": "Review destination folders and copies ({0})",
   "ui.view-files-before-deletion": "Review files before deletion",
-  "ui.view-notes-used": "Review referring notes ({0})",
   "ui.view-original-attachment-paths": "View original attachment paths ({0})",
   "ui.view-pkm-settings": "View PKM settings",
   "ui.vn-checks-whether-they-are-already-in": "{0}: PKM Suite checks whether they are already in the Attachment folders provided by Obsidian. ",

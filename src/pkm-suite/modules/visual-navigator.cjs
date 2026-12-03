@@ -7507,13 +7507,8 @@ class FolderAttachmentsResultsModal extends Modal {
               links.append(el('small','',uiText("ui.further-is-not-displayed-individually", {0: (item.possibleUnresolvedCount-item.possibleUnresolvedExamples.length)})));
             refs.append(links);row.append(refs);
           }
-          if(count){
-            const refs=el('details','ovn-folder-scan-details');
-            refs.append(el('summary','',uiText("ui.view-notes-used", {0: (count)})));
-            const notes=el('div','ovn-folder-scan-note-list');
-            for(const note of item.referencedBy)notes.append(el('div','ovn-asset-path',note));
-            refs.append(notes);row.append(refs);
-          }
+          for(const notePath of item.referencedBy)
+            row.append(el('div','ovn-asset-path ovn-folder-scan-reference-path',notePath));
           list.append(row);
         }
         if(filtered.length>limit){
