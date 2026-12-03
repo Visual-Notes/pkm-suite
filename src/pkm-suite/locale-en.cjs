@@ -1,6 +1,13 @@
 'use strict';
 
 module.exports = {
+  "folderProtection.includesDescendants": "Includes all files and subfolders",
+  "folderProtection.emptyList": "No folders are protected yet.",
+  "folderProtection.protectedList": "Protected folders",
+  "folderProtection.noneAvailable": "No unprotected folders available",
+  "folderProtection.mergeRules": "This folder contains protected subfolders. Protecting it replaces their individual rules with one rule for this folder.",
+  "folderProtection.pickerHelp": "Only unprotected folders are listed. You can choose a subfolder on its own while its parent folder is unprotected.",
+  "folderProtection.pickerLabel": "Protect a new folder",
   "overview.inspectFolderAttachments": "Check folder – attachments",
   "attachmentScan.previewNamed": "Preview: {name}",
   "attachmentScan.previewFile": "Preview",
@@ -14,8 +21,8 @@ module.exports = {
   "folderProtection.mode": "When deleting, moving, or renaming",
   "folderProtection.remove": "Remove protection",
   "folderProtection.add": "Protect folder",
-  "folderProtection.select": "Select a folder or subfolder",
-  "folderProtection.help": "Protection applies to the selected folder and all its subfolders until you remove it. Folder checks and cleanup skip protected folders.",
+  "folderProtection.select": "Choose …",
+  "folderProtection.help": "Choose a folder and select “Protect folder”. This protects the folder, its files, and all subfolders until you remove protection. Folder checks and cleanup skip protected folders.",
   "folderProtection.title": "Folder protection",
   "folderProtection.action": "Folder protection …",
   "overview.automaticWidths": "Automatic column widths",

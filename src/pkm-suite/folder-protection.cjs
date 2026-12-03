@@ -13,6 +13,16 @@ function contains(root, path) {
   return Boolean(root && (path === root || path.startsWith(root + '/')));
 }
 
+function protectedRoots(paths) {
+  if (!Array.isArray(paths)) return [];
+  const roots = [];
+  const ordered = [...new Set(paths.map(normalPath).filter(Boolean))].sort((a,b) => a.length - b.length);
+  for (const path of ordered) {
+    if (!roots.some(root => contains(root, path))) roots.push(path);
+  }
+  return roots.sort();
+}
+
 function protectionFor(app) {
   return guards.get(app);
 }
@@ -27,8 +37,7 @@ class FolderProtection {
 
   get settings() {
     const saved = this.suite.storage?.data?.preferences?.folderProtection;
-    const paths = Array.isArray(saved?.paths) ? saved.paths.map(normalPath).filter(Boolean) : [];
-    return {paths: [...new Set(paths)].sort(), mode: saved?.mode === 'confirm' ? 'confirm' : 'block'};
+    return {paths: protectedRoots(saved?.paths), mode: saved?.mode === 'confirm' ? 'confirm' : 'block'};
   }
 
   covers(path) {
@@ -44,8 +53,8 @@ class FolderProtection {
     const storage = await this.suite.storageForWrite();
     await storage.enqueue(next => {
       const current = next.preferences.folderProtection;
-      const paths = Array.isArray(current?.paths) ? current.paths : [];
-      next.preferences.folderProtection = update({paths, mode: current?.mode === 'confirm' ? 'confirm' : 'block'});
+      const updated = update({paths: protectedRoots(current?.paths), mode: current?.mode === 'confirm' ? 'confirm' : 'block'});
+      next.preferences.folderProtection = {...updated, paths: protectedRoots(updated.paths)};
     });
   }
 
@@ -114,16 +123,23 @@ class FolderProtection {
       root.replaceChildren();
       root.createEl('p', {text: this.t('folderProtection.help')});
       const {paths, mode} = this.settings;
-      const folders = this.app.vault.getAllLoadedFiles().filter(file => file instanceof TFolder && normalPath(file.path));
-      const pickerRow = new Setting(root).setName(this.t('folderProtection.select'));
-      const picker = pickerRow.controlEl.createEl('select', {attr: {'aria-label': this.t('folderProtection.select')}});
-      picker.createEl('option', {text: this.t('folderProtection.select'), value: ''});
-      for (const {path} of folders.sort((a,b) => a.path.localeCompare(b.path))) {
-        if (!paths.includes(path)) picker.createEl('option', {text: path, value: path});
-      }
+      const folders = this.app.vault.getAllLoadedFiles()
+        .filter(file => file instanceof TFolder && normalPath(file.path) && !paths.some(path => contains(path, file.path)))
+        .sort((a,b) => a.path.localeCompare(b.path));
+      const pickerRow = new Setting(root).setName(this.t('folderProtection.pickerLabel'));
+      const picker = pickerRow.controlEl.createEl('select', {attr: {'aria-label': this.t('folderProtection.pickerLabel')}});
+      picker.createEl('option', {text: this.t(folders.length ? 'folderProtection.select' : 'folderProtection.noneAvailable'), value: ''});
+      picker.disabled = !folders.length;
+      for (const {path} of folders) picker.createEl('option', {text: path, value: path});
       const add = pickerRow.controlEl.createEl('button', {text: this.t('folderProtection.add')});
-      add.disabled = true;
-      picker.onchange = () => {add.disabled = !picker.value;};
+      const refreshSelection = () => {
+        const path = picker.value;
+        add.disabled = !path;
+        const replacesRules = path && paths.some(root => contains(path, root));
+        pickerRow.setDesc(this.t(replacesRules ? 'folderProtection.mergeRules' : 'folderProtection.pickerHelp'));
+      };
+      picker.onchange = refreshSelection;
+      refreshSelection();
       const save = async (control, update) => {
         control.disabled = true;
         try { await this.change(update); }
@@ -133,15 +149,17 @@ class FolderProtection {
       add.onclick = () => {
         const path = picker.value;
         if (path && this.app.vault.getAbstractFileByPath(path) instanceof TFolder)
-          void save(add, settings => ({...settings, paths: [...new Set([...settings.paths, path])]}));
+          void save(add, settings => ({...settings, paths: [...settings.paths, path]}));
       };
       const modeRow = new Setting(root).setName(this.t('folderProtection.mode'));
       const modePicker = modeRow.controlEl.createEl('select', {attr: {'aria-label': this.t('folderProtection.mode')}});
       for (const choice of ['block', 'confirm']) modePicker.createEl('option', {value: choice, text: this.t('folderProtection.' + choice)});
       modePicker.value = mode;
       modePicker.onchange = () => void save(modePicker, settings => ({...settings, mode: modePicker.value}));
+      root.createEl('h3', {text: this.t('folderProtection.protectedList')});
+      if (!paths.length) root.createEl('p', {text: this.t('folderProtection.emptyList')});
       for (const path of paths) {
-        new Setting(root).setName(path).addButton(button => {
+        new Setting(root).setName(path).setDesc(this.t('folderProtection.includesDescendants')).addButton(button => {
           button.setButtonText(this.t('folderProtection.remove')).onClick(() =>
             save(button.buttonEl, settings => ({...settings, paths: settings.paths.filter(value => value !== path)})));
         });

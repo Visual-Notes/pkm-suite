@@ -1,6 +1,13 @@
 'use strict';
 
 module.exports = {
+  "folderProtection.includesDescendants": "Einschließlich aller Dateien und Unterordner",
+  "folderProtection.emptyList": "Noch kein Ordner geschützt.",
+  "folderProtection.protectedList": "Geschützte Ordner",
+  "folderProtection.noneAvailable": "Keine ungeschützten Ordner verfügbar",
+  "folderProtection.mergeRules": "Dieser Ordner umfasst bereits geschützte Unterordner. Wenn du ihn schützt, ersetzt seine Regel die einzelnen Regeln der Unterordner.",
+  "folderProtection.pickerHelp": "Die Auswahl zeigt nur Ordner, die noch nicht geschützt sind. Du kannst einen einzelnen Unterordner wählen, solange sein übergeordneter Ordner ungeschützt ist.",
+  "folderProtection.pickerLabel": "Neuen Ordner schützen",
   "overview.inspectFolderAttachments": "Ordner prüfen – Anhänge",
   "attachmentScan.previewNamed": "Ansehen: {name}",
   "attachmentScan.previewFile": "Ansehen",
@@ -14,8 +21,8 @@ module.exports = {
   "folderProtection.mode": "Beim Löschen, Verschieben oder Umbenennen",
   "folderProtection.remove": "Schutz aufheben",
   "folderProtection.add": "Ordner schützen",
-  "folderProtection.select": "Ordner oder Unterordner auswählen",
-  "folderProtection.help": "Der Schutz gilt für den gewählten Ordner und alle Unterordner, bis du ihn aufhebst. „Ordner prüfen“ und „Ordner aufräumen“ überspringen geschützte Ordner.",
+  "folderProtection.select": "Bitte auswählen …",
+  "folderProtection.help": "Wähle einen Ordner und klicke auf „Ordner schützen“. Damit schützt du den Ordner, seine Dateien und alle Unterordner, bis du den Schutz aufhebst. „Ordner prüfen“ und „Ordner aufräumen“ überspringen geschützte Ordner.",
   "folderProtection.title": "Ordnerschutz",
   "folderProtection.action": "Ordnerschutz …",
   "overview.automaticWidths": "Automatische Spaltenbreiten",
