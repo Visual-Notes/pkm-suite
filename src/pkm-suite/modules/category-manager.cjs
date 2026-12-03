@@ -1236,7 +1236,9 @@ class CategoryManagerPlugin extends Plugin {
       this._modalDiscoveryObserver = null;
       for (const scope of this.inlinePropertyScopes()) {
         for (const host of scope.querySelectorAll('.cmgr-inline-trigger-host[data-cmgr-single-shortcut]')) host.remove();
-        for (const group of scope.querySelectorAll('.cmgr-has-inline-trigger')) group.classList.remove('cmgr-has-inline-trigger');
+        for (const group of scope.querySelectorAll('.cmgr-has-inline-trigger, .cmgr-inline-heading')) {
+          group.classList.remove('cmgr-has-inline-trigger', 'cmgr-inline-heading');
+        }
       }
       this._observedPropertyScopes = [];
       this._observedModalHosts = [];
@@ -1322,6 +1324,7 @@ class CategoryManagerPlugin extends Plugin {
 
       if (heading) {
         if (host.parentElement !== heading) heading.appendChild(host);
+        heading.classList.add('cmgr-inline-heading');
         keep.add(host);
         keep.add(btn);
         continue;
@@ -1357,6 +1360,9 @@ class CategoryManagerPlugin extends Plugin {
     for (const scope of scopes) {
       for (const host of scope.querySelectorAll('.cmgr-inline-trigger-host[data-cmgr-single-shortcut]')) {
         if (!keep.has(host)) host.remove();
+      }
+      for (const heading of scope.querySelectorAll('.metadata-properties-heading.cmgr-inline-heading')) {
+        if (!heading.querySelector(':scope > .cmgr-inline-trigger-host')) heading.classList.remove('cmgr-inline-heading');
       }
       for (const btn of scope.querySelectorAll('.cmgr-inline-trigger[data-cmgr-single-shortcut]')) {
         if (!keep.has(btn)) btn.remove();
@@ -3989,6 +3995,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
       const active = { cell, entry, key, writes:Promise.resolve() };
       this.activePropertyEditor = active;
       cell.empty();
+      cell.classList.remove('cmgr-bases-has-edit-button');
       const host = cell.createDiv({ cls:'metadata-property-value cmgr-bases-inline-property', attr:{'data-property-type':widget.type} });
       widget.render(host,expected == null ? expected : clone(expected),{
         app:this.app, key:field, sourcePath:file.path, hoverSource:'bases', blur:()=>{},
@@ -4151,6 +4158,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
 
   renderPropertyCell(cell, entry, key) {
     cell.empty();
+    cell.classList.remove('cmgr-bases-has-edit-button');
     cell.dataset.cmgrPropertyKey = key;
     cell.removeAttribute('title');
     if ((key === 'file.tags' || keyOf(key) === 'note.tags') && isMarkdownFile(entry.file)) {
@@ -4174,6 +4182,7 @@ class CmgrBasesTableView extends CmgrBasesViewBase {
     if (!display.textContent?.trim() && !display.children.length) display.append('—');
     const activate = () => category ? this.openCategoryCell(cell,entry.file,normalized) : this.editPropertyCell(cell,entry,key,field);
     if (display.querySelector('a')) {
+      cell.classList.add('cmgr-bases-has-edit-button');
       const edit = cell.createEl('button',{ cls:'cmgr-bases-edit-property', attr:{ type:'button', title:label } });
       setIcon(edit,'pencil');
       setCmgrAccessibleName(edit,label);

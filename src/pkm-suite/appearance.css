@@ -230,26 +230,19 @@ body.pkm-suite-font-profile:not(.is-mobile) :is(input,textarea)::placeholder {
 body.is-mobile .pkm-suite-css-editor .pkm-suite-css-input{height:40dvh;min-height:120px;}
 
 /* Give descriptions their own line when controls need room to wrap. */
-.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
-  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
-) {
+.pkm-suite-settings-content .setting-item.pkm-setting-wrap-description {
   display: flex;
   flex-flow: row wrap;
   gap: 8px 12px;
 }
-.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
-  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
-) > .setting-item-info {
+.pkm-suite-settings-content .setting-item.pkm-setting-wrap-description > .setting-item-info {
   display: contents;
 }
-.pkm-suite-settings-content .setting-item:has(> .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button))
-> .setting-item-info:has(> .setting-item-description:not(:empty)) > .setting-item-name {
+.pkm-suite-settings-content .setting-item.pkm-setting-wrap-description > .setting-item-info > .setting-item-name {
   flex: 1 1 10em;
   min-width: 0;
 }
-.pkm-suite-settings-content .setting-item:has(> .setting-item-info > .setting-item-description:not(:empty)):has(
-  > .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button)
-) > .setting-item-control {
+.pkm-suite-settings-content .setting-item.pkm-setting-wrap-description > .setting-item-control {
   flex: 0 1 auto;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -258,8 +251,7 @@ body.is-mobile .pkm-suite-css-editor .pkm-suite-css-input{height:40dvh;min-heigh
   max-width: 100%;
   margin-inline-start: auto;
 }
-.pkm-suite-settings-content .setting-item:has(> .setting-item-control > :is(input:not([type]), input[type="text"], input[type="search"], input[type="number"], textarea, select, button))
-> .setting-item-info > .setting-item-description:not(:empty) {
+.pkm-suite-settings-content .setting-item.pkm-setting-wrap-description > .setting-item-info > .setting-item-description:not(:empty) {
   flex: 1 1 100%;
   order: 1;
   min-width: 0;

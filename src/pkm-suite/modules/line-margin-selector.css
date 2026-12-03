@@ -233,8 +233,8 @@
  * optisch ausgeblendet, während das gerenderte Embed sichtbar bleibt.
  * Beim Deselect entfernt das Plugin die Klasse wieder. */
 .markdown-source-view.is-live-preview .cm-line.lms-embed-source-hidden {
-  color: transparent !important;
-  caret-color: transparent !important;
+  color: transparent;
+  caret-color: transparent;
 }
 
 /* Bei ausgewählten Bild-/PDF-Embeds bleibt die CodeMirror-Selection logisch
@@ -428,7 +428,7 @@
 .markdown-reading-view .markdown-rendered pre,
 .markdown-preview-view .markdown-rendered pre {
   box-sizing: border-box;
-  background-color: var(--lms-codeblock-background, color-mix(in srgb, var(--background-primary, #fff) 90%, var(--text-muted, #777) 10%)) !important;
+  background-color: var(--lms-codeblock-background, color-mix(in srgb, var(--background-primary, #fff) 90%, var(--text-muted, #777) 10%));
   border: 1px solid var(--lms-codeblock-border, color-mix(in srgb, var(--background-primary, #fff) 59%, var(--text-muted, #777) 41%));
   border-radius: var(--lms-codeblock-radius, 8px);
   padding: 12px 16px;
@@ -477,10 +477,10 @@
   .callout[data-callout]:not([data-callout^="lms-"]) {
   --pkm-callout-rgb-color: rgb(var(--callout-color, 8, 109, 221));
   --pkm-callout-theme-color: var(--callout-color, transparent);
-  border-width: 1px !important;
-  border-style: solid !important;
-  border-color: rgba(var(--callout-color, 8, 109, 221), 0.30) !important;
-  border-radius: var(--radius-m, 8px) !important;
+  border-width: 1px;
+  border-style: solid;
+  border-color: rgba(var(--callout-color, 8, 109, 221), 0.30);
+  border-radius: var(--radius-m, 8px);
 }
 
 /* Gate the two-format color path on registered-property support. */
@@ -489,7 +489,7 @@
     .callout[data-callout]:not([data-callout^="lms-"]) {
     border-color: color-mix(in srgb,
       color-mix(in srgb, var(--pkm-callout-rgb-color), var(--pkm-callout-theme-color))
-      60%, transparent) !important;
+      60%, transparent);
   }
 }
 
@@ -641,18 +641,18 @@
 /* 0.19.19: captions live in the same Markdown paragraph as their image.
  * Uncaptioned grids retain the per-grid tile ratio. For captioned
  * tiles, the image uses the same ratio and the text follows below. */
-.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) {
+.callout[data-callout="lms-grid"] > .callout-content > p.lms-grid-captioned-tile {
   aspect-ratio: auto;
   display: flex;
   flex-direction: column;
 }
-.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) .image-embed,
-.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) .internal-embed {
+.callout[data-callout="lms-grid"] > .callout-content > p.lms-grid-captioned-tile .image-embed,
+.callout[data-callout="lms-grid"] > .callout-content > p.lms-grid-captioned-tile .internal-embed {
   flex: 0 0 auto;
   aspect-ratio: var(--lms-grid-tile-aspect-ratio, 4 / 3);
   height: auto !important;
 }
-.callout[data-callout="lms-grid"] > .callout-content > p:has(.lms-grid-caption) img {
+.callout[data-callout="lms-grid"] > .callout-content > p.lms-grid-captioned-tile img {
   aspect-ratio: var(--lms-grid-tile-aspect-ratio, 4 / 3);
   height: auto !important;
 }
@@ -1017,7 +1017,7 @@
 .lms-image-info-row {
   display: grid;
   grid-template-columns: minmax(115px, 32%) minmax(0, 1fr);
-  column-gap: 14px;
+  gap: 0 14px;
   align-items: start;
   padding: 10px 0;
   border-bottom: 1px solid var(--background-modifier-border);
@@ -1219,16 +1219,16 @@
    remains untouched in the Markdown file and editable in Source Mode.
    No global :has() selector or DOM-writing pass is involved. */
 .markdown-source-view.is-live-preview .cm-line.lms-table-format-metadata-line:not(.cm-active) {
-  visibility: hidden !important;
-  height: 1px !important;
-  min-height: 1px !important;
-  max-height: 1px !important;
-  font-size: 0 !important;
-  line-height: 0 !important;
-  margin: 0 !important;
-  padding-top: 0 !important;
-  padding-bottom: 0 !important;
-  overflow: hidden !important;
+  visibility: hidden;
+  height: 1px;
+  min-height: 1px;
+  max-height: 1px;
+  font-size: 0;
+  line-height: 0;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
 }
 
 /* LMS 0.19.90: isolated note-trash confirmation layout. */
@@ -1714,7 +1714,7 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none;}
   width:calc(100% - 32px);padding:0;z-index:5;
 }
 .modal.lms-image-lightbox-modal[data-lightbox-size="window"].lms-image-lightbox-controls-hidden:not(.lms-image-lightbox-tab-focus) :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next) {opacity:0;pointer-events:none;}
-.modal.lms-image-lightbox-modal[data-lightbox-size="window"].lms-image-lightbox-tab-focus :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next):focus-visible {opacity:1!important;pointer-events:auto!important;}
+.modal.lms-image-lightbox-modal[data-lightbox-size="window"].lms-image-lightbox-tab-focus :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next):focus-visible {opacity:1;pointer-events:auto;}
 @media(prefers-reduced-motion:reduce){.modal.lms-image-lightbox-modal[data-lightbox-size] :is(.lms-lightbox-close,.lms-image-lightbox-prev,.lms-image-lightbox-next,.lms-image-lightbox-caption){transition:none!important;}}
 
 .modal.lms-image-lightbox-modal[data-lightbox-size] .modal-header{display:none;}
@@ -1723,8 +1723,8 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none;}
    would briefly expose the undimmed app while the lower backdrop is hidden.
    The window/image entrance and exit animations remain unchanged. */
 .modal-container.lms-image-lightbox-container.lms-image-lightbox-stacked>.modal-bg{
-  animation:none!important;
-  transition:none!important;
+  animation:none;
+  transition:none;
 }
 
 /* The empty native portal still owns input/Escape while its first image loads.
@@ -1736,8 +1736,8 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none;}
 /* Reveal the complete, correctly sized first frame without a translucent
    window over the note. Closing and image-to-image crossfades stay animated. */
 .modal-container.lms-image-lightbox-container:not(.lms-image-lightbox-closing)>.modal.lms-image-lightbox-modal{
-  animation:none!important;
-  transition:none!important;
+  animation:none;
+  transition:none;
 }
 
 /* PKM 0.1.39: smartphone web cards, sketch 3. Text flows below the icon. */
@@ -1805,8 +1805,8 @@ body.is-mobile .callout[data-callout="lms-web"] .lms-web-domain {
 }
 .callout[data-callout="lms-grid"].lms-grid-border-enabled > .callout-content > p img {
   box-sizing: border-box;
-  border: 1px solid var(--lms-grid-border-color, #cccccc) !important;
-  border-radius: 12px !important;
+  border: 1px solid var(--lms-grid-border-color, #cccccc);
+  border-radius: 12px;
 }
 
 /* Opt-in per PDF occurrence; outranks a legacy .pdf-embed width !important. */

@@ -100,8 +100,33 @@
 .vtn-tree[hidden], .vtn-results[hidden] { display: none !important; }
 
 .vtn-item { min-width: 0; }
+.vtn-root button:is(.vtn-row,.vtn-result,.vtn-trash-toggle,.vtn-trash-file,.vtn-pinned-toggle,.vtn-pin-row,.vtn-folder-section-toggle),
+.modal .vtn-pin-picker-row,
+:is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button),
+button.vn-vtn-section-info-close {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  height: auto;
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: inherit;
+  outline: none;
+}
+.vtn-root button:is(.vtn-row,.vtn-result,.vtn-trash-toggle,.vtn-trash-file,.vtn-pinned-toggle,.vtn-pin-row,.vtn-folder-section-toggle):where(:hover,:active,:focus-visible),
+.modal .vtn-pin-picker-row:where(:hover,:active,:focus-visible),
+button.vn-vtn-section-info-close:where(:hover,:active,:focus-visible) {
+  box-shadow: none;
+}
+.vtn-root button:is(.vtn-result,.vtn-trash-file,.vtn-pin-row),
+.modal .vtn-pin-picker-row {
+  justify-content: flex-start;
+  text-align: start;
+}
 .vtn-root button.vtn-row {
-  all: unset;
   box-sizing: border-box;
   cursor: pointer;
   display: flex;
@@ -237,7 +262,6 @@
   font-size: var(--font-ui-smaller);
 }
 .vtn-root button.vtn-result {
-  all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: flex-start;
@@ -336,7 +360,6 @@
 /* Shared framed toolbar buttons for Overview and the desktop note window. */
 .vtn-title-buttons { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
 :is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button) {
-  all: unset;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -542,7 +565,6 @@
 .vtn-trash-section[hidden], .vtn-trash-body[hidden] { display: none !important; }
 .vtn-trash-header { display: flex; align-items: stretch; min-height: 52px; padding: 0; }
 .vtn-root button.vtn-trash-toggle {
-  all: unset;
   box-sizing: border-box;
   cursor: pointer;
   display: flex;
@@ -572,7 +594,7 @@
   font-size: var(--font-ui-small); border: 1px solid var(--background-modifier-border); border-radius: 6px;
   background: var(--background-primary); color: var(--text-normal); }
 .vtn-trash-list { max-height: none; min-height: 0; overflow: visible; margin-top: 5px; }
-.vtn-root button.vtn-trash-file { all: unset; box-sizing: border-box; display: flex; align-items: flex-start;
+.vtn-root button.vtn-trash-file { box-sizing: border-box; display: flex; align-items: flex-start;
   gap: 8px; cursor: pointer; width: 100%; padding: 6px 5px; border-radius: 5px; font: inherit;
   color: var(--text-normal); }
 .vtn-root button.vtn-trash-file:hover { background: var(--background-modifier-hover); }
@@ -763,7 +785,6 @@
   letter-spacing: normal;
 }
 .vtn-root button.vtn-pinned-toggle {
-  all: unset;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -792,7 +813,7 @@
 }
 .vtn-pinned-list[hidden] { display: none !important; }
 .vtn-pinned-empty { padding: 5px 7px; color: var(--text-muted); font-size: var(--font-ui-small); }
-.vtn-root button.vtn-pin-row { all:unset; box-sizing:border-box; display:flex; align-items:center;
+.vtn-root button.vtn-pin-row { box-sizing:border-box; display:flex; align-items:center;
   width:100%; min-width:0; min-height:33px; padding:5px 7px; border-radius:var(--radius-m);
   gap:9px; cursor:grab; font:inherit; font-size:var(--font-ui-medium); color:var(--text-normal);
   position:relative; user-select:none; -webkit-user-select:none; }
@@ -813,7 +834,7 @@
   background:var(--background-primary);color:var(--text-normal);border:1px solid var(--background-modifier-border);border-radius:7px; }
 .vtn-pin-picker-results { max-height:min(52vh,460px);overflow:auto;margin:12px 0;min-height:0; }
 .vtn-pin-picker-count,.vtn-pin-picker-empty { padding:7px 4px;color:var(--text-muted);font-size:var(--font-ui-small); }
-.vtn-pin-picker-row { all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;
+.vtn-pin-picker-row { box-sizing:border-box;display:flex;align-items:center;gap:10px;
   width:100%;padding:8px 7px;cursor:pointer;border-radius:5px;color:var(--text-normal);font:inherit; }
 .vtn-pin-picker-row:hover { background:var(--background-modifier-hover); }
 .vtn-pin-picker-row:focus-visible { outline:2px solid var(--interactive-accent); }
@@ -860,7 +881,6 @@
 /* 0.1.93: Folder-tree global expand/collapse is a full-width heading button.
    Keep the root-folder drop target on its outer wrapper. */
 .vtn-root button.vtn-folder-section-toggle {
-  all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -1133,7 +1153,7 @@ body.is-mobile .vtn-mobile-vault-modal {width:min(420px,calc(100vw - 32px));max-
 .vtn-mobile-vault-check {color:var(--interactive-accent);}
 .vtn-mobile-vault-row.is-management {margin-top:8px;border-top:1px solid var(--background-modifier-border);border-radius:0;}
 /* Override the suite's square mobile note windows for this chooser only. */
-body.is-mobile .modal.vtn-mobile-vault-modal {border-radius:16px!important;}
+body.is-mobile .modal.vtn-mobile-vault-modal {border-radius:16px;}
 
 /* Match the mobile collection heading and button spacing. */
 body.is-mobile .vtn-root .vtn-title-row .vtn-heading {font-size:22px;}

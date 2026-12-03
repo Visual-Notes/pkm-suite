@@ -5072,13 +5072,16 @@ const lmsCalloutTypes = [
 
 // Reading postprocessor and the existing Live Preview render pass share this
 // idempotent annotation. Arbitrary Markdown/CSS never becomes a style value.
-function lmsGridBordersRendered(root) {
+function lmsStyleRenderedGrids(root) {
   if (!root?.querySelectorAll) return;
   const selector = '.callout[data-callout="lms-grid"]';
   const grids = new Set(root.querySelectorAll(selector));
   const parent = root.closest?.(selector);
   if (parent) grids.add(parent);
   for (const grid of grids) {
+    for (const tile of grid.querySelectorAll(':scope > .callout-content > p')) {
+      tile.classList.toggle('lms-grid-captioned-tile', !!tile.querySelector('.lms-grid-caption'));
+    }
     const metadata = grid.getAttribute('data-callout-metadata');
     const parsed = parseLmsCalloutMarker('> [!LMS-GRID' + (metadata ? '|' + metadata : '') + ']');
     const enabled = parsed?.borderEnabled === true;
@@ -11201,7 +11204,7 @@ const editorExtension = [
     this.lmsViewDestroyed = false;
     this.pdfWidths=new lmsPdfWidth.LiveWidths(this.view,lmsLivePreviewState);
     requestAnimationFrame(()=>{ if (this.view?.dom?.isConnected) {
-      lmsTableFormatLive(this.view); lmsGridBordersRendered(this.view.dom);
+      lmsTableFormatLive(this.view); lmsStyleRenderedGrids(this.view.dom);
     } });
     this.contextMenuOpen = false;
 
@@ -17819,7 +17822,7 @@ const editorExtension = [
     if(update.docChanged || update.viewportChanged) {
       requestAnimationFrame(()=>{
         if(this.view?.dom?.isConnected) {
-          lmsTableFormatLive(this.view); lmsGridBordersRendered(this.view.dom);
+          lmsTableFormatLive(this.view); lmsStyleRenderedGrids(this.view.dom);
         }
       });
     }
@@ -19614,7 +19617,7 @@ class LineMarginSelector extends Plugin {
                         'seeking', 'seeked', 'emptied', 'play', 'pause']) {
       this.registerDomEvent(document, type, lmsAudioUpdateSeekIndicator, true);
     }
-    this.registerMarkdownPostProcessor(element => lmsGridBordersRendered(element));
+    this.registerMarkdownPostProcessor(element => lmsStyleRenderedGrids(element));
     this.pdfWidthsDisposed=false;
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallPdfWidths(element,context,this));
     this.registerMarkdownPostProcessor(element => lmsAudioRefreshRendered(element));

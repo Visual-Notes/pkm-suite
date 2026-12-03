@@ -3779,7 +3779,8 @@ class NotePicker extends Modal {
     for(const file of matching.slice(0,this.limit)){
       const row=el('label','ovn-picker-row'),check=el('input');check.type='checkbox';check.checked=this.selected.has(file.path);check.disabled=assigned.has(file.path)||this.sourceSaving;
       const label=el('span','ovn-picker-file');label.append(el('strong','',file.basename),el('small','ovn-suggestion-path',file.path));if(assigned.has(file.path))label.append(el('small','',uiText("ui.already-linked")));
-      check.onchange=()=>{if(check.checked)this.selected.add(file.path);else this.selected.delete(file.path);this.count.textContent=this.selected.size+uiText("ui.selected");this.save.disabled=!this.selected.size;};row.append(check,label);this.list.append(row);
+      row.classList.toggle('is-checked',check.checked);
+      check.onchange=()=>{if(check.checked)this.selected.add(file.path);else this.selected.delete(file.path);row.classList.toggle('is-checked',check.checked);this.count.textContent=this.selected.size+uiText("ui.selected");this.save.disabled=!this.selected.size;};row.append(check,label);this.list.append(row);
     }
     if(matching.length>this.limit){const more=el('button','',uiText("ui.show-more-notes")+(matching.length-this.limit)+')');more.type='button';more.onclick=()=>{this.limit+=100;this.render();};this.list.append(more);}
     if(!this.list.children.length)this.list.append(el('p','',uiText("ui.no-suitable-notes")));
@@ -10476,6 +10477,7 @@ class VisualNavigatorView extends ItemView {
         ['is-active-ancestor', id !== selectedId && ancestors.has(id)]]) {
         if (button.classList.contains(name) !== active) button.classList.toggle(name, active);
       }
+      button.parentElement.parentElement.classList.toggle('is-selected-branch', id === selectedId);
     }
     this.delayedTooltips?.hide();
     return true;
@@ -10546,7 +10548,10 @@ class VisualNavigatorView extends ItemView {
           button.classList.add('has-color');
           button.style.setProperty('--ovn-container-accent', CONTAINER_COLORS[containerColor].hex);
         }
-        if (selectedId === item.id) button.classList.add('is-selected');
+        if (selectedId === item.id) {
+          button.classList.add('is-selected');
+          branch.classList.add('is-selected-branch');
+        }
         else if (activeAncestors.has(item.id)) button.classList.add('is-active-ancestor');
         if (item.kind === 'node') button.classList.add('is-node');
         // The chevron is deliberately NOT a separate control. A click anywhere

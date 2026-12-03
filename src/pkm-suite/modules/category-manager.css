@@ -49,7 +49,7 @@
 .metadata-container.cmgr-has-inline-trigger {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 152px;
-  column-gap: 16px;
+  gap: 0 16px;
   align-items: stretch;
   padding-right: 0;
 }
@@ -68,7 +68,7 @@
   transform: none;
   z-index: 2;
 }
-.metadata-properties-heading:has(> .cmgr-inline-trigger-host) {
+.metadata-properties-heading.cmgr-inline-heading {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -108,7 +108,7 @@
   .metadata-properties.cmgr-has-inline-trigger,
   .metadata-container.cmgr-has-inline-trigger {
     grid-template-columns: minmax(0, 1fr) 132px;
-    column-gap: 10px;
+    gap: 0 10px;
   }
 }
 /* ZIP-Updater weiterhin isoliert vom Notizeditor. */
@@ -272,7 +272,7 @@
 
 .cmgr-bases-editable-value { min-height: 1.4em; cursor: text; }
 .cmgr-bases-editable-value:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
-.cmgr-bases-selection-table td:has(.cmgr-bases-edit-property) { position: relative; padding-inline-end: 32px; }
+.cmgr-bases-selection-table td.cmgr-bases-has-edit-button { position: relative; padding-inline-end: 32px; }
 .cmgr-bases-selection-table button.cmgr-bases-edit-property {
   position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%);
   display: grid; place-items: center; padding: 3px; width: 24px; height: 24px;

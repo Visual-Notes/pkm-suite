@@ -38,11 +38,26 @@ function withSettingsScroll(root,render){
 }
 class SuiteSettings extends PluginSettingTab{
  constructor(app,plugin){super(app,plugin);this.plugin=plugin;this.section='general';this.activeTab=null;}
- hide(){this.activeTab?.hide?.();this.activeTab=null;this.containerEl?.classList.remove('pkm-suite-settings-content');}
+ hide(){this.settingsLayoutObserver?.disconnect();this.activeTab?.hide?.();this.activeTab=null;this.containerEl?.classList.remove('pkm-suite-settings-content');}
  display(){
   const sameSection=this.renderedSection===this.section;
   this.renderedSection=this.section;
-  return sameSection?withSettingsScroll(this.containerEl,()=>this.renderSection()):this.renderSection();
+  const render=()=>{
+   this.renderSection();
+   const root=this.containerEl;
+   const updateLayout=()=>{
+    for(const row of root.querySelectorAll('.setting-item')){
+     const description=row.querySelector(':scope > .setting-item-info > .setting-item-description');
+     const control=row.querySelector(':scope > .setting-item-control > :is(input:not([type]),input[type="text"],input[type="search"],input[type="number"],textarea,select,button)');
+     const hasDescription=!!(description?.firstElementChild||description?.textContent);
+     row.classList.toggle('pkm-setting-wrap-description',!!control&&hasDescription);
+    }
+   };
+   updateLayout();
+   this.settingsLayoutObserver = new root.ownerDocument.defaultView.MutationObserver(updateLayout);
+   this.settingsLayoutObserver.observe(root,{childList:true,subtree:true,characterData:true});
+  };
+  return sameSection?withSettingsScroll(this.containerEl,render):render();
  }
  renderSection(){const t=this.plugin.t;this.hide();const root=this.containerEl;root.classList.add('pkm-suite-settings-content');if(this.plugin.storage?.data)this.plugin.applyAppearance(root.ownerDocument.body);root.empty();root.createEl('h2',{text:'PKM Suite'});const nav=root.createDiv({cls:'pkm-suite-settings-nav'});
   for(const [key,label] of [['general',t('tab.general')],['appearance',t('tab.appearance')],['dialogs',t('tab.windows')],['layout',t('tab.columns')],['defaults',t('tab.defaults')],...IDS.map(id=>[id,t('tab.'+id)])]){const b=nav.createEl('button',{text:label});b.type='button';b.setAttribute('aria-pressed',String(this.section===key));b.onclick=()=>{this.section=key;this.display();};}
