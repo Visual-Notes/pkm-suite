@@ -12595,7 +12595,7 @@ class VnModalListAlignment {
 
 // Preserve the visible card order when a note is opened from a collection.
 // A snapshot avoids rearranging the current session after autosave/mtime changes.
-// Weblinks are skipped lazily during navigation, without reading every note.
+// Every Markdown item in the snapshot is eligible, including Weblinks.
 function vnModalNavigationPaths(paths, currentPath) {
   if (!Array.isArray(paths) || typeof currentPath !== 'string') return [];
   const seen = new Set();
@@ -12606,6 +12606,11 @@ function vnModalNavigationPaths(paths, currentPath) {
     notes.push(path);
   }
   return notes.includes(currentPath) ? notes : [];
+}
+
+async function vnModalIsWeblink(app,file) {
+  try { return Boolean(vnParseWeblink(await app.vault.cachedRead(file))?.url); }
+  catch (_) { return false; }
 }
 
 function vnModalArrowDirection(event, editorHasFocus) {
@@ -13277,88 +13282,78 @@ class VnNativeEditorModal extends Modal {
     this.navigationRoot.focus({ preventScroll: true });
   }
 
-  hasNavigationTarget(direction) {
+  navigationTarget(direction) {
     const index = this.navigationPaths.indexOf(this.file.path);
-    if (index < 0) return false;
+    if (index < 0) return null;
     for (let i = index + direction; i >= 0 && i < this.navigationPaths.length; i += direction) {
-      const path = this.navigationPaths[i];
-      const file = this.app.vault.getAbstractFileByPath(path);
-      if (!vnIsMarkdownFile(file)) continue;
-      // The gallery's already-computed preview can suppress Weblink entries
-      // without an extra file read. Unknown previews are checked on demand.
-      const cached = this.plugin.previews?.cache?.get(path);
-      if (cached?.weblink && cached.mtime === file.stat?.mtime) continue;
-      return true;
+      const file = this.app.vault.getAbstractFileByPath(this.navigationPaths[i]);
+      if (vnIsMarkdownFile(file)) return file;
     }
-    return false;
+    return null;
   }
 
   updateNavigationButtons() {
     if (!this.navigationPrevious || !this.navigationNext) return;
-    this.navigationPrevious.disabled = this.navigationBusy || !this.hasNavigationTarget(-1);
-    this.navigationNext.disabled = this.navigationBusy || !this.hasNavigationTarget(1);
+    this.navigationPrevious.disabled = this.navigationBusy || !this.navigationTarget(-1);
+    this.navigationNext.disabled = this.navigationBusy || !this.navigationTarget(1);
   }
 
   async navigateNote(direction) {
-    if (this.closed || this.navigationBusy || !this.navigationPaths.length ||
-        (direction !== -1 && direction !== 1)) return;
-    const originIndex = this.navigationPaths.indexOf(this.file.path);
-    if (originIndex < 0) return;
+    if (this.closed || this.navigationBusy || (direction !== -1 && direction !== 1) ||
+        !this.navigationTarget(direction)) return;
     this.noteActionsMenu?.close();
     // Preserve text editing only if the user intentionally navigated from
     // inside CodeMirror using the documented modified-arrow shortcut.
-    const editingBeforeNavigation = !vnIsMobile() && Boolean(this.hostEl?.contains?.(this.modalEl?.ownerDocument?.activeElement));
+    const mobile = vnIsMobile();
+    const editingBeforeNavigation = !mobile && Boolean(this.hostEl?.contains?.(this.modalEl?.ownerDocument?.activeElement));
     this.navigationBusy = true;
     this.updateNavigationButtons();
     try {
       // The initial native editor must be fully mounted before switching its file.
       if (this.mountTask) await this.mountTask;
-      if (this.closed || !this.leaf || !vnModalLeafIsPresent(this.app.workspace, this.leaf)) return;
-      for (let index = originIndex + direction;
-           index >= 0 && index < this.navigationPaths.length; index += direction) {
-        const path = this.navigationPaths[index];
-        const file = this.app.vault.getAbstractFileByPath(path);
-        if (!vnIsMarkdownFile(file)) continue;
-        // An ordinary Weblink card opens the internal browser, never the
-        // raw Markdown callout. Do not include it in native editor paging.
-        const preview = await this.plugin.previews.preview(file);
+      const leaf = this.leaf;
+      if (this.closed || !leaf || !vnModalLeafIsPresent(this.app.workspace, leaf)) return;
+      const file = this.navigationTarget(direction);
+      if (!file) return;
+      const managedWeblink = await vnModalIsWeblink(this.app,file);
+      if (this.closed || this.app.vault.getAbstractFileByPath(file.path) !== file) return;
+      const originalFile = this.file;
+      const originalState = leaf.view?.getState?.();
+      const options = mobile || managedWeblink
+        ? {active:!mobile,state:{mode:'preview',source:false}}
+        : {active:true};
+      this.listAlignment?.dispose();
+      this.listAlignment = null;
+      try {
+        await leaf.openFile(file,options);
         if (this.closed) return;
-        if (preview.weblink) continue;
-        const leaf = this.leaf;
-        const originalFile = this.file;
-        this.listAlignment?.dispose();
-        this.listAlignment = null;
-        try {
-          await leaf.openFile(file, vnIsMobile()?{active:false,state:{mode:'preview'}}:{active:true});
-          if (this.closed) return;
-          if (leaf.view?.file?.path !== file.path)
-            throw new Error(uiText("ui.the-native-editor-did-not-load-the-next-note"));
-          if (leaf.containerEl?.parentElement !== this.hostEl)
-            this.hostEl.appendChild(leaf.containerEl);
-          this.file = file;
-          this.navigationTitle?.setText(file.basename);
-          this.toc?.ready();
-          this.navigationTitle?.setAttribute('title', file.path);
-          this.updateTitleRenameAvailability();
-          this.reconcileLmsOverlay();
-          leaf.onResize?.();
-          if (leaf.view?.editor?.cm?.dom?.isConnected)
-            this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
-          this.plugin.refreshActiveNoteCards();
-          if (editingBeforeNavigation) leaf.view?.editor?.focus?.();
-          else this.focusNavigation();
-          return;
-        } catch (error) {
-          console.error(PLUGIN_TAG, uiText("ui.modal-note-change-failed"), error);
-          if (!this.closed && leaf.view?.file?.path !== originalFile.path) {
-            try { await leaf.openFile(originalFile, vnIsMobile()?{active:false,state:{mode:'preview'}}:{active:true}); } catch (_) {}
-          }
-          if (!this.closed && leaf.view?.editor?.cm?.dom?.isConnected)
-            this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
-          if (!this.closed) new Notice(uiText("ui.could-not-open-the-next-note"));
-          return;
+        if (leaf.view?.file?.path !== file.path)
+          throw new Error(uiText("ui.the-native-editor-did-not-load-the-next-note"));
+      } catch (error) {
+        console.error(PLUGIN_TAG, uiText("ui.modal-note-change-failed"), error);
+        if (!this.closed && leaf.view?.file?.path !== originalFile.path) {
+          try { await leaf.openFile(originalFile,{active:!mobile,state:originalState}); } catch (_) {}
         }
+        if (!this.closed && leaf.view?.editor?.cm?.dom?.isConnected)
+          this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
+        if (!this.closed) new Notice(uiText("ui.could-not-open-the-next-note"));
+        return;
       }
+      if (leaf.containerEl?.parentElement !== this.hostEl)
+        this.hostEl.appendChild(leaf.containerEl);
+      this.file = file;
+      this.navigationTitle?.setText(file.basename);
+      this.toc?.ready();
+      this.navigationTitle?.setAttribute('title', file.path);
+      this.updateTitleRenameAvailability();
+      this.reconcileLmsOverlay();
+      leaf.onResize?.();
+      if (leaf.view?.editor?.cm?.dom?.isConnected)
+        this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
+      this.app.workspace.trigger('visual-navigator:modal-opened', file.path, managedWeblink);
+      this.plugin.refreshActiveNoteCards();
+      if (editingBeforeNavigation && !managedWeblink) leaf.view?.editor?.focus?.();
+      else this.focusNavigation();
     } catch (error) {
       console.error(PLUGIN_TAG, uiText("ui.modal-navigation-failed"), error);
       if (!this.closed) new Notice(uiText("ui.could-not-navigate-to-the-note"));
@@ -13570,12 +13565,8 @@ class VnNativeEditorModal extends Modal {
     const workspace = this.app.workspace;
     try {
       if (this.closed) return;
-      let initialMode = vnIsMobile() ? 'preview' : 'source';
-      let managedWeblink = false;
-      try {
-        managedWeblink = Boolean(vnParseWeblink(await this.app.vault.cachedRead(this.file))?.url);
-        if (managedWeblink) initialMode = 'preview';
-      } catch (_) { /* Optional classification must not block the native editor. */ }
+      const managedWeblink = await vnModalIsWeblink(this.app,this.file);
+      const initialMode = vnIsMobile() || managedWeblink ? 'preview' : 'source';
       if (this.closed) return;
       const origin = vnAttachedModalOrigin(workspace,this.originLeaf);
       this.previousLeaf = origin || workspace.activeLeaf || null;
