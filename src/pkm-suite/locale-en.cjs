@@ -1,6 +1,9 @@
 'use strict';
 
 module.exports = {
+  "attachmentScan.copyNamedPath": "Copy path: {path}",
+  "attachmentScan.pathCopied": "Path copied.",
+  "attachmentScan.pathCopyFailed": "Could not copy the path.",
   "attachmentPaging.group": "Browse attachments",
   "attachmentPaging.previous": "Previous attachment",
   "attachmentPaging.next": "Next attachment",

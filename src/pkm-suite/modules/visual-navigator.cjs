@@ -7332,6 +7332,36 @@ class FolderAttachmentsResultsModal extends Modal {
   }
   onOpen() {this.modalEl.classList.add('ovn-modal','ovn-folder-scan-results');this.closed=false;this.render();void this.scan();}
   onClose() {this.closed=true;this.generation++;this.contentEl.replaceChildren();}
+  resultPath(path, openNote = false) {
+    const line=el('div','ovn-folder-scan-path-line');
+    const text=el(openNote?'a':'span','ovn-asset-path ovn-folder-scan-path',path);
+    if(openNote){
+      text.classList.add('ovn-folder-scan-reference-path');
+      text.href='#';
+      text.draggable=false;
+      text.addEventListener('click',event=>{
+        event.preventDefault();
+        const selection=text.ownerDocument.getSelection();
+        if(event.detail && selection && !selection.isCollapsed && selection.containsNode(text,true))return;
+        const file=this.app.vault.getAbstractFileByPath(path);
+        if(!vnIsMarkdownFile(file)){new Notice(uiText("ui.this-note-is-no-longer-available"));return;}
+        this.plugin.openNoteInModal(file);
+      });
+    }
+    const copy=el('button','ovn-folder-scan-copy-path');
+    copy.type='button';
+    copy.setAttribute('aria-label',uiText("attachmentScan.copyNamedPath",{path}));
+    setIcon(copy,'copy');
+    copy.addEventListener('click',async()=>{
+      try{
+        await line.ownerDocument.defaultView.navigator.clipboard.writeText(path);
+        new Notice(uiText("attachmentScan.pathCopied"));
+      }catch(_){new Notice(uiText("attachmentScan.pathCopyFailed"));}
+    });
+    line.append(text,copy);
+    return line;
+  }
+
   async scan() {
     const id=++this.generation;
     this.running=true;this.result=null;this.visibleLimit=FOLDER_SCAN_DISPLAY_LIMIT;
@@ -7489,7 +7519,7 @@ class FolderAttachmentsResultsModal extends Modal {
         for(const item of visible){
           const row=el('div','ovn-asset-row ovn-folder-scan-row');
           row.append(el('strong','ovn-folder-scan-filename',item.sourcePath.split('/').pop()),
-            el('div','ovn-asset-path',item.sourcePath));
+            this.resultPath(item.sourcePath));
           const count=item.noteCount;
           const label=count ? uiText(count === 1 ? 'attachmentScan.oneReferringNote' : 'attachmentScan.referringNotes', {count}) :
             uiText(item.status === 'uncertain' ? 'attachmentScan.referenceUncertain' : 'attachmentScan.noNoteReference');
@@ -7508,7 +7538,7 @@ class FolderAttachmentsResultsModal extends Modal {
             refs.append(links);row.append(refs);
           }
           for(const notePath of item.referencedBy)
-            row.append(el('div','ovn-asset-path ovn-folder-scan-reference-path',notePath));
+            row.append(this.resultPath(notePath,true));
           list.append(row);
         }
         if(filtered.length>limit){
@@ -13858,6 +13888,7 @@ class VnAttachmentModal extends Modal {
     this.navigationIndex = this.navigationFiles.indexOf(file);
     this.navigationBusy = false;
     this.previewReady = false;
+    this.preloadedImages = new Map();
     this.closed = false;
     this.leaf = null;
     this.previousLeaf = null;
@@ -13902,7 +13933,12 @@ class VnAttachmentModal extends Modal {
       this.next = makeArrow(uiText("attachmentPaging.next"),'chevron-right',1);
       this.attachmentKeyTarget = pager.ownerDocument.defaultView;
       this.attachmentKeyHandler = event=>{
-        if (!pager.contains(event.target) || event.defaultPrevented) return;
+        const doc=pager.ownerDocument;
+        const topModal=Array.from(doc.querySelectorAll('.modal-container .modal'))
+          .filter(modal=>modal.getClientRects().length).at(-1);
+        if(this.closed || event.defaultPrevented || topModal!==this.modalEl ||
+           (!this.modalEl.contains(event.target) && event.target!==doc.body && event.target!==doc) ||
+           event.target?.closest?.('input, textarea, select, [contenteditable="true"], [role="slider"]'))return;
         const direction = vnModalArrowDirection(event,false);
         if (!direction || !this.attachmentTarget(direction)) return;
         event.preventDefault();
@@ -13936,6 +13972,58 @@ class VnAttachmentModal extends Modal {
     this.openTab.disabled = this.navigationBusy;
   }
 
+  preloadAdjacentImages() {
+    const files=[this.attachmentTarget(-1)?.file,this.attachmentTarget(1)?.file]
+      .filter(file=>file && file.extension.toLowerCase()!=='pdf');
+    for(const file of this.preloadedImages.keys())
+      if(!files.includes(file))this.preloadedImages.delete(file);
+    const Image=this.hostEl?.ownerDocument.defaultView?.Image;
+    if(!Image)return;
+    for(const file of files){
+      const url=this.app.vault.getResourcePath(file);
+      if(this.preloadedImages.get(file)?.src===url)continue;
+      const image=new Image();
+      image.src=url;
+      void image.decode?.().catch(()=>{});
+      this.preloadedImages.set(file,image);
+    }
+  }
+
+  captureAttachmentImage(nextFile) {
+    const win=this.hostEl.ownerDocument.defaultView;
+    if(nextFile.extension.toLowerCase()==='pdf' || this.leaf?.view?.getViewType?.()!=='image' ||
+       win?.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return null;
+    const viewport=this.hostEl.querySelector('.view-content');
+    const image=viewport?.querySelector('img');
+    if(!image?.naturalWidth)return null;
+    const hostRect=this.hostEl.getBoundingClientRect();
+    const viewRect=viewport.getBoundingClientRect();
+    const imageRect=image.getBoundingClientRect();
+    if(!viewRect.width || !imageRect.width)return null;
+    const overlay=this.hostEl.createDiv({cls:'ovn-attachment-transition',attr:{'aria-hidden':'true'}});
+    Object.assign(overlay.style,{left:viewRect.left-hostRect.left+'px',top:viewRect.top-hostRect.top+'px',
+      width:viewRect.width+'px',height:viewRect.height+'px'});
+    const snapshot=overlay.createEl('img',{attr:{src:image.currentSrc||image.src,alt:''}});
+    Object.assign(snapshot.style,{left:imageRect.left-viewRect.left+'px',top:imageRect.top-viewRect.top+'px',
+      width:imageRect.width+'px',height:imageRect.height+'px',objectFit:win.getComputedStyle(image).objectFit});
+    return overlay;
+  }
+
+  async fadeAttachmentImage(overlay) {
+    const image=this.hostEl.querySelector('.ovn-attachment-embedded-leaf .view-content img');
+    if(image?.decode){
+      let timeout;
+      try{
+        await Promise.race([image.decode(),new Promise(resolve=>{timeout=setTimeout(resolve,900);})]);
+      }catch(_){}finally{clearTimeout(timeout);}
+    }
+    if(this.closed || this.transitionOverlay!==overlay)return;
+    const animation=overlay.animate?.([{opacity:1},{opacity:0}],{duration:190,easing:'ease-out',fill:'forwards'});
+    if(animation)await animation.finished.catch(()=>{});
+    overlay.remove();
+    if(this.transitionOverlay===overlay)this.transitionOverlay=null;
+  }
+
   async loadAttachment(file) {
     const leaf = this.leaf;
     // Keep using Obsidian's native image and PDF views when switching files.
@@ -13954,16 +14042,24 @@ class VnAttachmentModal extends Modal {
     if (!target) return;
     this.navigationBusy = true;
     this.updateAttachmentPager();
+    this.transitionOverlay?.remove();
+    this.transitionOverlay=null;
+    let overlay;
     try {
+      overlay=this.transitionOverlay=this.captureAttachmentImage(target.file);
       if (!await this.loadAttachment(target.file)) return;
       this.file = target.file;
       this.navigationIndex = target.index;
+      this.preloadAdjacentImages();
+      if(overlay)void this.fadeAttachmentImage(overlay);
       this.fileTitle.setText(this.file.name);
       this.fileTitle.setAttribute('title',this.file.path);
       this.pager.focus({preventScroll:true});
       this.app.workspace.trigger('visual-navigator:modal-opened',this.file.path,false);
     } catch (error) {
       if (this.closed) return;
+      overlay?.remove();
+      if(this.transitionOverlay===overlay)this.transitionOverlay=null;
       console.warn('[PKM Suite] Attachment navigation:',error);
       if (this.leaf?.view?.file !== this.file) {
         try { await this.loadAttachment(this.file); }
@@ -14009,6 +14105,7 @@ class VnAttachmentModal extends Modal {
       if (!await this.loadAttachment(this.file)) return false;
       this.messageEl.style.display = 'none';
       this.previewReady = true;
+      this.preloadAdjacentImages();
       this.updateAttachmentPager();
       if (this.pager) this.app.workspace.trigger('visual-navigator:modal-opened',this.file.path,false);
       vnModalFinishEntrance(this);
@@ -14064,6 +14161,9 @@ class VnAttachmentModal extends Modal {
     this.attachmentKeyTarget?.removeEventListener('keydown',this.attachmentKeyHandler,true);
     if (this.attachmentDeleteEvent) this.app.vault.offref(this.attachmentDeleteEvent);
     this.closed = true;
+    this.preloadedImages.clear();
+    this.transitionOverlay?.remove();
+    this.transitionOverlay=null;
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     if (this.resizeFrame !== null && typeof cancelAnimationFrame === 'function') {

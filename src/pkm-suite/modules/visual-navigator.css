@@ -3672,3 +3672,29 @@ body.is-mobile .ovn-attachment-modal-window .ovn-attachment-pager button {
   min-width:38px;
   min-height:38px;
 }
+
+.ovn-folder-scan-results .ovn-folder-scan-path-line {
+  display:flex;
+  align-items:baseline;
+  gap:6px;
+}
+.ovn-folder-scan-results .ovn-folder-scan-path {
+  min-width:0;
+  -webkit-user-select:text;
+  user-select:text;
+}
+.ovn-folder-scan-results .ovn-folder-scan-copy-path {
+  flex:none;
+  padding:4px;
+  height:auto;
+}
+.ovn-folder-scan-results .ovn-folder-scan-copy-path svg {width:14px;height:14px;}
+.ovn-attachment-modal-host {position:relative;}
+.ovn-attachment-transition {
+  position:absolute;
+  z-index:2;
+  overflow:hidden;
+  pointer-events:none;
+  background:var(--background-primary);
+}
+.ovn-attachment-transition img {position:absolute;max-width:none;max-height:none;}
