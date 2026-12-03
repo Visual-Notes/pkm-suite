@@ -13853,12 +13853,16 @@ class VnNativeEditorModal extends Modal {
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
 class VnAttachmentModal extends Modal {
-  constructor(app, plugin, file, originLeaf = null) {
+  constructor(app, plugin, file, originLeaf = null, navigationFiles = []) {
     super(app);
     vnModalPrimeEntrance(this);
     this.plugin = plugin;
     this.file = file;
     this.originLeaf = originLeaf;
+    this.navigationFiles = navigationFiles.filter(vnIsModalAttachment);
+    this.navigationIndex = this.navigationFiles.indexOf(file);
+    this.navigationBusy = false;
+    this.previewReady = false;
     this.closed = false;
     this.leaf = null;
     this.previousLeaf = null;
@@ -13877,13 +13881,43 @@ class VnAttachmentModal extends Modal {
     this.contentEl.addClass('lms-modal-editor-content');
     this.applyPresetSize();
     const toolbar = this.contentEl.createDiv({ cls: 'lms-modal-editor-toolbar' });
-    toolbar.createDiv({ cls: 'lms-modal-editor-title', text: this.file.name })
-      .setAttribute('title', this.file.path);
+    this.fileTitle = toolbar.createDiv({ cls: 'lms-modal-editor-title', text: this.file.name });
+    this.fileTitle.setAttribute('title', this.file.path);
     const actions = toolbar.createDiv({ cls: 'lms-modal-editor-actions' });
     vnPlaceDesktopNoteClose(this, toolbar);
-    const openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
+    const openTab = this.openTab = actions.createEl('button', { cls: 'lms-modal-editor-open-tab', text: uiText("ui.open-in-tab") });
     openTab.type = 'button';
     openTab.addEventListener('click', () => void this.openRegularTab());
+    if (this.navigationIndex !== -1 && this.navigationFiles.length > 1) {
+      const pager = actions.createDiv({cls:'vn-modal-note-navigation ovn-attachment-pager'});
+      pager.setAttribute('role','group');
+      pager.setAttribute('aria-label',uiText("attachmentPaging.group"));
+      pager.tabIndex = -1;
+      this.pager = pager;
+      const makeArrow = (label, icon, direction) => {
+        const button = pager.createEl('button',{cls:'vn-modal-note-arrow',attr:{type:'button','aria-label':label}});
+        setIcon(button,icon);
+        button.addEventListener('click',()=>{
+          pager.focus({preventScroll:true});
+          void this.navigateAttachment(direction);
+        });
+        return button;
+      };
+      this.previous = makeArrow(uiText("attachmentPaging.previous"),'chevron-left',-1);
+      this.next = makeArrow(uiText("attachmentPaging.next"),'chevron-right',1);
+      this.attachmentKeyTarget = pager.ownerDocument.defaultView;
+      this.attachmentKeyHandler = event=>{
+        if (!pager.contains(event.target) || event.defaultPrevented) return;
+        const direction = vnModalArrowDirection(event,false);
+        if (!direction || !this.attachmentTarget(direction)) return;
+        event.preventDefault();
+        event.stopPropagation();
+        void this.navigateAttachment(direction);
+      };
+      this.attachmentKeyTarget?.addEventListener('keydown',this.attachmentKeyHandler,true);
+      this.attachmentDeleteEvent = this.app.vault.on('delete',()=>this.updateAttachmentPager());
+      this.updateAttachmentPager();
+    }
     this.messageEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-message', text: uiText("ui.opening-preview") });
     this.hostEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-host ovn-attachment-modal-host' });
     this.mountTask = this.mountNativeAttachment();
@@ -13892,6 +13926,61 @@ class VnAttachmentModal extends Modal {
       this.resizeObserver.observe(this.modalEl);
     }
   }
+  attachmentTarget(direction) {
+    for(let index=this.navigationIndex+direction;index>=0&&index<this.navigationFiles.length;index+=direction){
+      const file=this.navigationFiles[index];
+      if(this.app.vault.getAbstractFileByPath(file.path)===file)return {file,index};
+    }
+    return null;
+  }
+
+  updateAttachmentPager() {
+    if (!this.pager) return;
+    this.previous.disabled = !this.previewReady || this.navigationBusy || !this.attachmentTarget(-1);
+    this.next.disabled = !this.previewReady || this.navigationBusy || !this.attachmentTarget(1);
+    this.openTab.disabled = this.navigationBusy;
+  }
+
+  async loadAttachment(file) {
+    const leaf = this.leaf;
+    // Keep using Obsidian's native image and PDF views when switching files.
+    await leaf.openFile(file,{active:true});
+    if (this.closed || leaf !== this.leaf) return false;
+    if (leaf.view?.file !== file) throw new Error(uiText("ui.the-native-preview-could-not-load-the-file"));
+    if (leaf.containerEl.parentElement !== this.hostEl) this.hostEl.appendChild(leaf.containerEl);
+    leaf.onResize?.();
+    this.scheduleResize();
+    return true;
+  }
+
+  async navigateAttachment(direction) {
+    if (this.closed || !this.previewReady || this.navigationBusy) return;
+    const target = this.attachmentTarget(direction);
+    if (!target) return;
+    this.navigationBusy = true;
+    this.updateAttachmentPager();
+    try {
+      if (!await this.loadAttachment(target.file)) return;
+      this.file = target.file;
+      this.navigationIndex = target.index;
+      this.fileTitle.setText(this.file.name);
+      this.fileTitle.setAttribute('title',this.file.path);
+      this.pager.focus({preventScroll:true});
+      this.app.workspace.trigger('visual-navigator:modal-opened',this.file.path,false);
+    } catch (error) {
+      if (this.closed) return;
+      console.warn('[PKM Suite] Attachment navigation:',error);
+      if (this.leaf?.view?.file !== this.file) {
+        try { await this.loadAttachment(this.file); }
+        catch (_) { this.close(); }
+      }
+      new Notice(uiText("attachmentPaging.failed"));
+    } finally {
+      this.navigationBusy = false;
+      if (!this.closed) this.updateAttachmentPager();
+    }
+  }
+
   applyPresetSize() {
     if (this.closed) return;
     const size = this.plugin.modalSizeSettings || VN_MODAL_SIZE_DEFAULTS;
@@ -13922,17 +14011,11 @@ class VnAttachmentModal extends Modal {
       this.hostEl.appendChild(leaf.containerEl);
       if (this.closed) return false;
       workspace.setActiveLeaf(leaf, { focus: false });
-      // openFile selects Obsidian's registered native image/PDF view. Do not
-      // assume a specific PDF renderer API or use a synthetic iframe URL.
-      await leaf.openFile(this.file, { active: true });
-      if (this.closed) return false;
-      if (leaf.view?.file?.path !== this.file.path) {
-        throw new Error(uiText("ui.the-native-preview-could-not-load-the-file"));
-      }
-      if (leaf.containerEl.parentElement !== this.hostEl) this.hostEl.appendChild(leaf.containerEl);
+      if (!await this.loadAttachment(this.file)) return false;
       this.messageEl.style.display = 'none';
-      leaf.onResize?.();
-      this.scheduleResize();
+      this.previewReady = true;
+      this.updateAttachmentPager();
+      if (this.pager) this.app.workspace.trigger('visual-navigator:modal-opened',this.file.path,false);
       vnModalFinishEntrance(this);
       return true;
     } catch (error) {
@@ -13947,6 +14030,7 @@ class VnAttachmentModal extends Modal {
     }
   }
   async openRegularTab() {
+    if(this.navigationBusy)return;
     const file = this.file;
     this.openingRegularTab = true;
     this.close();
@@ -13982,6 +14066,8 @@ class VnAttachmentModal extends Modal {
     }
   }
   onClose() {
+    this.attachmentKeyTarget?.removeEventListener('keydown',this.attachmentKeyHandler,true);
+    if (this.attachmentDeleteEvent) this.app.vault.offref(this.attachmentDeleteEvent);
     this.closed = true;
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
@@ -14005,6 +14091,7 @@ class VnAttachmentModal extends Modal {
     if (this.plugin.nativeAttachmentModal === this) this.plugin.nativeAttachmentModal = null;
     // Keep attachment and Markdown modals consistent for the optional VTN
     // file-selection lifecycle. No observation or polling is required.
+    if (this.pager) this.app.workspace.trigger('visual-navigator:modal-session-ended',this.file.path);
     if (!this.openingRegularTab && this.file?.path) {
       this.app.workspace.trigger('visual-navigator:modal-closed', this.file.path);
     }
@@ -14744,7 +14831,7 @@ class VisualNavigatorPlugin extends Plugin {
     return true;
   }
 
-  openAttachmentInModal(file, independentMode = false, {originLeaf = null} = {}) {
+  openAttachmentInModal(file, independentMode = false, {originLeaf = null, navigationFiles = []} = {}) {
     // This is an optional public method used only when VTN is configured to
     // delegate attachment previews to VN. No import or hard dependency.
     if (!vnIsModalAttachment(file) || this.app.vault.getAbstractFileByPath(file.path) !== file)
@@ -14754,7 +14841,7 @@ class VisualNavigatorPlugin extends Plugin {
       this.nativeAttachmentModal?.close();
       this.nativeEditorModal?.close();
       const origin = vnAttachedModalOrigin(this.app.workspace,originLeaf);
-      const modal = new VnAttachmentModal(this.app, this, file,origin);
+      const modal = new VnAttachmentModal(this.app, this, file,origin,navigationFiles);
       this.nativeAttachmentModal = modal;
       vnOpenModalAtOrigin(modal);
       if (!origin) {

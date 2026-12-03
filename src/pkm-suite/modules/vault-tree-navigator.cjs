@@ -1512,12 +1512,11 @@ async function vtnTryOpenInVnModal(app, plugin, file, options) {
     } catch (_) { return false; } // classification unavailable: native fallback
   }
   try {
-    // VN's existing modal editor accepts an optional ordered list of notes.
-    // Without this list it cannot show its already implemented paging UI.
-    // Media previews intentionally keep their original one-file behavior.
     const opened = isMarkdown
       ? await openMethod.call(vn, file, vtnModalSiblingNotePaths(file), null, options)
-      : await openMethod.call(vn, file, plugin.suiteIndependentOpenModes === true);
+      : await openMethod.call(vn, file, plugin.suiteIndependentOpenModes === true, {
+          navigationFiles: file.parent instanceof TFolder ? orderedChildren(file.parent) : []
+        });
     if (confirmedMedia && opened !== true) {
       new Notice(uiText("ui.pkm-suite-could-not-load-the-preview"), 6000);
     }

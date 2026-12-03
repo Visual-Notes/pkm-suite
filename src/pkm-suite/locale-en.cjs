@@ -1,6 +1,10 @@
 'use strict';
 
 module.exports = {
+  "attachmentPaging.group": "Browse attachments",
+  "attachmentPaging.previous": "Previous attachment",
+  "attachmentPaging.next": "Next attachment",
+  "attachmentPaging.failed": "Could not open the attachment.",
   "folderProtection.includesDescendants": "Includes all files and subfolders",
   "folderProtection.emptyList": "No folders are protected yet.",
   "folderProtection.protectedList": "Protected folders",

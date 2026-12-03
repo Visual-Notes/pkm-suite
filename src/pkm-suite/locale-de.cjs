@@ -1,6 +1,10 @@
 'use strict';
 
 module.exports = {
+  "attachmentPaging.group": "Anhänge durchblättern",
+  "attachmentPaging.previous": "Vorheriger Anhang",
+  "attachmentPaging.next": "Nächster Anhang",
+  "attachmentPaging.failed": "Der Anhang konnte nicht geöffnet werden.",
   "folderProtection.includesDescendants": "Einschließlich aller Dateien und Unterordner",
   "folderProtection.emptyList": "Noch kein Ordner geschützt.",
   "folderProtection.protectedList": "Geschützte Ordner",
