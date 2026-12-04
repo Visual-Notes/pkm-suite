@@ -104,6 +104,12 @@ class SuiteSettings extends PluginSettingTab{
    try{await collections.persist(true);}catch(error){if(collections.store.data===data&&data.noteCardOpenMode===mode)data.noteCardOpenMode=before;throw error;}
    collections.modalNativeEditorVisible=false;this.plugin.desktopLayout.schedule();
   });
+  if(collections&&!root.ownerDocument.body.classList.contains('is-mobile'))
+   addMode(uiText("ui.open-websites-from-weblinks"),()=>collections.store.data.weblinkOpenMode,async mode=>{
+    const data=collections.store.data,before=data.weblinkOpenMode;
+    data.weblinkOpenMode=mode;
+    try{await collections.persist(true);}catch(error){if(collections.store.data===data&&data.weblinkOpenMode===mode)data.weblinkOpenMode=before;throw error;}
+   });
   root.createEl('h3',{text:uiText("ui.note-properties-appearance")});
   new Setting(root).setName(uiText("ui.collapse-note-properties")).setDesc(uiText("ui.collapse-note-properties-description"))
     .addToggle(toggle=>toggle.setValue(config.collapseNoteProperties).onChange(async value=>{
@@ -501,6 +507,7 @@ class PkmSuitePlugin extends Plugin{
  registerDialogBackdrop(modal){this.dialogBackdrops ||=new Set();return dialogBackdrop.attach(modal,()=>this.getSharedModalBackdrop(),this.dialogBackdrops);}
  refreshDialogBackdrops(){for(const controller of this.dialogBackdrops||[])controller.apply();for(const box of this.modules?.get('line-margin-selector')?.lightboxes||[])box.applyViewOptions?.();}
  prepareModuleCommands(module,id){
+  if(id==='line-margin-selector')module.suiteOpenWeblinkAddress=address=>this.getModule('visual-navigator')?.openWeblinkAddress(address);
   if(id==='visual-navigator'||id==='vault-tree-navigator')sharedDefaults.attach(this,module);
   if(id==='vault-tree-navigator'){
    module.suiteIndependentOpenModes=true;

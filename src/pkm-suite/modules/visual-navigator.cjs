@@ -1492,7 +1492,7 @@ class NavigationStore {
 
   static normalize(raw) {
     if (!raw || raw.schemaVersion !== SCHEMA_VERSION || !Array.isArray(raw.containers)) {
-      return { schemaVersion: SCHEMA_VERSION, containers: [], expanded: [], selectedId: null, desktopLayoutMode: 'auto', desktopManualWidths: null, navWidth: 330, workspaceWidthsEnabled: true, workspaceWidthsMode: VN_DEFAULT_WORKSPACE_WIDTHS_MODE, filesWidth: 300, previewWidth: 520, modalWorkspaceWidthsMode: 'auto', modalFilesWidth: 350, modalNavWidth: 400, basePopoutWidth: 1440, basePopoutHeight: 900, navigationSort: normalizeNavigationSort(), groupExpandMode: 'siblings', trash: [], propertyFields: [], querySelectableFields: null, propertyExcludedFolders: [], showCardOrigins: true, cardDisplayModes: vnNormalizeCardDisplayModes(), noteCardOpenMode: 'modal', lmsOptionalNoticeShown: false, noteBackdrop: normalizeNoteBackdrop(), modalWidthPercent: VN_MODAL_SIZE_DEFAULTS.widthPercent, modalHeightPercent: VN_MODAL_SIZE_DEFAULTS.heightPercent, modalMaxWidthPx: VN_MODAL_SIZE_DEFAULTS.maxWidthPx, desktopCardLayout: 'breakpoints', desktopCardMinWidth: 280, desktopCardColumns: vnNormalizeDesktopColumns(), cardWidth: VN_CARD_SIZE_DEFAULTS.cardWidth, mobileTwoColumns: true, mobileTwoColumnsDefaultApplied: true, mobileHideNavbarInNavigator: true, mobileTwoColumnMinWidth: 304, mobileCollectionsPercent: 45, cardImageHeight: VN_CARD_SIZE_DEFAULTS.cardImageHeight, globalPropertyFilters: [], managedCoverCopies: [], newNoteDefaultFolder: null, newNoteTemplatePath: null, newWeblinkDefaultFolder: null };
+      return { schemaVersion: SCHEMA_VERSION, containers: [], expanded: [], selectedId: null, desktopLayoutMode: 'auto', desktopManualWidths: null, navWidth: 330, workspaceWidthsEnabled: true, workspaceWidthsMode: VN_DEFAULT_WORKSPACE_WIDTHS_MODE, filesWidth: 300, previewWidth: 520, modalWorkspaceWidthsMode: 'auto', modalFilesWidth: 350, modalNavWidth: 400, basePopoutWidth: 1440, basePopoutHeight: 900, navigationSort: normalizeNavigationSort(), groupExpandMode: 'siblings', trash: [], propertyFields: [], querySelectableFields: null, propertyExcludedFolders: [], showCardOrigins: true, cardDisplayModes: vnNormalizeCardDisplayModes(), noteCardOpenMode: 'modal', weblinkOpenMode: 'modal', lmsOptionalNoticeShown: false, noteBackdrop: normalizeNoteBackdrop(), modalWidthPercent: VN_MODAL_SIZE_DEFAULTS.widthPercent, modalHeightPercent: VN_MODAL_SIZE_DEFAULTS.heightPercent, modalMaxWidthPx: VN_MODAL_SIZE_DEFAULTS.maxWidthPx, desktopCardLayout: 'breakpoints', desktopCardMinWidth: 280, desktopCardColumns: vnNormalizeDesktopColumns(), cardWidth: VN_CARD_SIZE_DEFAULTS.cardWidth, mobileTwoColumns: true, mobileTwoColumnsDefaultApplied: true, mobileHideNavbarInNavigator: true, mobileTwoColumnMinWidth: 304, mobileCollectionsPercent: 45, cardImageHeight: VN_CARD_SIZE_DEFAULTS.cardImageHeight, globalPropertyFilters: [], managedCoverCopies: [], newNoteDefaultFolder: null, newNoteTemplatePath: null, newWeblinkDefaultFolder: null };
     }
     const known = new Set();
     const containers = [];
@@ -1604,6 +1604,7 @@ class NavigationStore {
       cardDisplayModes: vnNormalizeCardDisplayModes(raw),
       // Explicit opt-in: existing vaults and unrecognized values preserve tab opening.
       noteCardOpenMode: raw.noteCardOpenMode === 'tab' ? 'tab' : 'modal',
+      weblinkOpenMode: raw.weblinkOpenMode === 'tab' ? 'tab' : 'modal',
       lmsOptionalNoticeShown: raw.lmsOptionalNoticeShown === true,
       ...(raw.noteBackdrop===undefined?{}:{noteBackdrop:normalizeNoteBackdrop(raw.noteBackdrop)}),
       modalWidthPercent: vnNormalizeModalPercent(raw.modalWidthPercent, VN_MODAL_SIZE_DEFAULTS.widthPercent),
@@ -9760,36 +9761,6 @@ function vnHasSelectedRootWebViewer(workspace) {
   });
 }
 
-async function vnOpenWeblinkInViewer(app, address, preferredLeaf = null) {
-  const parsed = new URL(address);
-  if (!['https:', 'http:'].includes(parsed.protocol) || !parsed.hostname ||
-      parsed.username || parsed.password) throw new Error(uiText("ui.the-web-address-is-invalid"));
-  if (vnIsMobile()) {
-    openMobileWeblink(app, parsed.href);
-    return null;
-  }
-  const workspace = app.workspace;
-  // Open the Web Viewer IN THE EXISTING right-hand editor leaf. Never create
-  // another tab or column. This is the same target policy as ordinary notes.
-  const target = vnVtnResolveEditorLeaf(workspace,preferredLeaf,true);
-  if (!target) throw new Error(uiText("ui.no-right-editor-area-for-the-web-viewer-found"));
-  const oldState = target.getViewState?.();
-  try {
-    await target.setViewState({type:'webviewer', state:{url: parsed.href, navigate: true}, active:true});
-    if (target.view?.getViewType?.() !== 'webviewer')
-      throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
-    if (typeof workspace.revealLeaf === 'function') await workspace.revealLeaf(target);
-    workspace.setActiveLeaf?.(target,{focus:false});
-    return target;
-  } catch (error) {
-    // Best effort: restore the former native view when the Web Viewer is not available.
-    if (oldState && target.getViewState?.()?.type !== oldState.type) {
-      try { await target.setViewState(oldState); } catch (_) {}
-    }
-    throw error;
-  }
-}
-
 class PreviewService {
   constructor(app) { this.app = app; this.cache = new Map(); }
   invalidate(path) { this.cache.delete(path); }
@@ -11561,7 +11532,9 @@ class VisualNavigatorView extends ItemView {
     this.showActionMenu(event, [
       {title:uiText("ui.open-web-link-2"), icon:'globe',run:() => this.plugin.openWeblink(file,info)},
       ...(!vnIsMobile() ? [{title:uiText("ui.open-website-in-dialog"),icon:'panel-top',
-        run:() => this.plugin.openWebViewerDialog(info.url)}] : []),
+        run:() => this.plugin.openWeblink(file,info,'modal')},
+        {title:uiText("ui.open-website-in-tab"),icon:'external-link',
+        run:() => this.plugin.openWeblink(file,info,'tab')}] : []),
       {title:uiText("ui.edit-web-link-file"),icon:'file-edit',run:() => this.plugin.openNote(file)},
       {title:uiText("ui.edit-properties"),icon:'list-checks',run:() => this.editCardProperties(file.path)},
       {title:uiText("ui.move-web-link-to-trash"),icon:'trash-2',
@@ -13887,9 +13860,39 @@ class VnWebViewerModal extends Modal {
     this.openTabButton.disabled = true;
     this.openTabButton.addEventListener('click',()=>void this.openInTab());
     vnPlaceDesktopNoteClose(this,toolbar);
+    this.installMoveHandle(toolbar);
     this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
     vnInstallModalResizeHandles(this);
     void this.mountViewer();
+  }
+
+  installMoveHandle(toolbar) {
+    let pointer = null;
+    toolbar.addEventListener('pointerdown',event=>{
+      if(event.button!==0||event.isPrimary===false||event.target.closest('button,a,input,.ovn-note-window-close'))return;
+      pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+      toolbar.setPointerCapture(event.pointerId);
+      event.preventDefault();
+    });
+    toolbar.addEventListener('pointermove',event=>{
+      if(pointer?.id!==event.pointerId)return;
+      this.moveBy(event.clientX-pointer.x,event.clientY-pointer.y);
+      pointer.x=event.clientX;pointer.y=event.clientY;
+    });
+    toolbar.addEventListener('lostpointercapture',()=>{pointer=null;});
+    const win=this.modalEl.ownerDocument.defaultView;
+    this.moveEvents=new win.AbortController();
+    win.addEventListener('resize',()=>this.moveBy(0,0),{signal:this.moveEvents.signal});
+  }
+
+  moveBy(x,y) {
+    const el=this.modalEl;
+    const rect=el.getBoundingClientRect();
+    const win=el.ownerDocument.defaultView;
+    const dx=Math.min(win.innerWidth-rect.right,Math.max(-rect.left,x));
+    const dy=Math.min(win.innerHeight-rect.bottom,Math.max(-rect.top,y));
+    if(dx)el.style.left=((parseFloat(el.style.left)||0)+dx)+'px';
+    if(dy)el.style.top=((parseFloat(el.style.top)||0)+dy)+'px';
   }
 
   async mountViewer() {
@@ -13911,7 +13914,10 @@ class VnWebViewerModal extends Modal {
         if (leaf.containerEl.parentElement !== this.host) this.host.append(leaf.containerEl);
       }
       const win = this.modalEl.ownerDocument.defaultView;
-      this.resizeObserver = new win.ResizeObserver(() => leaf.onResize?.());
+      this.resizeObserver = new win.ResizeObserver(() => {
+        this.moveBy(0,0);
+        leaf.onResize?.();
+      });
       this.resizeObserver.observe(this.host);
       this.openTabButton.disabled = false;
       this.openTabButton.focus({preventScroll:true});
@@ -13950,6 +13956,7 @@ class VnWebViewerModal extends Modal {
 
   onClose() {
     this.closed = true;
+    this.moveEvents?.abort();
     this.resizeObserver?.disconnect();
     try { this.leaf?.detach(); }
     catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
@@ -14794,26 +14801,36 @@ class VisualNavigatorPlugin extends Plugin {
     vnOpenModalAtOrigin(modal);
   }
 
-  openWeblink(file, info) {
+  openWeblink(file, info, mode) {
     if (!(file instanceof TFile) || file.extension.toLowerCase() !== 'md' ||
         this.app.vault.getAbstractFileByPath(file.path) !== file || !info?.url) {
       new Notice(uiText("ui.the-web-link-file-is-no-longer")); return;
     }
-    if(vnIsMobile()){
-      this.noteOpenQueue=vnOpenWeblinkInViewer(this.app,info.url).catch(error=>new Notice(error.message,8000));
-      return;
+    this.openWeblinkAddress(info.url,mode);
+  }
+
+  openWeblinkAddress(address,mode=this.store.data.weblinkOpenMode) {
+    let url;
+    try { url=new URL(address); } catch { return false; }
+    if (!['http:','https:'].includes(url.protocol)||!url.hostname||url.username||url.password)return false;
+    if(vnIsMobile())return openMobileWeblink(this.app,url.href);
+    if(mode==='tab')void this.openWebsiteTab(url.href);
+    else this.openWebViewerDialog(url.href);
+    return true;
+  }
+
+  async openWebsiteTab(url) {
+    let tab;
+    try {
+      if(!this.app.commands?.commands?.['webviewer:open'])
+        throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
+      tab=this.app.workspace.getLeaf('tab');
+      await tab.setViewState({type:'webviewer',state:{url,navigate:true},active:true});
+      if(tab.view?.getViewType?.()!=='webviewer')throw new Error(uiText("ui.web-viewer-could-not-be-opened"));
+    } catch (error) {
+      tab?.detach();
+      new Notice(error?.message||uiText("ui.web-viewer-could-not-be-opened"),8000);
     }
-    if (this.store.data.noteCardOpenMode === 'modal') {
-      this.modalNativeEditorVisible = true;
-      this.scheduleWorkspaceWidths();
-    }
-    this.noteOpenQueue = (this.noteOpenQueue || Promise.resolve()).catch(() => {})
-      .then(() => vnOpenWeblinkInViewer(this.app, info.url, this.editorLeaf))
-      .then(leaf => { this.editorLeaf = leaf; })
-      .catch(error => {
-        console.error('[Visual Navigator] Web-Viewer konnte nicht geöffnet werden:', error);
-        new Notice(error?.message || uiText("ui.web-viewer-could-not-be-opened"), 8000);
-      });
   }
 
   async openWeblinkOrNote(file, navigationPaths = null) {
@@ -15190,7 +15207,7 @@ module.exports.__test = { vnManualCollection,vnCopyTargets, vnNormalizeDesktopCa
   resolveActiveNoteCardPath, matchingCardOrigins, cardOriginFolderLabel, cardOriginPropertyDescription, createCardOriginLine,
   folderScanLinkTarget, listFolderAttachmentFiles, scanFolderAttachments, FolderAttachmentsPickerModal, FolderAttachmentsResultsModal, folderCleanupTargetFolder, folderCleanupCanvasUsage, prepareFolderCleanup, applyFolderCleanup, FolderCleanupModal,
   vnVtnPathInRoot, vnVtnRightOfNavigator, vnVtnFindRightEditor, vnVtnResolveEditorLeaf, vnVtnCaptureMarkdownMode,
-  vnVtnIsBaseFile, vnVtnOpenBasePopout, BasePicker, NotePicker, vnParseWeblink, vnOpenWeblinkInViewer, vnHasSelectedRootWebViewer,
+  vnVtnIsBaseFile, vnVtnOpenBasePopout, BasePicker, NotePicker, vnParseWeblink, vnHasSelectedRootWebViewer,
   noteAssetsFolderPath, inspectNoteAssets, captureMovedAssetRecovery, virtualContainerPath, NoteInfoModal, assetReferenceAnalysis, planNoteAssetOrganization, NoteAssetsInspectionModal,
   assetRelativePath, assetEncodeMarkdownPath, parsePositionedAssetLink, buildAssetLinkEdits, applyAssetLinkEdits, assetDestinationAvailable, prepareNoteAssetCopies, applyNoteAssetCopies, waitForMovedAssetIndex, applyMovedNoteAssetCopies, NoteAssetsOrganizationModal,
   physicalNoteMovePath, noteMoveNeedsAssetReview, movedNoteOriginalCandidates, cleanupMovedNoteOriginals, organizeMovedNotesAssets, assetEditorGuard, waitForMovedNoteEditor, MoveNoteFileModal, previewPhysicalNoteMoves, applyPhysicalNoteMovePreview, MoveNotesFilesModal, normalizeNavigationSort, sortContainerSiblings, vnFirstCollectionInGroup, vnActivateContainerClick, DuplicateNoteLinkPicker, MissingLinksModal, MissingLinkRepairPicker, MissingLinkConfirmModal, cleanExcerpt, firstLocalImage, PreviewService, newNotePath, NewNoteModal, NewWeblinkModal, vnNormalizeWeblinkUrl, vnModalNavigationPaths, vnModalArrowDirection, VnNativeEditorModal,

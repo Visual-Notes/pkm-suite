@@ -19622,7 +19622,19 @@ class LineMarginSelector extends Plugin {
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallPdfWidths(element,context,this));
     this.registerMarkdownPostProcessor(element => lmsAudioRefreshRendered(element));
     this.registerMarkdownPostProcessor(element => lmsWebMobileLayout(element));
-    this.registerDomEvent(document, 'click', event => lmsMobileWeblinkClick(this.app, event), true);
+    this.registerDomEvent(document,'click',event=>{
+      if(document.body.classList.contains('is-mobile')){lmsMobileWeblinkClick(this.app,event);return;}
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      const link=event.target?.closest?.('.lms-vtn-weblink-open-link');
+      if(!link||!this.suiteOpenWeblinkAddress?.(link.getAttribute('href')))return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },true);
+    this.registerEvent(this.app.workspace.on('file-menu',(menu,file,source)=>{
+      if(source!=='link-context-menu'||!(file instanceof TFile)||file.extension.toLowerCase()!=='pdf')return;
+      menu.addItem(item=>item.setTitle(uiText("ui.download-embedded-pdf")).setIcon('download')
+        .onClick(()=>lmsDownloadResolvedAttachment(this.app,file)));
+    }));
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallReadingCoverMenu(this.app,element,context,this));
     // A purely local, idempotent reading-view enhancement (no file reads).
     this.registerMarkdownPostProcessor(element => {

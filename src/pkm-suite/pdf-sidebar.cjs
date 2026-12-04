@@ -33,6 +33,7 @@ const ATTRIBUTE='data-pkm-pdf-sidebar';
 const DEFAULT_ATTRIBUTE='data-pkm-pdf-default-width';
 const PAGE_FITS='data-pkm-pdf-page-fits';
 const HEIGHT_FIT='data-pkm-pdf-height-fit';
+const ROUNDING_OVERFLOW='data-pkm-pdf-rounding-overflow';
 const fitObservers=new WeakMap();
 
 // PDF.js keeps the named zoom mode in its viewer, not on the rendered page.
@@ -142,8 +143,10 @@ class PdfSidebars {
     if(!viewport||!page)return;
     if(!state.releaseFit&&this.fitObserver){
       state.releaseFit=this.fitObserver.watch(viewport,viewer=>{
-        const heightFit=viewer.pagesCount===1&&viewer.currentScaleValue==='page-height';
+        const mode=viewer.currentScaleValue;
+        const heightFit=viewer.pagesCount===1&&mode==='page-height';
         if(viewport.hasAttribute(HEIGHT_FIT)!==heightFit)viewport.toggleAttribute(HEIGHT_FIT,heightFit);
+        if(state.scaleMode!==mode){state.scaleMode=mode;this.schedule();}
       });
     }
     const rect=page.getBoundingClientRect();
@@ -154,11 +157,16 @@ class PdfSidebars {
     // Use the page bounds to ignore trailing space without hiding a zoomed page.
     const fits=rect.height>0&&viewport.clientHeight>0&&top>=-1&&top+rect.height/ratio<=viewport.clientHeight+1;
     if(viewport.hasAttribute(PAGE_FITS)!==fits)viewport.toggleAttribute(PAGE_FITS,fits);
+    // Keep the native width and scrolling. Removing the gutter would refit the page.
+    const excess=viewport.scrollHeight-viewport.clientHeight;
+    const rounding=(state.scaleMode==='page-width'||state.scaleMode==='auto')&&excess>0&&excess<=4;
+    if(viewport.hasAttribute(ROUNDING_OVERFLOW)!==rounding)viewport.toggleAttribute(ROUNDING_OVERFLOW,rounding);
   }
   releasePageFit(state){
     state.releaseFit?.();
     state.releaseFit=null;
-    if(state.viewport){state.viewport.removeAttribute(PAGE_FITS);state.viewport.removeAttribute(HEIGHT_FIT);this.resize?.unobserve(state.viewport);}
+    state.scaleMode=null;
+    if(state.viewport){state.viewport.removeAttribute(PAGE_FITS);state.viewport.removeAttribute(HEIGHT_FIT);state.viewport.removeAttribute(ROUNDING_OVERFLOW);this.resize?.unobserve(state.viewport);}
     if(state.page)this.resize?.unobserve(state.page);
   }
   variable(element,key,value){if(element.style.getPropertyValue(key)!==value)element.style.setProperty(key,value);}
