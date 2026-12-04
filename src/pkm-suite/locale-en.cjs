@@ -2401,6 +2401,8 @@ module.exports = {
   "collections.newCollectionName": "Name of the new collection",
   "collections.newCollectionGroup": "Parent group",
   "collections.linkToCollection": "Link to collection…",
+  "collections.dropFolderSource": "This collection gets its contents from an assigned folder.",
+  "collections.dropManualOnly": "Choose a manual collection to link the note.",
   "collections.linkToCollectionDescription": "The selected notes will also appear in the destination collection. Choose a manual collection.",
   "collections.oneNoteLink": "{count} note link",
   "collections.noteLinks": "{count} note links",

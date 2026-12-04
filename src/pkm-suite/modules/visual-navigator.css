@@ -1498,6 +1498,10 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
   outline-offset: -2px;
   background: var(--background-modifier-hover);
 }
+.ovn-root .ovn-cards-scroll.is-card-drop-target {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
 .ovn-root .ovn-selection-action[hidden] { display: none !important; }
 
 /* 0.1.63 – compact provenance row, no divider or impact on the excerpt clamp. */

@@ -4886,7 +4886,12 @@ class VaultTreeView extends ItemView {
   rebuild() {
     if (this.disposed || !this.treeWrap) return;
     this.cancelActiveFileScroll(); // recreated DOM invalidates pending targets
-    this.clearMoveDrag(); // a recreated tree must not retain a stale drag source
+    const gesture = this.movePointer;
+    // Vault sync can rebuild the tree while a note is carried to Collections.
+    // The gesture belongs to the file, and the pointer listeners to the document.
+    if (!gesture?.linkFile || this.app.vault.getFileByPath(gesture.path) !== gesture.linkFile)
+      this.clearMoveDrag();
+    else if (this.rootEl?.contains(this.moveDropRow)) this.clearMoveDropHighlight();
     this.applySectionStates();
     const y = this.scrollEl.scrollTop;
     this.updateTrashVisibility();
@@ -5011,11 +5016,11 @@ class VaultTreeView extends ItemView {
 
   updateMovePointerTarget(gesture, x, y) {
     const target = this.moveTargetAt(gesture, x, y);
-    const problem = target && !target.collectionId ? this.moveDropProblem(target.path) : null;
+    const problem = target?.collectionId ? target.problem : target && this.moveDropProblem(target.path);
     this.setMovePreviewState(target ? (problem ? 'invalid' : 'valid') : 'neutral');
     if (!target || problem) {
       this.clearMoveDropHighlight();
-      return;
+      return target?.collectionId ? target : null;
     }
     if (this.moveDropRow === target.row) return target;
     this.clearMoveDropHighlight();
@@ -5084,8 +5089,11 @@ class VaultTreeView extends ItemView {
       };
       gesture.onUp = (up) => {
         if (this.movePointer !== gesture || up.pointerId !== gesture.id) return;
-        const dragged = gesture.active;
-        if (!dragged) { this.clearMoveDrag(); return; }
+        if (!gesture.active) { this.clearMoveDrag(); return; }
+        if (this.app.vault.getAbstractFileByPath(path) !== source) {
+          this.clearMoveDrag();
+          return;
+        }
         up.preventDefault();
         up.stopPropagation();
         const target = this.updateMovePointerTarget(gesture, up.clientX, up.clientY);
@@ -5098,7 +5106,8 @@ class VaultTreeView extends ItemView {
         }, 0);
         if (!target) return;
         if (target.collectionId) {
-          void this.plugin.suiteLinkDroppedNote?.(gesture.linkFile, target.collectionId);
+          if (target.problem) new Notice(target.problem);
+          else void this.plugin.suiteLinkDroppedNote?.(gesture.linkFile, target.collectionId);
           return;
         }
         new VaultTreeMoveModal(this.app, this.plugin, path, this, target.path).open();

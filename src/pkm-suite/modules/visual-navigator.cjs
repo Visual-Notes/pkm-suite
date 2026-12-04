@@ -10505,7 +10505,7 @@ class VisualNavigatorView extends ItemView {
         const button = el('button', 'ovn-container');
         button.type = 'button';
         this.navigationButtons.set(item.id, button);
-        if (vnManualLinkTarget(item)) button.dataset.ovnLinkTarget = item.id;
+        if (item.kind === 'collection') button.dataset.ovnLinkTarget = item.id;
         const containerColor = normalizeContainerColor(item.color);
         if (containerColor) {
           button.classList.add('has-color');
@@ -11464,6 +11464,9 @@ class VisualNavigatorView extends ItemView {
       this.renderCardsContent();
     } finally {
       this.cardsEl = liveCardsEl;
+      const current = this.plugin.store.get(this.plugin.store.data.selectedId);
+      if (current?.kind === 'collection') liveCardsEl.dataset.ovnLinkTarget = current.id;
+      else delete liveCardsEl.dataset.ovnLinkTarget;
       liveCardsEl.replaceChildren(...stagedCardsEl.childNodes);
       this.applyCardSearch();
       if (restoreSearchFocus && this.cardSearchInput?.isConnected) {
@@ -14649,10 +14652,16 @@ class VisualNavigatorPlugin extends Plugin {
   }
 
   collectionDropTarget(hit, file) {
-    const row = hit?.closest?.('.ovn-container[data-ovn-link-target]');
+    const row = hit?.closest?.('[data-ovn-link-target]');
     const collectionId = row?.dataset.ovnLinkTarget;
     const collection = this.store.get(collectionId);
-    if (!vnManualLinkTarget(collection) || collection.source.paths.includes(file.path)) return null;
+    if (!collection) return null;
+    if (!vnManualCollection(collection)) {
+      const problem = uiText(collectionFolderSources(collection).length
+        ? 'collections.dropFolderSource' : 'collections.dropManualOnly');
+      return {row, collectionId, problem};
+    }
+    if (collection.source.paths.includes(file.path)) return null;
     return {row, collectionId};
   }
 
@@ -14661,7 +14670,7 @@ class VisualNavigatorPlugin extends Plugin {
     let collectionName;
     const saved = await vnSaveCollectionSource({plugin: this, collectionId}, store => {
       const collection = store.get(collectionId);
-      if (!vnManualLinkTarget(collection) || this.app.vault.getFileByPath(path) !== file)
+      if (!vnManualCollection(collection) || this.app.vault.getFileByPath(path) !== file)
         throw Error(uiText('collections.linkFailed'));
       if (store.addNote(collectionId, path)) collectionName = vnCollectionPath(store, collection);
     });

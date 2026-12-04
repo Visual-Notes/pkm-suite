@@ -2401,6 +2401,8 @@ module.exports = {
   "collections.newCollectionName": "Name der neuen Sammlung",
   "collections.newCollectionGroup": "Übergeordnete Gruppe",
   "collections.linkToCollection": "Mit Sammlung verknüpfen …",
+  "collections.dropFolderSource": "Diese Sammlung bezieht ihre Inhalte aus einem zugeordneten Ordner.",
+  "collections.dropManualOnly": "Wähle zum Verknüpfen eine manuelle Sammlung.",
   "collections.linkToCollectionDescription": "Die ausgewählten Notizen erscheinen zusätzlich in der Zielsammlung. Wähle eine manuell gepflegte Sammlung.",
   "collections.oneNoteLink": "{count} Notizverknüpfung",
   "collections.noteLinks": "{count} Notizverknüpfungen",
