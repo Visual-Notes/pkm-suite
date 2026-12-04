@@ -1875,6 +1875,8 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 .pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow] {
   scrollbar-width: auto;
   scrollbar-color: auto;
+  --scrollbar-thumb-bg: transparent;
+  --scrollbar-active-thumb-bg: transparent;
 }
 .pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow]::-webkit-scrollbar-thumb:vertical,
 .pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow]::-webkit-scrollbar-track:vertical {

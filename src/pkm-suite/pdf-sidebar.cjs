@@ -133,20 +133,21 @@ class PdfSidebars {
   }
   updatePageFit(content,state,pages){
     const viewport=content.querySelector(':scope > .pdf-viewer-container');
-    const page=pages===1?viewport?.querySelector('.pdfViewer .page'):null;
-    if(state.viewport!==viewport||state.page!==page){
+    const pageStack=pages===1?viewport?.querySelector('.pdfViewer'):null;
+    const page=pageStack?.querySelector('.page');
+    if(state.viewport!==viewport||state.pageStack!==pageStack||state.page!==page){
       this.releasePageFit(state);
       state.viewport=viewport;
+      state.pageStack=pageStack;
       state.page=page;
-      if(viewport&&page){this.resize?.observe(viewport);this.resize?.observe(page);}
+      if(page){this.resize?.observe(viewport);this.resize?.observe(pageStack);this.resize?.observe(page);}
     }
     if(!viewport||!page)return;
     if(!state.releaseFit&&this.fitObserver){
       state.releaseFit=this.fitObserver.watch(viewport,viewer=>{
-        const mode=viewer.currentScaleValue;
-        const heightFit=viewer.pagesCount===1&&mode==='page-height';
+        const heightFit=viewer.pagesCount===1&&viewer.currentScaleValue==='page-height';
         if(viewport.hasAttribute(HEIGHT_FIT)!==heightFit)viewport.toggleAttribute(HEIGHT_FIT,heightFit);
-        if(state.scaleMode!==mode){state.scaleMode=mode;this.schedule();}
+        this.schedule();
       });
     }
     const rect=page.getBoundingClientRect();
@@ -159,14 +160,14 @@ class PdfSidebars {
     if(viewport.hasAttribute(PAGE_FITS)!==fits)viewport.toggleAttribute(PAGE_FITS,fits);
     // Keep the native width and scrolling. Removing the gutter would refit the page.
     const excess=viewport.scrollHeight-viewport.clientHeight;
-    const rounding=(state.scaleMode==='page-width'||state.scaleMode==='auto')&&excess>0&&excess<=4;
+    const rounding=viewport.clientHeight>0&&excess>0&&excess<=4&&viewport.scrollWidth-viewport.clientWidth<=4;
     if(viewport.hasAttribute(ROUNDING_OVERFLOW)!==rounding)viewport.toggleAttribute(ROUNDING_OVERFLOW,rounding);
   }
   releasePageFit(state){
     state.releaseFit?.();
     state.releaseFit=null;
-    state.scaleMode=null;
     if(state.viewport){state.viewport.removeAttribute(PAGE_FITS);state.viewport.removeAttribute(HEIGHT_FIT);state.viewport.removeAttribute(ROUNDING_OVERFLOW);this.resize?.unobserve(state.viewport);}
+    if(state.pageStack)this.resize?.unobserve(state.pageStack);
     if(state.page)this.resize?.unobserve(state.page);
   }
   variable(element,key,value){if(element.style.getPropertyValue(key)!==value)element.style.setProperty(key,value);}
