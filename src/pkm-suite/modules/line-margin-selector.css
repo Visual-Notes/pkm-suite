@@ -1866,3 +1866,9 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 .pdf-embed .pdf-content-container > .pdf-viewer-container[data-pkm-pdf-page-fits] {
   overflow-y: hidden;
 }
+.pdf-embed .pdf-viewer-container[data-pkm-pdf-height-fit] {
+  scrollbar-width: auto;
+}
+.pdf-embed .pdf-viewer-container[data-pkm-pdf-height-fit]::-webkit-scrollbar:vertical {
+  display: none;
+}

@@ -1486,6 +1486,7 @@ module.exports = {
   "ui.open-folders-or-search-throughout-the-vault": "Open folders or search throughout the vault. Select multiple notes; the files remain in their place.",
   "ui.open-in-editor-dialog": "Open in editor dialog",
   "ui.open-in-integrated-editor-dialog": "Open in integrated editor dialog",
+  "ui.open-website-in-dialog": "Open website in dialog",
   "ui.open-web-viewer-in-dialog": "Open web viewer in dialog",
   "ui.open-in-tab": "Open in tab",
   "ui.open-note-in-an-obsidian-tab": "Open note in an Obsidian tab",

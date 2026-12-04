@@ -11560,6 +11560,8 @@ class VisualNavigatorView extends ItemView {
     const active = collection && collection.kind === 'collection';
     this.showActionMenu(event, [
       {title:uiText("ui.open-web-link-2"), icon:'globe',run:() => this.plugin.openWeblink(file,info)},
+      ...(!vnIsMobile() ? [{title:uiText("ui.open-website-in-dialog"),icon:'panel-top',
+        run:() => this.plugin.openWebViewerDialog(info.url)}] : []),
       {title:uiText("ui.edit-web-link-file"),icon:'file-edit',run:() => this.plugin.openNote(file)},
       {title:uiText("ui.edit-properties"),icon:'list-checks',run:() => this.editCardProperties(file.path)},
       {title:uiText("ui.move-web-link-to-trash"),icon:'trash-2',
@@ -13863,10 +13865,11 @@ class VnNativeEditorModal extends Modal {
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
 class VnWebViewerModal extends Modal {
-  constructor(app, plugin, originLeaf) {
+  constructor(app, plugin, originLeaf, url) {
     super(app);
     this.plugin = plugin;
     this.originLeaf = originLeaf;
+    this.url = url;
   }
 
   onOpen() {
@@ -13880,7 +13883,7 @@ class VnWebViewerModal extends Modal {
     toolbar.createDiv({cls:'lms-modal-editor-title',text:title});
     this.modalEl.setAttribute('aria-label',title);
     const actions = toolbar.createDiv({cls:'lms-modal-editor-actions'});
-    this.openTabButton = actions.createEl('button',{text:uiText("ui.open-in-tab"),attr:{type:'button'}});
+    this.openTabButton = actions.createEl('button',{cls:'lms-modal-editor-open-tab',text:uiText("ui.open-in-tab"),attr:{type:'button'}});
     this.openTabButton.disabled = true;
     this.openTabButton.addEventListener('click',()=>void this.openInTab());
     vnPlaceDesktopNoteClose(this,toolbar);
@@ -13902,11 +13905,16 @@ class VnWebViewerModal extends Modal {
       workspace.setActiveLeaf(leaf,{focus:false});
       leaf.containerEl.classList.add('lms-modal-editor-embedded-leaf');
       this.host.append(leaf.containerEl);
+      if (this.url) {
+        await leaf.setViewState({type:'webviewer',state:{url:this.url,navigate:true},active:false});
+        if (this.closed) return;
+        if (leaf.containerEl.parentElement !== this.host) this.host.append(leaf.containerEl);
+      }
       const win = this.modalEl.ownerDocument.defaultView;
       this.resizeObserver = new win.ResizeObserver(() => leaf.onResize?.());
       this.resizeObserver.observe(this.host);
       this.openTabButton.disabled = false;
-      win.requestAnimationFrame(() => { if (!this.closed) this.host.querySelector('input')?.focus(); });
+      this.openTabButton.focus({preventScroll:true});
     } catch (error) {
       if (this.closed) return;
       this.close();
@@ -14769,7 +14777,7 @@ class VisualNavigatorPlugin extends Plugin {
     }
   }
 
-  openWebViewerDialog() {
+  openWebViewerDialog(address) {
     if (this.webViewerModal) return;
     if (!this.app.commands?.commands?.['webviewer:open']) {
       new Notice(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
@@ -14781,7 +14789,7 @@ class VisualNavigatorPlugin extends Plugin {
       origin = null;
       workspace.iterateRootLeaves(leaf => { origin ||= leaf; });
     }
-    const modal = new VnWebViewerModal(this.app,this,origin);
+    const modal = new VnWebViewerModal(this.app,this,origin,address);
     this.webViewerModal = modal;
     vnOpenModalAtOrigin(modal);
   }

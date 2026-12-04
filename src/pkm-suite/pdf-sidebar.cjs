@@ -32,6 +32,50 @@ function guardThumbnail(win,element) {
 const ATTRIBUTE='data-pkm-pdf-sidebar';
 const DEFAULT_ATTRIBUTE='data-pkm-pdf-default-width';
 const PAGE_FITS='data-pkm-pdf-page-fits';
+const HEIGHT_FIT='data-pkm-pdf-height-fit';
+const fitObservers=new WeakMap();
+
+// PDF.js keeps the named zoom mode in its viewer, not on the rendered page.
+// Observe changes only for the embedded viewers managed by this module.
+function acquireFitObserver(win) {
+  const proto=(win.pdfjsViewer||globalThis.pdfjsViewer)?.PDFViewer?.prototype;
+  if(typeof proto?.update!=='function')return null;
+  let state=fitObservers.get(proto);
+  if(!state){
+    const original=proto.update;
+    const callbacks=new WeakMap();
+    const viewers=new WeakMap();
+    const wrapped=function(...args){
+      const result=original.apply(this,args);
+      const viewport=this.container;
+      if(viewport?.classList.contains('pdf-viewer-container')&&viewport.closest('.pdf-embed')){
+        viewers.set(viewport,this);
+        for(const callback of callbacks.get(viewport)||[])callback(this);
+      }
+      return result;
+    };
+    state={proto,original,wrapped,callbacks,viewers,users:0};
+    fitObservers.set(proto,state);
+    proto.update=wrapped;
+  }
+  state.users++;
+  return {
+    watch(viewport,callback){
+      const list=state.callbacks.get(viewport)||new Set();
+      list.add(callback);
+      state.callbacks.set(viewport,list);
+      const viewer=state.viewers.get(viewport);
+      if(viewer)callback(viewer);
+      return ()=>list.delete(callback);
+    },
+    release(){
+      if(--state.users)return;
+      if(proto.update===state.wrapped)proto.update=state.original;
+      fitObservers.delete(proto);
+    }
+  };
+}
+
 const VARIABLES=['--pkm-pdf-sidebar-width','--pkm-pdf-base-width'];
 const WIDTHS={half:'50%','two-thirds':'66.666667%',full:'100%'};
 class PdfSidebars {
@@ -47,6 +91,7 @@ class PdfSidebars {
     if(this.dead)return;
     const current=new Set(),enabled=this.active()&&!this.win.document.body.classList.contains('is-mobile');
     const pdfs=enabled?[...(this.root.matches?.('.pdf-embed')?[this.root]:[]),...this.root.querySelectorAll('.pdf-embed')]:[];
+    if(!this.fitObserver&&pdfs.length)this.fitObserver=acquireFitObserver(this.win);
     for(const element of pdfs){
       const content=element.querySelector('.pdf-content-container'),sidebar=element.querySelector('.pdf-sidebar-container');
       if(!content||!sidebar)continue;
@@ -83,6 +128,7 @@ class PdfSidebars {
       }else this.restoreStyle(element,state);
     }
     for(const[element,state]of this.entries)if(!current.has(element)){this.release(element,state);this.entries.delete(element);}
+    if(!this.entries.size&&this.fitObserver){this.fitObserver.release();this.fitObserver=null;}
   }
   updatePageFit(content,state,pages){
     const viewport=content.querySelector(':scope > .pdf-viewer-container');
@@ -94,15 +140,25 @@ class PdfSidebars {
       if(viewport&&page){this.resize?.observe(viewport);this.resize?.observe(page);}
     }
     if(!viewport||!page)return;
+    if(!state.releaseFit&&this.fitObserver){
+      state.releaseFit=this.fitObserver.watch(viewport,viewer=>{
+        const heightFit=viewer.pagesCount===1&&viewer.currentScaleValue==='page-height';
+        if(viewport.hasAttribute(HEIGHT_FIT)!==heightFit)viewport.toggleAttribute(HEIGHT_FIT,heightFit);
+      });
+    }
     const rect=page.getBoundingClientRect();
-    const top=rect.top-viewport.getBoundingClientRect().top-viewport.clientTop+viewport.scrollTop;
+    const frame=viewport.getBoundingClientRect();
+    const ratio=frame.height/viewport.offsetHeight;
+    const top=(rect.top-frame.top)/ratio-viewport.clientTop+viewport.scrollTop;
     // PDF.js rounds its fitted page and the native scroll area independently.
     // Use the page bounds to ignore trailing space without hiding a zoomed page.
-    const fits=rect.height>0&&viewport.clientHeight>0&&top>=-1&&top+rect.height<=viewport.clientHeight+1;
+    const fits=rect.height>0&&viewport.clientHeight>0&&top>=-1&&top+rect.height/ratio<=viewport.clientHeight+1;
     if(viewport.hasAttribute(PAGE_FITS)!==fits)viewport.toggleAttribute(PAGE_FITS,fits);
   }
   releasePageFit(state){
-    if(state.viewport){state.viewport.removeAttribute(PAGE_FITS);this.resize?.unobserve(state.viewport);}
+    state.releaseFit?.();
+    state.releaseFit=null;
+    if(state.viewport){state.viewport.removeAttribute(PAGE_FITS);state.viewport.removeAttribute(HEIGHT_FIT);this.resize?.unobserve(state.viewport);}
     if(state.page)this.resize?.unobserve(state.page);
   }
   variable(element,key,value){if(element.style.getPropertyValue(key)!==value)element.style.setProperty(key,value);}
@@ -119,6 +175,6 @@ class PdfSidebars {
     else if(element.getAttribute(DEFAULT_ATTRIBUTE)!==state.defaultAttribute)element.setAttribute(DEFAULT_ATTRIBUTE,state.defaultAttribute);
   }
   release(element,state){state.toggle?.removeEventListener('click',state.onToggle,true);this.restoreStyle(element,state);this.restoreDefault(element,state);this.releasePageFit(state);this.resize?.unobserve(element);this.resize?.unobserve(state.sidebar);state.release?.();}
-  destroy(){if(this.dead)return;this.dead=true;this.observer.disconnect();this.resize?.disconnect();if(this.frame)this.win.cancelAnimationFrame(this.frame);for(const[e,s]of this.entries)this.release(e,s);this.entries.clear();}
+  destroy(){if(this.dead)return;this.dead=true;this.observer.disconnect();this.resize?.disconnect();if(this.frame)this.win.cancelAnimationFrame(this.frame);for(const[e,s]of this.entries)this.release(e,s);this.entries.clear();this.fitObserver?.release();}
 }
 module.exports={PdfSidebars,guardThumbnail};
