@@ -5776,13 +5776,13 @@ class FolderSourceExclusionsModal extends Modal {
 }
 
 class NewNoteModal extends Modal {
-  constructor(app, plugin, collectionId) {
+  constructor(app, plugin, collectionId, defaultFolder = plugin.store.data.newNoteDefaultFolder) {
     super(app);
     this.plugin = plugin;
     this.collectionId = collectionId;
-    this.defaultFolder = normalizeNewNoteDefaultFolder(plugin.store.data.newNoteDefaultFolder);
+    this.defaultFolder = normalizeNewNoteDefaultFolder(defaultFolder);
     let initialFolder = this.defaultFolder;
-    const collection = this.constructor === NewNoteModal && collectionId != null ? plugin.store.get(collectionId) : null;
+    const collection = collectionId != null ? plugin.store.get(collectionId) : null;
     const sources = collectionFolderSources(collection);
     if (sources.length === 1) {
       const assigned = normalizeNewNoteDefaultFolder(sources[0].path);
@@ -6051,16 +6051,7 @@ function vnNormalizeWeblinkUrl(value) {
 
 class NewWeblinkModal extends NewNoteModal {
   constructor(app, plugin, collectionId) {
-    super(app, plugin, collectionId);
-    this.defaultFolder = normalizeNewNoteDefaultFolder(suiteDefault(plugin,'weblinkFolder'));
-    const folder = this.defaultFolder === '' ? app.vault.getRoot()
-      : this.defaultFolder === null ? null : app.vault.getAbstractFileByPath(this.defaultFolder);
-    this.selectedFolder = folder instanceof TFolder ? this.defaultFolder : null;
-    this.expandedFolders = new Set(['']);
-    if (this.selectedFolder) {
-      const parts = this.selectedFolder.split('/');
-      for (let i = 1; i < parts.length; i++) this.expandedFolders.add(parts.slice(0,i).join('/'));
-    }
+    super(app, plugin, collectionId, suiteDefault(plugin,'weblinkFolder') ?? null);
   }
   onOpen() {
     super.onOpen();
