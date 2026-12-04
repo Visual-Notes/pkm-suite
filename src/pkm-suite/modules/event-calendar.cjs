@@ -21414,7 +21414,7 @@ function makeUuid(){
 }
 
 ;
-const {Plugin, ItemView, Modal, Notice, Setting, PluginSettingTab, TFile, TFolder, Menu, FuzzySuggestModal, MarkdownRenderer, Component, normalizePath, parseYaml, Platform} = require('obsidian');
+const {Plugin, ItemView, Modal, Notice, Setting, PluginSettingTab, TFile, TFolder, Menu, FuzzySuggestModal, MarkdownRenderer, Component, normalizePath, parseYaml, Platform, setIcon} = require('obsidian');
 const Calendar = FullCalendar.Calendar;
 function calendarError(key,values){
   return Object.assign(new Error(translate('de',key,values)),{calendarKey:key,values});
@@ -22279,6 +22279,8 @@ class CalendarModal extends Modal {
     if(close && header){
       close.classList.add('tk-window-close');
       const navigation=header.querySelector('.tk-navigation');
+      setIcon(navigation.querySelector('.tk-nav-prev'),'chevron-left');
+      setIcon(navigation.querySelector('.tk-nav-next'),'chevron-right');
       create('div','tk-window-controls',header).append(navigation,close);
     }
     this.handle=create('div','ec-calendar-resize',this.modalEl,'↘');

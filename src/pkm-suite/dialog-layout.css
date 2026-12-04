@@ -61,13 +61,14 @@ body:not(.is-mobile) .modal.pkm-suite-modal :is(.ovn-note-window-close,.tk-windo
   padding: 0;
   border-radius: var(--radius-s);
 }
-body:not(.is-mobile) .ec-calendar-modal .tk-header {
-  margin-inline-end: calc(var(--pkm-window-toolbar-edge) - var(--tk-modal-inline-padding) - var(--tk-content-inline-padding));
+body:not(.is-mobile) .modal.pkm-suite-modal .tk-window-close {
+  box-sizing: border-box;
+  padding: calc((var(--pkm-dialog-close-size) - var(--pkm-dialog-close-glyph)) / 2);
 }
 body:not(.is-mobile) .ec-calendar-modal .tk-window-controls {
   display: flex;
   align-items: center;
-  gap: var(--pkm-window-toolbar-gap);
+  gap: calc(var(--pkm-window-toolbar-gap) + 12px);
   min-width: 0;
   max-width: 100%;
   margin-inline-start: auto;
@@ -79,6 +80,10 @@ body:not(.is-mobile) .ec-calendar-modal .tk-window-controls .tk-button {
   width: auto;
   min-width: var(--pkm-window-button-size);
   font-size: var(--font-ui-small);
+}
+body:not(.is-mobile) .ec-calendar-modal .tk-window-controls .tk-button:is(.tk-nav-prev,.tk-nav-next) {
+  width: var(--pkm-window-button-size);
+  padding: 0;
 }
 body:not(.is-mobile) .ec-calendar-modal .tk-window-controls .tk-button.is-active {
   background: var(--background-secondary);
