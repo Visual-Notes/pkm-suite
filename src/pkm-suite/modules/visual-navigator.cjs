@@ -13832,6 +13832,29 @@ class VnNativeEditorModal extends Modal {
 // A separate native media preview, deliberately isolated from the LMS
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
+function vnKeepWebViewersSessionOnly(workspace) {
+  const original = workspace.getLayout;
+  const getLayout = function (...args) {
+    const snapshot = original.apply(this, args);
+    const pending = [snapshot.main, snapshot.left, snapshot.right, snapshot.floating].filter(Boolean);
+    while (pending.length) {
+      const item = pending.pop();
+      if (item.type === 'leaf' && item.state?.type === 'webviewer') {
+        // Keep Obsidian's tab indices valid without storing a restorable page.
+        item.state = {type:'empty',state:{}};
+        delete item.pinned;
+        delete item.group;
+      }
+      if (Array.isArray(item.children)) pending.push(...item.children);
+    }
+    return snapshot;
+  };
+  workspace.getLayout = getLayout;
+  return () => {
+    if (workspace.getLayout === getLayout) workspace.getLayout = original;
+  };
+}
+
 function vnStopWebViewerPlayback(host) {
   for (const guest of host?.querySelectorAll('webview') || []) guest.remove();
 }
@@ -14463,6 +14486,7 @@ class VisualNavigatorPlugin extends Plugin {
     // A closed editor must not leave behind a highlighted, no-longer-open note.
     if (!vnIsMobile()) {
       const workspace = this.app.workspace;
+      this.register(vnKeepWebViewersSessionOnly(workspace));
       const closeForExit = () => {
         if (this.closeAllWebViewers()) return workspace.requestSaveLayout.run();
       };
@@ -14474,6 +14498,9 @@ class VisualNavigatorPlugin extends Plugin {
       workspace.onLayoutReady(() => {
         const mainWindow = workspace.rootSplit?.containerEl?.ownerDocument.defaultView;
         if (!mainWindow || this.layoutGuardDisposed) return;
+        // A pre-upgrade layout can still contain native browser tabs. Close
+        // the restored guests and promptly replace that stored snapshot.
+        void closeForExit()?.catch(error => console.warn('[Visual Navigator] Restored Web Viewer cleanup:', error));
         this.registerDomEvent(mainWindow, 'pagehide', () => {
           void closeForExit()?.catch(error => console.warn('[Visual Navigator] Web Viewer workspace cleanup:', error));
         });
