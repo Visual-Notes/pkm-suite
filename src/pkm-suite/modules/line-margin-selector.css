@@ -1856,3 +1856,10 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-sidebar="open"] .pdf-content-contai
 /* Device defaults are presentation only; explicit desktop widths remain available. */
 body:not(.is-mobile) .pdf-embed {width:66.666667%;max-width:100%;}
 body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([data-pkm-pdf-sidebar="open"]) {width:66.666667%!important;}
+
+/* A single embedded page has no next page to separate. PDF.js fits the page
+   itself to the viewport height, so the trailing gap would leave it scrollable. */
+.pdf-embed .pdf-viewer-container > .pdfViewer.removePageBorders > .page:only-child,
+.pdf-embed .pdf-viewer-container > .pdfViewer.removePageBorders > .spread:only-child > .page:only-child {
+  margin-bottom: 0;
+}

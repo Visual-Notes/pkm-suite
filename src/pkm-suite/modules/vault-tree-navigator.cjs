@@ -3994,7 +3994,7 @@ class VaultTreeCommandAliasModal extends Modal {
 }
 
 class VaultTreePinPickerModal extends Modal {
-  constructor(app, plugin) { super(app); this.plugin = plugin; this.kind = 'files'; }
+  constructor(app, plugin, kind = 'files') { super(app); this.plugin = plugin; this.kind = kind; }
   onOpen() {
     this.modalEl.classList.add('vtn-pin-picker-modal');
     this.contentEl.replaceChildren();
@@ -4002,9 +4002,9 @@ class VaultTreePinPickerModal extends Modal {
     this.contentEl.append(node('h3','vtn-pin-picker-title',uiText("ui.add-the-attached-entry")), this.helpEl);
     const kinds=node('div','vtn-pin-picker-kinds');kinds.setAttribute('role','group');kinds.setAttribute('aria-label',uiText("ui.pinned-item-type"));
     this.kindButtons=[];
-    for(const [kind,name] of [['files',uiText("ui.files-and-folders")],['commands','Befehle']]){
+    for(const [kind,name] of [['files',uiText("ui.files-and-folders")],['commands',uiText("ui.pin-picker-commands")]]){
       const button=node('button','vtn-pin-picker-kind',name);button.type='button';button.setAttribute('aria-pressed',String(kind===this.kind));
-      button.addEventListener('click',()=>{this.kind=kind;this.queryInput.value='';this.helpEl.textContent=kind==='commands'?uiText("ui.select-command-it-s-not-executed-until"):uiText("ui.select-folder-note-web-link-or-base");this.queryInput.placeholder=kind==='commands'?uiText("ui.searching-for-orders"):uiText("ui.search-folders-files-or-paths");this.queryInput.setAttribute('aria-label',kind==='commands'?uiText("ui.seek-orders-to-pin-on"):uiText("ui.find-a-folder-or-file-to-pin"));for(const [k,b]of this.kindButtons)b.setAttribute('aria-pressed',String(k===kind));this.renderMatches();this.queryInput.focus();});
+      button.addEventListener('click',()=>this.selectKind(kind));
       this.kindButtons.push([kind,button]);kinds.append(button);
     }
     this.contentEl.append(kinds);
@@ -4012,12 +4012,23 @@ class VaultTreePinPickerModal extends Modal {
     this.queryInput.type = 'search';
     this.queryInput.autocomplete = 'off';
     this.queryInput.spellcheck = false;
-    this.queryInput.placeholder = uiText("ui.search-folders-files-or-paths");
-    this.queryInput.setAttribute('aria-label',uiText("ui.find-a-folder-or-file-to-pin"));
     this.resultsEl = node('div','vtn-pin-picker-results');
     this.resultsEl.setAttribute('role','list');
     this.queryInput.addEventListener('input',()=>this.renderMatches());
     this.contentEl.append(this.queryInput,this.resultsEl);
+    this.selectKind(this.kind);
+    this.queryInput.ownerDocument.defaultView?.requestAnimationFrame(() => {
+      if (this.queryInput.isConnected) this.queryInput.focus();
+    });
+  }
+  selectKind(kind) {
+    this.kind = kind;
+    this.queryInput.value = '';
+    const commands = kind === 'commands';
+    this.helpEl.textContent = commands ? uiText("ui.select-command-it-s-not-executed-until") : uiText("ui.select-folder-note-web-link-or-base");
+    this.queryInput.placeholder = commands ? uiText("ui.searching-for-orders") : uiText("ui.search-folders-files-or-paths");
+    this.queryInput.setAttribute('aria-label', commands ? uiText("ui.seek-orders-to-pin-on") : uiText("ui.find-a-folder-or-file-to-pin"));
+    for (const [key, button] of this.kindButtons) button.setAttribute('aria-pressed', String(kind === key));
     this.renderMatches();
     this.queryInput.focus();
   }
@@ -4430,7 +4441,6 @@ class VaultTreeView extends ItemView {
     this.pinnedToggle.addEventListener('click', () => {
       this.setSectionExpanded('pinned', this.pinnedToggle.getAttribute('aria-expanded') !== 'true');
     });
-    // New pins are created from the single + menu in the DATEIEN header.
     this.pinnedHeader.appendChild(this.pinnedToggle);
     this.pinnedList = node('div','vtn-pinned-list');
     this.pinnedList.id=`vtn-pinned-list-${++accessibleId}`;
@@ -4451,7 +4461,14 @@ class VaultTreeView extends ItemView {
     this.pinnedList.hidden = !expanded;
     this.pinnedSection.classList.toggle('is-collapsed', !expanded);
     if (!expanded) return;
-    this.pinnedList.replaceChildren();
+    const addCommand = node('button','vtn-add-command');
+    addCommand.type = 'button';
+    const icon = node('span','vtn-pin-file-icon');
+    setIcon(icon,'plus');
+    icon.setAttribute('aria-hidden','true');
+    addCommand.append(icon,node('span','',uiText("ui.add-command-pin")));
+    addCommand.addEventListener('click',()=>new VaultTreePinPickerModal(this.app,this.plugin,'commands').open());
+    this.pinnedList.replaceChildren(addCommand);
     if (!pins.length) {
       this.pinnedList.appendChild(node('div','vtn-pinned-empty',uiText("ui.no-pinned-items-yet")));
       return;
