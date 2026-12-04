@@ -2109,6 +2109,7 @@ module.exports = {
   "ui.web-link-title": "Web link title",
   "ui.web-link-trash-moved-of": "Web link trash: moved {0} of {1}. {2}",
   "ui.web-map-not-saved": "Web map not saved: ",
+  "ui.close-all-web-viewers": "Close all Web Viewers",
   "ui.web-viewer-dialog-title": "Web viewer",
   "ui.web-viewer-could-not-be-opened": "Web viewer could not be opened.",
   "ui.weblink-definition-invalid-please-check-web-address": "Weblink definition invalid – please check web address.",

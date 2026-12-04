@@ -13832,6 +13832,18 @@ class VnNativeEditorModal extends Modal {
 // A separate native media preview, deliberately isolated from the LMS
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
+function vnStopWebViewerPlayback(host) {
+  for (const guest of host?.querySelectorAll('webview') || []) guest.remove();
+}
+
+function vnDetachWebViewer(leaf) {
+  // A deliberately closed viewer should not come back through Undo Close Tab.
+  const getViewState = leaf.getViewState;
+  leaf.getViewState = () => ({type:'empty',state:{}});
+  try { leaf.detach(); }
+  finally { leaf.getViewState = getViewState; }
+}
+
 let webViewerTitleId = 0;
 class VnWebViewerModal extends Modal {
   constructor(app, plugin, originLeaf, url) {
@@ -13860,12 +13872,7 @@ class VnWebViewerModal extends Modal {
     this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
     vnInstallModalResizeHandles(this);
     this.ownerWindow = this.modalEl.ownerDocument.defaultView;
-    this.stopPlayback = () => {
-      for (const guest of this.host.querySelectorAll('webview')) {
-        try { guest.setAudioMuted?.(true); } catch { /* The guest may not have been initialized. */ }
-        guest.remove();
-      }
-    };
+    this.stopPlayback = () => vnStopWebViewerPlayback(this.host);
     this.ownerWindow.addEventListener('pagehide', this.stopPlayback);
     void this.mountViewer();
   }
@@ -13937,15 +13944,8 @@ class VnWebViewerModal extends Modal {
     this.resizeObserver?.disconnect();
     this.ownerWindow?.removeEventListener('pagehide', this.stopPlayback);
     this.stopPlayback?.();
-    const leaf = this.leaf;
-    if (leaf) {
-      // Detaching normally registers a closed tab in Obsidian's undo history.
-      const getViewState = leaf.getViewState;
-      leaf.getViewState = () => ({type:'empty',state:{}});
-      try { leaf.detach(); }
-      catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
-      finally { leaf.getViewState = getViewState; }
-    }
+    try { if (this.leaf) vnDetachWebViewer(this.leaf); }
+    catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
     vnModalReleaseRegisteredLeaf(this.layout);
     const workspace = this.app.workspace;
     const next = this.openedTab || vnAttachedModalOrigin(workspace,this.originLeaf);
@@ -14461,6 +14461,24 @@ class VisualNavigatorPlugin extends Plugin {
       this.refreshActiveNoteCards();
     }));
     // A closed editor must not leave behind a highlighted, no-longer-open note.
+    if (!vnIsMobile()) {
+      const workspace = this.app.workspace;
+      const closeForExit = () => {
+        if (this.closeAllWebViewers()) return workspace.requestSaveLayout.run();
+      };
+      this.registerEvent(workspace.on('quit', tasks => {
+        const save = closeForExit();
+        if (save) tasks.addPromise(save);
+      }));
+      // On macOS, closing the main window can leave the application running.
+      workspace.onLayoutReady(() => {
+        const mainWindow = workspace.rootSplit?.containerEl?.ownerDocument.defaultView;
+        if (!mainWindow || this.layoutGuardDisposed) return;
+        this.registerDomEvent(mainWindow, 'pagehide', () => {
+          void closeForExit()?.catch(error => console.warn('[Visual Navigator] Web Viewer workspace cleanup:', error));
+        });
+      });
+    }
     this.registerEvent(this.app.workspace.on('layout-change', () => {
       vnScheduleMobileCloseControls(this);
       this.refreshActiveNoteCards();
@@ -14484,6 +14502,16 @@ class VisualNavigatorPlugin extends Plugin {
     const openFolderAttachments = () => this.openFolderAttachmentPicker();
     this.addRibbonIcon('folder-search', uiText("ui.check-folder-attachments"), openFolderAttachments);
     this.addCommand({ id: 'open-visual-navigator', name: uiText("welcome.open"), callback: () => this.activateView() });
+    this.addCommand({
+      id:'close-all-web-viewers', name:uiText('ui.close-all-web-viewers'), isDesktopOnly:true,
+      checkCallback:checking=>{
+        if(vnIsMobile())return false;
+        const leaves=this.app.workspace.getLeavesOfType('webviewer');
+        if(!leaves.length&&!this.webViewerModal)return false;
+        if(!checking)this.closeAllWebViewers(leaves);
+        return true;
+      }
+    });
     this.addCommand({ id:'open-web-viewer-in-dialog',name:uiText("ui.open-web-viewer-in-dialog"),isDesktopOnly:true,checkCallback:checking=>{
       if (vnIsMobile()) return false;
       if (!checking) this.openWebViewerDialog();
@@ -14795,6 +14823,20 @@ class VisualNavigatorPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       leaf.view?.updateActiveNoteCardHighlight?.();
     }
+  }
+
+  closeAllWebViewers(leaves=this.app.workspace.getLeavesOfType('webviewer')) {
+    const modal=this.webViewerModal;
+    if (!modal && !leaves.length) return false;
+    modal?.close();
+    for(const leaf of leaves) {
+      if(leaf===modal?.leaf)continue;
+      vnStopWebViewerPlayback(leaf.containerEl);
+      try { vnDetachWebViewer(leaf); }
+      catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
+    }
+    this.app.workspace.requestSaveLayout();
+    return true;
   }
 
   openWebViewerDialog(address) {

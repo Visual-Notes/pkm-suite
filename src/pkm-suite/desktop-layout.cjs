@@ -74,7 +74,12 @@ class DesktopLayout{
   // Native deferred tabs need not have a live view until repair/activation.
   if(!view?.navPane||!view?.cardPane)return;
   const group=column(root,nav),right=this.rightEditor(root,nav),modal=this.data.noteCardOpenMode==='modal'&&!this.vn.modalNativeEditorVisible;
-  const hide=modal&&right&&leaves(right).every(l=>EDITORS.has(type(l))&&!l.getViewState?.()?.pinned);
+  const rightLeaves=right?leaves(right):[];
+  // Modal note mode may hide the spare editor column. A native browser tab
+  // needs visible controls, even when it was restored in that same column.
+  const browsers=rightLeaves.filter(leaf=>type(leaf)==='webviewer'&&leaf!==this.vn.webViewerModal?.leaf);
+  const couldHide=modal&&right&&rightLeaves.every(l=>EDITORS.has(type(l))&&!l.getViewState?.()?.pinned);
+  const hide=couldHide&&!browsers.length;
   const dock=ws.leftSplit,dockEl=dock?.containerEl,dockVisible=!!dockEl&&!dock.collapsed&&!dockEl.classList.contains('is-sidedock-collapsed');
   const hosted=dockVisible&&ws.getLeavesOfType(FILES).some(l=>{const el=l.view?.containerEl||l.containerEl;if(!el||!dockEl.contains(el))return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0;});
   const dockWidth=dockVisible?dockEl.getBoundingClientRect().width:0,available=root.containerEl.clientWidth+(hosted?dockWidth:0);
