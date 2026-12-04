@@ -76,3 +76,23 @@ body.is-mobile .modal.pkm-suite-modal > :is(.modal-close-button,.modal-header-bu
 .modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-messages > *{display:block;margin-top:0;}
 /* Disabled Apply is visibly inactive on touch devices as well as Desktop. */
 .modal.pkm-dialog-layout.cmgr-note-editor-modal .pkm-dialog-actions button:disabled{opacity:.45;filter:grayscale(1);box-shadow:none;cursor:default;}
+
+.pkm-dialog-drag-handle {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+.pkm-dialog-drag-grip {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 20%;
+  width: 60%;
+  height: 12px;
+}
+.modal.pkm-dialog-dragging, .modal.pkm-dialog-moved {
+  transition: none;
+}
+.modal.pkm-dialog-dragging webview {
+  pointer-events: none;
+}

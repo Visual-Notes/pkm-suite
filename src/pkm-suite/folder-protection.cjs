@@ -2,6 +2,7 @@
 
 const {Modal, Notice, Setting, TFolder, normalizePath} = require('obsidian');
 const {translate, selectLocale} = require('./localization.cjs');
+const {attach: attachDialogDrag} = require('./dialog-drag.cjs');
 
 const guards = new WeakMap();
 
@@ -111,6 +112,7 @@ class FolderProtection {
       };
       dialog.onClose = () => {this.confirmations.delete(dialog); resolve(approved);};
       dialog.open();
+      attachDialogDrag(dialog);
     });
   }
 

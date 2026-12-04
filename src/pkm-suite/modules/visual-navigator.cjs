@@ -13837,6 +13837,7 @@ class VnNativeEditorModal extends Modal {
 // A separate native media preview, deliberately isolated from the LMS
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
+let webViewerTitleId = 0;
 class VnWebViewerModal extends Modal {
   constructor(app, plugin, originLeaf, url) {
     super(app);
@@ -13853,46 +13854,17 @@ class VnWebViewerModal extends Modal {
     this.modalEl.style.height = `${size.heightPercent}vh`;
     const title = uiText("ui.web-viewer-dialog-title");
     const toolbar = this.contentEl.createDiv({cls:'lms-modal-editor-toolbar'});
-    toolbar.createDiv({cls:'lms-modal-editor-title',text:title});
-    this.modalEl.setAttribute('aria-label',title);
+    const titleEl = toolbar.createDiv({cls:'lms-modal-editor-title',text:title});
+    titleEl.id = 'pkm-web-viewer-title-' + (++webViewerTitleId);
+    this.modalEl.setAttribute('aria-labelledby',titleEl.id);
     const actions = toolbar.createDiv({cls:'lms-modal-editor-actions'});
     this.openTabButton = actions.createEl('button',{cls:'lms-modal-editor-open-tab',text:uiText("ui.open-in-tab"),attr:{type:'button'}});
     this.openTabButton.disabled = true;
     this.openTabButton.addEventListener('click',()=>void this.openInTab());
     vnPlaceDesktopNoteClose(this,toolbar);
-    this.installMoveHandle(toolbar);
     this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
     vnInstallModalResizeHandles(this);
     void this.mountViewer();
-  }
-
-  installMoveHandle(toolbar) {
-    let pointer = null;
-    toolbar.addEventListener('pointerdown',event=>{
-      if(event.button!==0||event.isPrimary===false||event.target.closest('button,a,input,.ovn-note-window-close'))return;
-      pointer={id:event.pointerId,x:event.clientX,y:event.clientY};
-      toolbar.setPointerCapture(event.pointerId);
-      event.preventDefault();
-    });
-    toolbar.addEventListener('pointermove',event=>{
-      if(pointer?.id!==event.pointerId)return;
-      this.moveBy(event.clientX-pointer.x,event.clientY-pointer.y);
-      pointer.x=event.clientX;pointer.y=event.clientY;
-    });
-    toolbar.addEventListener('lostpointercapture',()=>{pointer=null;});
-    const win=this.modalEl.ownerDocument.defaultView;
-    this.moveEvents=new win.AbortController();
-    win.addEventListener('resize',()=>this.moveBy(0,0),{signal:this.moveEvents.signal});
-  }
-
-  moveBy(x,y) {
-    const el=this.modalEl;
-    const rect=el.getBoundingClientRect();
-    const win=el.ownerDocument.defaultView;
-    const dx=Math.min(win.innerWidth-rect.right,Math.max(-rect.left,x));
-    const dy=Math.min(win.innerHeight-rect.bottom,Math.max(-rect.top,y));
-    if(dx)el.style.left=((parseFloat(el.style.left)||0)+dx)+'px';
-    if(dy)el.style.top=((parseFloat(el.style.top)||0)+dy)+'px';
   }
 
   async mountViewer() {
@@ -13914,10 +13886,7 @@ class VnWebViewerModal extends Modal {
         if (leaf.containerEl.parentElement !== this.host) this.host.append(leaf.containerEl);
       }
       const win = this.modalEl.ownerDocument.defaultView;
-      this.resizeObserver = new win.ResizeObserver(() => {
-        this.moveBy(0,0);
-        leaf.onResize?.();
-      });
+      this.resizeObserver = new win.ResizeObserver(() => leaf.onResize?.());
       this.resizeObserver.observe(this.host);
       this.openTabButton.disabled = false;
       this.openTabButton.focus({preventScroll:true});
@@ -13956,7 +13925,6 @@ class VnWebViewerModal extends Modal {
 
   onClose() {
     this.closed = true;
-    this.moveEvents?.abort();
     this.resizeObserver?.disconnect();
     try { this.leaf?.detach(); }
     catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }

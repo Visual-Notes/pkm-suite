@@ -65,7 +65,7 @@ class SuiteSettings extends PluginSettingTab{
   if(this.plugin.storage?.conflict){this.plugin.syncNotice?.hide();this.plugin.syncNotice=null;new Setting(root).setName(t('settings.compare')).setDesc(this.plugin.syncMessage()).addButton(b=>b.setButtonText(this.plugin.syncComparisonLabel()).onClick(()=>this.plugin.openSyncDialog()));return;}
   if(this.plugin.storage?.cachedRead)new Setting(root).setName(t('settings.cached')).setDesc(t('settings.cachedDescription')+this.plugin.storage.readOnlyReason).addButton(b=>b.setButtonText(t('settings.check')).onClick(()=>this.plugin.openSyncDialog()));
   if(this.plugin.failure){root.createEl('p',{text:this.plugin.syncReadError||this.plugin.failure,cls:'pkm-suite-error'});if(this.plugin.storage?.shared)new Setting(root).addButton(b=>b.setButtonText(t('settings.retry')).onClick(()=>this.plugin.openSyncDialog()));return;}
-  if(this.section==='defaults'){sharedDefaultsUi.render(this.plugin,root,obsidian,()=>this.display());return;}
+  if(this.section==='defaults'){sharedDefaultsUi.render(this.plugin,root,this.plugin.obsidianApi('shared-defaults'),()=>this.display());return;}
   if(this.section==='appearance'){this.renderAppearance(root);return;}
   if(this.section==='dialogs'){this.renderDialogWidths(root);return;}
   if(this.section==='layout'){this.plugin.desktopLayout.renderSettings(root,Setting,()=>this.display());return;}
@@ -142,7 +142,7 @@ class SuiteSettings extends PluginSettingTab{
  }
  renderDialogWidths(root){
   this.plugin.tabs.get('visual-navigator')?.renderWindowSettings(root);
-  sharedDefaultsUi.render(this.plugin,root,obsidian,()=>this.display(),'windows');
+  sharedDefaultsUi.render(this.plugin,root,this.plugin.obsidianApi('shared-defaults'),()=>this.display(),'windows');
   root.createEl('h3',{text:uiText("ui.dialog-widths")});
   root.createEl('p',{text:uiText("ui.four-size-classes-apply-together-on-your")});
   for(const [key,definition]of Object.entries(dialogWidths.CLASSES)){

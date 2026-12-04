@@ -2322,7 +2322,6 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 .ovn-web-viewer-modal .lms-modal-editor-embedded-leaf > .workspace-leaf-content { height: 100%; }
 .ovn-web-viewer-modal.ovn-modal-resizing webview { pointer-events: none; }
 .ovn-web-viewer-modal .lms-modal-editor-actions .lms-modal-editor-open-tab { white-space: nowrap; }
-.ovn-web-viewer-modal > .lms-modal-editor-content > .lms-modal-editor-toolbar { cursor: move; user-select: none; }
 .lms-modal-editor-content {
   display: flex;
   flex-direction: column;

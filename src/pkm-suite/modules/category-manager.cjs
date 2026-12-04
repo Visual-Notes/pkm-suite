@@ -1585,55 +1585,6 @@ function extractRawFrontmatter(content) {
   return fm;
 }
 
-// Verschieben ohne Layout-Reads während der Bewegung: Mauskoordinaten und
-// Dialoggeometrie werden ausschließlich beim Start der Geste gelesen.
-function enableCmgrModalDrag(modalEl) {
-  const header = modalEl.querySelector?.('.modal-header');
-  const doc = modalEl.ownerDocument;
-  const win = doc?.defaultView;
-  if (!header || !doc || !win) return () => {};
-  let x = 0, y = 0, drag = null;
-  function stop() {
-    drag = null;
-    doc.removeEventListener('pointermove', move);
-    doc.removeEventListener('pointerup', stop);
-    doc.removeEventListener('pointercancel', stop);
-  }
-  function move(event) {
-    if (!drag || event.pointerId !== drag.id) return;
-    const dx = event.clientX - drag.pointerX;
-    const dy = event.clientY - drag.pointerY;
-    const nx = Math.max(12 - drag.bounds.left, Math.min(win.innerWidth - 12 - drag.bounds.right, dx));
-    // Bei kleinen Displays bleibt mindestens die Titelleiste erreichbar.
-    const bottomLimit = drag.bounds.height <= win.innerHeight - 24
-      ? win.innerHeight - 12 - drag.bounds.bottom
-      : win.innerHeight - 56 - drag.bounds.top;
-    const ny = Math.max(12 - drag.bounds.top, Math.min(bottomLimit, dy));
-    x = drag.originX + nx;
-    y = drag.originY + ny;
-    // Individuelle translate-Eigenschaft erhält bestehende Obsidian-Transforms.
-    modalEl.style.translate = x + 'px ' + y + 'px';
-    if (event.cancelable) event.preventDefault();
-  }
-  function start(event) {
-    if (event.button !== 0 || event.isPrimary === false) return;
-    // Der Schließen-Button bleibt immer anklickbar.
-    if (event.target?.closest?.('.modal-close-button, button, a, input, select')) return;
-    const rect = modalEl.getBoundingClientRect();
-    drag = { id: event.pointerId, pointerX: event.clientX, pointerY: event.clientY,
-      originX: x, originY: y, bounds: rect };
-    doc.addEventListener('pointermove', move);
-    doc.addEventListener('pointerup', stop);
-    doc.addEventListener('pointercancel', stop);
-  }
-  header.addEventListener('pointerdown', start);
-  return () => {
-    stop();
-    header.removeEventListener('pointerdown', start);
-    modalEl.style.translate = '';
-  };
-}
-
 // One category workspace: compact devices switch panes; the body alone scrolls.
 function cmgrCategoryBody(modal, root) {
   modal.categoryPane ||= 'CAT';
@@ -1710,7 +1661,6 @@ class NoteEditor extends Modal {
     super(app);
     this.onResolved=options.onResolved;
     this.fromBases = options.fromBases === true;
-    this._stopDragging = null;
     this.plugin = plugin;
     this.file = file;
     this.originalRaw=options.originalRaw;
@@ -1749,10 +1699,9 @@ class NoteEditor extends Modal {
     this.modalEl.addClass('cmgr-note-editor-modal');
     if (this.fromBases) this.modalEl.addClass('cmgr-bases-note-modal');
     this.setTitle(uiText("ui.assign-categories"));
-    if (this.fromBases) this._stopDragging = enableCmgrModalDrag(this.modalEl);
     this.render();
   }
-  onClose() { this._stopDragging?.(); this._stopDragging = null; this.contentEl.empty(); }
+  onClose() { this.contentEl.empty(); }
   hasPendingChanges() {
     const values = input => [...new Set(input.map(keyOf))].sort();
     return !same(values(this.cats),values(this.originalCats)) ||
@@ -5009,11 +4958,10 @@ class CmgrBulkModal extends Modal {
     this.modalEl.addClass('cmgr-modal');
     this.modalEl.addClass('cmgr-bulk-modal');
     this.setTitle(uiText("ui.categorize-multiple-notes"));
-    this._stopDragging = enableCmgrModalDrag(this.modalEl);
     this.render();
   }
   close() { if (!this.busy) super.close(); }
-  onClose() { this.closed=true; this._stopDragging?.(); this._stopDragging = null; this.contentEl.empty(); }
+  onClose() { this.closed=true; this.contentEl.empty(); }
   hasValidPlan() {
     try { validateBulkPlan(this.draft, this.plan); return true; }
     catch (_) { return false; }

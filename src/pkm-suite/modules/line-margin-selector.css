@@ -1863,24 +1863,12 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 .pdf-embed .pdf-viewer-container > .pdfViewer > .spread:only-child > .page:only-child {
   margin-bottom: 0;
 }
-.pdf-embed .pdf-content-container > .pdf-viewer-container[data-pkm-pdf-page-fits] {
+.pdf-embed .pdf-content-container > .pdf-viewer-container:is(
+  [data-pkm-pdf-page-fits], [data-pkm-pdf-height-fit], [data-pkm-pdf-rounding-overflow]
+) {
   overflow-y: hidden;
 }
-.pdf-embed .pdf-viewer-container[data-pkm-pdf-height-fit] {
-  scrollbar-width: auto;
-}
-.pdf-embed .pdf-viewer-container[data-pkm-pdf-height-fit]::-webkit-scrollbar:vertical {
-  display: none;
-}
+/* Keep the width of the page stable when the classic scrollbar disappears. */
 .pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow] {
-  scrollbar-width: auto;
-  scrollbar-color: auto;
-  --scrollbar-thumb-bg: transparent;
-  --scrollbar-active-thumb-bg: transparent;
-}
-.pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow]::-webkit-scrollbar-thumb:vertical,
-.pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow]::-webkit-scrollbar-track:vertical {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  scrollbar-gutter: stable;
 }
