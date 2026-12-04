@@ -4921,7 +4921,7 @@ class VaultTreeView extends ItemView {
       clearTimeout(this.moveFolderOpenTimer);
       this.moveFolderOpenTimer = null;
     }
-    if (this.moveDropRow) this.moveDropRow.classList.remove('vtn-is-drop-target');
+    this.moveDropRow?.classList.remove('vtn-is-drop-target', 'is-card-drop-target');
     this.moveDropRow = null;
     this.moveDropSince = 0;
   }
@@ -4997,8 +4997,12 @@ class VaultTreeView extends ItemView {
 
   // Explicit attributes distinguish destination folders from file rows. The
   // empty string is the valid Vault-root target, not a missing destination.
-  moveTargetAt(doc, x, y) {
-    const hit = doc.elementFromPoint?.(x, y);
+  moveTargetAt(gesture, x, y) {
+    const hit = gesture.doc.elementFromPoint?.(x, y);
+    if (gesture.linkFile) {
+      const target = this.plugin.suiteCollectionDropTarget?.(hit, gesture.linkFile);
+      if (target) return target;
+    }
     const row = hit?.closest?.('[data-vtn-drop-folder]');
     if (!row || !this.rootEl?.contains(row)) return null;
     const path = row.getAttribute('data-vtn-drop-folder');
@@ -5006,18 +5010,18 @@ class VaultTreeView extends ItemView {
   }
 
   updateMovePointerTarget(gesture, x, y) {
-    const target = this.moveTargetAt(gesture.doc, x, y);
-    const problem = target ? this.moveDropProblem(target.path) : null;
+    const target = this.moveTargetAt(gesture, x, y);
+    const problem = target && !target.collectionId ? this.moveDropProblem(target.path) : null;
     this.setMovePreviewState(target ? (problem ? 'invalid' : 'valid') : 'neutral');
     if (!target || problem) {
       this.clearMoveDropHighlight();
       return;
     }
-    if (this.moveDropRow === target.row) return;
+    if (this.moveDropRow === target.row) return target;
     this.clearMoveDropHighlight();
     this.moveDropRow = target.row;
     this.moveDropSince = Date.now();
-    target.row.classList.add('vtn-is-drop-target');
+    target.row.classList.add(target.collectionId ? 'is-card-drop-target' : 'vtn-is-drop-target');
     // Opening a folded folder must also work while the mouse is stationary.
     // Cancel the delayed action immediately when hovering over another row.
     if (target.path && target.row.classList.contains('vtn-folder-row') &&
@@ -5031,6 +5035,7 @@ class VaultTreeView extends ItemView {
         }
       }, 700);
     }
+    return target;
   }
 
   attachMoveDragSource(row, path) {
@@ -5053,6 +5058,7 @@ class VaultTreeView extends ItemView {
       if (!doc) return;
       const gesture = {
         id: event.pointerId, path, row, doc,
+        linkFile: row.classList.contains('vtn-file-row') && isMarkdownFile(source) ? source : null,
         x: event.clientX, y: event.clientY, active: false,
       };
       gesture.onMove = (move) => {
@@ -5079,25 +5085,23 @@ class VaultTreeView extends ItemView {
       gesture.onUp = (up) => {
         if (this.movePointer !== gesture || up.pointerId !== gesture.id) return;
         const dragged = gesture.active;
-        if (dragged) {
-          up.preventDefault();
-          up.stopPropagation();
-          this.updateMovePointerTarget(gesture, up.clientX, up.clientY);
-        }
-        const targetRow = this.moveDropRow;
-        const targetPath = targetRow?.getAttribute('data-vtn-drop-folder');
-        const problem = dragged && targetRow ? this.moveDropProblem(targetPath) : null;
+        if (!dragged) { this.clearMoveDrag(); return; }
+        up.preventDefault();
+        up.stopPropagation();
+        const target = this.updateMovePointerTarget(gesture, up.clientX, up.clientY);
         this.clearMoveDrag();
-        if (!dragged) return;
         this.moveSuppressClickRow = row;
         // Native click dispatch (if any) follows pointerup synchronously.
         // Never allow a future independent click to be consumed.
         setTimeout(() => {
           if (this.moveSuppressClickRow === row) this.moveSuppressClickRow = null;
         }, 0);
-        if (!targetRow) return;
-        if (problem) { new Notice(`PKM Suite: ${problem}`); return; }
-        new VaultTreeMoveModal(this.app, this.plugin, path, this, targetPath).open();
+        if (!target) return;
+        if (target.collectionId) {
+          void this.plugin.suiteLinkDroppedNote?.(gesture.linkFile, target.collectionId);
+          return;
+        }
+        new VaultTreeMoveModal(this.app, this.plugin, path, this, target.path).open();
       };
       gesture.onCancel = () => { if (this.movePointer === gesture) this.clearMoveDrag(); };
       gesture.onKeyDown = (key) => {

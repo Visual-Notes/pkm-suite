@@ -10505,6 +10505,7 @@ class VisualNavigatorView extends ItemView {
         const button = el('button', 'ovn-container');
         button.type = 'button';
         this.navigationButtons.set(item.id, button);
+        if (vnManualLinkTarget(item)) button.dataset.ovnLinkTarget = item.id;
         const containerColor = normalizeContainerColor(item.color);
         if (containerColor) {
           button.classList.add('has-color');
@@ -14645,6 +14646,27 @@ class VisualNavigatorPlugin extends Plugin {
       console.error(PLUGIN_TAG, uiText("ui.renaming-could-not-be-opened"), error);
       new Notice(uiText('ui.could-not-open-the-rename-dialog'));
     }
+  }
+
+  collectionDropTarget(hit, file) {
+    const row = hit?.closest?.('.ovn-container[data-ovn-link-target]');
+    const collectionId = row?.dataset.ovnLinkTarget;
+    const collection = this.store.get(collectionId);
+    if (!vnManualLinkTarget(collection) || collection.source.paths.includes(file.path)) return null;
+    return {row, collectionId};
+  }
+
+  async linkDroppedNote(file, collectionId) {
+    const path = file.path;
+    let collectionName;
+    const saved = await vnSaveCollectionSource({plugin: this, collectionId}, store => {
+      const collection = store.get(collectionId);
+      if (!vnManualLinkTarget(collection) || this.app.vault.getFileByPath(path) !== file)
+        throw Error(uiText('collections.linkFailed'));
+      if (store.addNote(collectionId, path)) collectionName = vnCollectionPath(store, collection);
+    });
+    if (!saved) new Notice(uiText('collections.linkFailed'));
+    else if (collectionName) new Notice(uiText('collections.linkAdded', {collection: collectionName}));
   }
 
   duplicateNote(path, collectionId) {

@@ -513,6 +513,8 @@ class PkmSuitePlugin extends Plugin{
    module.suiteIndependentOpenModes=true;
    module.suiteOpenFolderProtection=()=>this.folderProtection.open(new SuiteModal(this.app,this,'selection'));
    module.suiteInspectFolder=()=>this.getModule('visual-navigator')?.openFolderAttachmentPicker();
+   module.suiteCollectionDropTarget=(hit,file)=>this.getModule('visual-navigator')?.collectionDropTarget(hit,file);
+   module.suiteLinkDroppedNote=(file,id)=>this.getModule('visual-navigator')?.linkDroppedNote(file,id);
    const collectionLeaves=doc=>this.app.workspace.getLeavesOfType('visual-navigator-view')
     .filter(leaf=>leaf.view.containerEl?.ownerDocument===doc);
    module.suiteCollectionsOpen=doc=>collectionLeaves(doc).length>0;
