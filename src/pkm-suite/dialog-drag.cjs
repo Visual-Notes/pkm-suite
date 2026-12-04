@@ -1,7 +1,7 @@
 'use strict';
 
 const HEADER = ':scope > .modal-header, :scope > .modal-title, .lms-modal-editor-toolbar, .tk-header, .ovn-filter-header';
-const CONTROL = 'button, a, input, select, textarea, label, [role="button"], [role="tab"], [contenteditable="true"], .clickable-icon, .modal-close-button';
+const CONTROL = 'button, a, input, select, textarea, label, [role="button"], [role="tab"], [contenteditable="true"], .clickable-icon, .modal-close-button, .modal-header-button';
 
 function attach(modal) {
   const element = modal.modalEl;

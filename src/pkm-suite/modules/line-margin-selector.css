@@ -510,6 +510,7 @@
 .markdown-source-view.is-live-preview
   .callout[data-callout]:not([data-callout^="lms-"]) > .callout-content {
   cursor: text;
+  --p-spacing: 0.8em;
 }
 
 /* Rendered empty ordinary callout: interactive CSS-only invitation. It does

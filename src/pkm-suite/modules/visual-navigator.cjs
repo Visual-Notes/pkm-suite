@@ -13859,6 +13859,14 @@ class VnWebViewerModal extends Modal {
     vnPlaceDesktopNoteClose(this,toolbar);
     this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
     vnInstallModalResizeHandles(this);
+    this.ownerWindow = this.modalEl.ownerDocument.defaultView;
+    this.stopPlayback = () => {
+      for (const guest of this.host.querySelectorAll('webview')) {
+        try { guest.setAudioMuted?.(true); } catch { /* The guest may not have been initialized. */ }
+        guest.remove();
+      }
+    };
+    this.ownerWindow.addEventListener('pagehide', this.stopPlayback);
     void this.mountViewer();
   }
 
@@ -13868,12 +13876,18 @@ class VnWebViewerModal extends Modal {
       this.layout = vnModalCreateRegisteredLeaf(this.plugin,this.originLeaf);
       const leaf = this.layout.leaf;
       this.leaf = leaf;
+      // Only a real editor tab is allowed to restore a website on restart.
+      const serialize = leaf.serialize;
+      if (typeof serialize === 'function') leaf.serialize = function (...args) {
+        const record = serialize.apply(this, args);
+        return {...record, state:{type:'empty',state:{}}};
+      };
+      leaf.containerEl.classList.add('lms-modal-editor-embedded-leaf');
       await leaf.setViewState({type:'webviewer',state:{},active:false});
       if (this.closed) return;
       if (leaf.view?.getViewType?.() !== 'webviewer')
         throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
       workspace.setActiveLeaf(leaf,{focus:false});
-      leaf.containerEl.classList.add('lms-modal-editor-embedded-leaf');
       this.host.append(leaf.containerEl);
       if (this.url) {
         await leaf.setViewState({type:'webviewer',state:{url:this.url,navigate:true},active:false});
@@ -13921,8 +13935,17 @@ class VnWebViewerModal extends Modal {
   onClose() {
     this.closed = true;
     this.resizeObserver?.disconnect();
-    try { this.leaf?.detach(); }
-    catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
+    this.ownerWindow?.removeEventListener('pagehide', this.stopPlayback);
+    this.stopPlayback?.();
+    const leaf = this.leaf;
+    if (leaf) {
+      // Detaching normally registers a closed tab in Obsidian's undo history.
+      const getViewState = leaf.getViewState;
+      leaf.getViewState = () => ({type:'empty',state:{}});
+      try { leaf.detach(); }
+      catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
+      finally { leaf.getViewState = getViewState; }
+    }
     vnModalReleaseRegisteredLeaf(this.layout);
     const workspace = this.app.workspace;
     const next = this.openedTab || vnAttachedModalOrigin(workspace,this.originLeaf);

@@ -3610,10 +3610,10 @@ body:not(.is-mobile) .lms-modal-editor-toolbar {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   justify-content: stretch;
-  gap: 24px;
+  gap: var(--pkm-window-toolbar-gap);
   flex: 0 0 auto;
   min-height: 76px;
-  padding: 9px 12px;
+  padding: 9px var(--pkm-window-toolbar-edge);
 }
 body:not(.is-mobile) .lms-modal-editor-actions {
   flex-wrap: wrap;
@@ -3626,14 +3626,6 @@ body:not(.is-mobile) .lms-modal-editor-actions .lms-modal-editor-open-tab {
   font-size: var(--font-ui-small);
 }
 body:not(.is-mobile) .lms-modal-editor-window .vn-modal-note-navigation { gap: 5px; }
-body:not(.is-mobile) .lms-modal-editor-window .ovn-note-window-close {
-  position: static;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border-radius: var(--radius-s);
-}
 .lms-modal-editor-window > :is(.modal-close-button,.modal-header-button) svg{width:30px;height:30px;}
 .lms-modal-editor-window .lms-modal-editor-host .view-action:has(svg.lucide-book-open){display:none!important;}
 

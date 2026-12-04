@@ -22274,6 +22274,13 @@ class CalendarModal extends Modal {
     void this.panel.onOpen();
     // FullCalendar 7 observes container changes itself; no manual updateSize().
     if(isMobileCalendar())return;
+    const close=this.modalEl.querySelector(':scope > :is(.modal-close-button,.modal-header-button)');
+    const header=this.panel.headerEl;
+    if(close && header){
+      close.classList.add('tk-window-close');
+      const navigation=header.querySelector('.tk-navigation');
+      create('div','tk-window-controls',header).append(navigation,close);
+    }
     this.handle=create('div','ec-calendar-resize',this.modalEl,'↘');
     this.handle.setAttribute('aria-label',this.plugin.text('calendar.resize'));
     this.handle.addEventListener('pointerdown',e=>{

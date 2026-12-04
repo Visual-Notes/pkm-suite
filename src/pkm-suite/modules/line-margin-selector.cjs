@@ -8469,12 +8469,8 @@ function calloutTrailingEmptyVisualForLine(view, lineNumber) {
 // Obsidian can render those lines with zero height. Only add layout space
 // when each non-empty Markdown block has its OWN rendered DOM child; when
 // multiple blocks share a single <p>, do not modify that child's DOM.
-// Scale ONLY the extra space representing quoted blank lines between rendered
-// Callout paragraphs. The first blank between two plain paragraphs is the
-// mandatory (non-selectable) separator; subsequent ones are user-selectable.
-// Store their exact visual heights and offsets for hover/drop hit testing.
-// Do not change leading/trailing quoted empties or normal paragraph margins.
-const LMS_CALLOUT_INTERIOR_REQUIRED_ROW_SCALE = 0.40;
+// The normal paragraph margin already renders the required separator.
+// Additional quoted blank lines retain individually selectable visual rows.
 const LMS_CALLOUT_INTERIOR_EMPTY_ROW_SCALE = 0.75;
 const lmsInteriorEmptySpacers = new Map();
 
@@ -8532,19 +8528,20 @@ function syncCalloutInteriorEmptyVisuals(view) {
         lines[0] === blocks[i - 1].last + 1 &&
         lines[lines.length - 1] === blocks[i].first - 1 &&
         lines.length === blocks[i].first - blocks[i - 1].last - 1;
-      let extra = 0;
+      const requiredHeight = firstRequired ? Math.max(0, computedMargin) : 0;
+      const emptyRowHeight = rowHeight * LMS_CALLOUT_INTERIOR_EMPTY_ROW_SCALE;
+      let height = 0;
       const rows = lines.map((line, index) => {
-        const scale = index === 0 && firstRequired
-          ? LMS_CALLOUT_INTERIOR_REQUIRED_ROW_SCALE
-          : LMS_CALLOUT_INTERIOR_EMPTY_ROW_SCALE;
-        const height = rowHeight * scale;
-        const row = {line, offset: extra, height};
-        extra += height;
+        const rowHeight = index === 0 && firstRequired ? requiredHeight : emptyRowHeight;
+        const row = {line, offset: height, height: rowHeight};
+        height += rowHeight;
         return row;
-      });
-      child.style.setProperty('margin-top', `${computedMargin + extra}px`, 'important');
+      }).filter(row => row.height > 0);
+      if (!rows.length) continue;
+      const extra = height - requiredHeight;
+      if (extra > 0) child.style.setProperty('margin-top', `${computedMargin + extra}px`, 'important');
       lmsInteriorEmptySpacers.set(child, {
-        owner: view.dom, calloutFirst: info.first, lines, rows, extra,
+        owner: view.dom, calloutFirst: info.first, rows, height,
         inlineValue: original, inlinePriority: priority
       });
     }
@@ -8556,7 +8553,7 @@ function calloutInteriorEmptyVisualForLine(view, lineNumber) {
     const row = state.rows.find(row => row.line === lineNumber);
     if (!row || !child.isConnected || state.owner !== view.dom) continue;
     const childRect = child.getBoundingClientRect();
-    const y = childRect.top - state.extra + row.offset;
+    const y = childRect.top - state.height + row.offset;
     const calloutEl = child.closest('.callout');
     if (!calloutEl) continue;
     const outer = calloutEl.getBoundingClientRect();
@@ -8570,8 +8567,8 @@ function calloutInteriorEmptyVisualAtY(view, y, info) {
   for (const [child, state] of lmsInteriorEmptySpacers) {
     if (state.calloutFirst !== info.first || !child.isConnected || state.owner !== view.dom) continue;
     const childRect = child.getBoundingClientRect();
-    const top = childRect.top - state.extra;
-    if (y < top || y >= top + state.extra) continue;
+    const top = childRect.top - state.height;
+    if (y < top || y >= top + state.height) continue;
     const relativeY = y - top;
     const row = state.rows.find(row =>
       relativeY >= row.offset && relativeY < row.offset + row.height);
