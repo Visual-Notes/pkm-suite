@@ -1859,7 +1859,10 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 
 /* A single embedded page has no next page to separate. PDF.js fits the page
    itself to the viewport height, so the trailing gap would leave it scrollable. */
-.pdf-embed .pdf-viewer-container > .pdfViewer.removePageBorders > .page:only-child,
-.pdf-embed .pdf-viewer-container > .pdfViewer.removePageBorders > .spread:only-child > .page:only-child {
+.pdf-embed .pdf-viewer-container > .pdfViewer > .page:only-child,
+.pdf-embed .pdf-viewer-container > .pdfViewer > .spread:only-child > .page:only-child {
   margin-bottom: 0;
+}
+.pdf-embed .pdf-content-container > .pdf-viewer-container[data-pkm-pdf-page-fits] {
+  overflow-y: hidden;
 }

@@ -2319,6 +2319,8 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
   border-radius: var(--button-radius);
   z-index: 2;
 }
+.ovn-web-viewer-modal .lms-modal-editor-embedded-leaf > .workspace-leaf-content { height: 100%; }
+.ovn-web-viewer-modal.ovn-modal-resizing webview { pointer-events: none; }
 .lms-modal-editor-content {
   display: flex;
   flex-direction: column;

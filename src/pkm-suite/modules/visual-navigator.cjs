@@ -13108,6 +13108,41 @@ function vnPlaceDesktopNoteClose(modal, toolbar) {
   toolbar.append(close);
 }
 
+function vnInstallModalResizeHandles(modal, resize, finish = resize) {
+  let drag = null;
+  const win = modal.modalEl.ownerDocument.defaultView;
+  for (const axis of ['e', 's', 'se']) {
+    const handle = modal.modalEl.createDiv({cls:`lms-modal-editor-resize-handle lms-modal-editor-resize-${axis}`});
+    handle.setAttribute('role','separator');
+    handle.setAttribute('aria-label',axis === 'e' ? uiText("ui.change-the-window-width") : axis === 's' ? uiText("ui.change-the-window-height") : uiText("ui.change-the-window-size"));
+    handle.setAttribute('aria-orientation',axis === 'e' ? 'vertical' : 'horizontal');
+    handle.addEventListener('pointerdown',event=>{
+      if (modal.closed || drag || event.button !== 0 || event.isPrimary === false) return;
+      const {width,height} = modal.modalEl.getBoundingClientRect();
+      drag = {id:event.pointerId,x:event.clientX,y:event.clientY,width,height};
+      modal.modalEl.classList.add('ovn-modal-resizing');
+      event.preventDefault();
+      event.stopPropagation();
+      try { handle.setPointerCapture(event.pointerId); } catch (_) { /* Capture can be lost when closing. */ }
+    });
+    handle.addEventListener('pointermove',event=>{
+      if (modal.closed || drag?.id !== event.pointerId) return;
+      if (axis.includes('e')) modal.modalEl.style.width = vnClampModalPx(drag.width + event.clientX - drag.x,win.innerWidth,420)+'px';
+      if (axis.includes('s')) modal.modalEl.style.height = vnClampModalPx(drag.height + event.clientY - drag.y,win.innerHeight,320)+'px';
+      event.preventDefault();
+      resize?.();
+    });
+    const end = event=>{
+      if (drag?.id !== event.pointerId) return;
+      drag = null;
+      modal.modalEl.classList.remove('ovn-modal-resizing');
+      if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+      if (!modal.closed) finish?.();
+    };
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) handle.addEventListener(event,end);
+  }
+}
+
 class VnNativeEditorModal extends Modal {
   constructor(app, plugin, file, navigationPaths = null, {newNote = false, originLeaf = null} = {}) {
     super(app);
@@ -13136,8 +13171,6 @@ class VnNativeEditorModal extends Modal {
     this.overlayObserver = null;
     this.portaledLmsOverlays = new Set();
     this.portaledLmsHoverMarkers = new Set();
-    this.resizeHandles = [];
-    this.activeResize = null;
     this.editorResizeTask = null;
     this.nativeEditorReady = false;
     this.sizeObserver = null;
@@ -13160,7 +13193,10 @@ class VnNativeEditorModal extends Modal {
       setIcon(back,'arrow-left');back.addEventListener('click',()=>this.close());
     }
     this.stabilizeMobileTopInset();
-    this.installResizeHandles();
+    vnInstallModalResizeHandles(this,()=>this.scheduleNativeEditorResize(),()=>{
+      this.scheduleNativeEditorResize();
+      this.reconcileLmsOverlay();
+    });
     if (typeof ResizeObserver === 'function') {
       this.sizeObserver = new ResizeObserver(() => { this.stabilizeMobileTopInset(); this.scheduleNativeEditorResize(); });
       this.sizeObserver.observe(this.modalEl);
@@ -13417,61 +13453,6 @@ class VnNativeEditorModal extends Modal {
     this.editorResizeTask = task;
     task.promise.then(() => { if (this.editorResizeTask === task) this.editorResizeTask = null; });
     return task.promise;
-  }
-
-  installResizeHandles() {
-    for (const axis of ['e', 's', 'se']) {
-      const handle = this.modalEl.createDiv({ cls: `lms-modal-editor-resize-handle lms-modal-editor-resize-${axis}` });
-      handle.setAttribute('role', 'separator');
-      handle.setAttribute('aria-label', axis === 'e' ? uiText("ui.change-the-window-width") : axis === 's' ? uiText("ui.change-the-window-height") : uiText("ui.change-the-window-size"));
-      handle.setAttribute('aria-orientation', axis === 'e' ? 'vertical' : 'horizontal');
-      handle.addEventListener('pointerdown', (event) => this.beginResize(event, axis, handle));
-      handle.addEventListener('pointermove', (event) => this.moveResize(event));
-      handle.addEventListener('pointerup', (event) => this.endResize(event));
-      handle.addEventListener('pointercancel', (event) => this.endResize(event));
-      handle.addEventListener('lostpointercapture', (event) => this.endResize(event));
-      this.resizeHandles.push(handle);
-    }
-  }
-
-  beginResize(event, axis, handle) {
-    if (this.closed || this.activeResize || event.button !== 0 || event.isPrimary === false) return;
-    const rect = this.modalEl.getBoundingClientRect();
-    this.activeResize = {
-      pointerId: event.pointerId, handle, axis,
-      x: event.clientX, y: event.clientY,
-      width: rect.width, height: rect.height
-    };
-    event.preventDefault();
-    event.stopPropagation?.();
-    try { handle.setPointerCapture?.(event.pointerId); } catch (_) { /* no capture support */ }
-  }
-
-  moveResize(event) {
-    const drag = this.activeResize;
-    if (!drag || this.closed || drag.pointerId !== event.pointerId) return;
-    if (drag.axis.includes('e')) {
-      const width = vnClampModalPx(drag.width + event.clientX - drag.x, window.innerWidth, 420);
-      this.modalEl.style.width = `${width}px`;
-    }
-    if (drag.axis.includes('s')) {
-      const height = vnClampModalPx(drag.height + event.clientY - drag.y, window.innerHeight, 320);
-      this.modalEl.style.height = `${height}px`;
-    }
-    event.preventDefault();
-    this.scheduleNativeEditorResize();
-  }
-
-  endResize(event) {
-    const drag = this.activeResize;
-    if (!drag || drag.pointerId !== event.pointerId) return;
-    this.activeResize = null;
-    try { if (drag.handle.hasPointerCapture?.(drag.pointerId)) drag.handle.releasePointerCapture(drag.pointerId); }
-    catch (_) { /* capture may already be lost */ }
-    this.scheduleNativeEditorResize();
-    // A single post-drag reconciliation is sufficient; no document-wide
-    // observer and no repeated bounding-box measurements during pointermove.
-    if (!this.closed) this.reconcileLmsOverlay();
   }
 
   // LMS marks both mouse surfaces with the exact owning EditorView DOM.
@@ -13832,7 +13813,6 @@ class VnNativeEditorModal extends Modal {
     this.overlayObserver?.disconnect();
     this.sizeObserver?.disconnect();
     this.sizeObserver = null;
-    this.activeResize = null;
     this.nativeEditorReady = false;
     this.editorResizeTask?.cancel();
     this.editorResizeTask = null;
@@ -13882,6 +13862,98 @@ class VnNativeEditorModal extends Modal {
 // A separate native media preview, deliberately isolated from the LMS
 // Markdown editor. The built-in Obsidian view handles PDF paging and image
 // zoom, rather than reproducing or overriding those controls in JavaScript.
+class VnWebViewerModal extends Modal {
+  constructor(app, plugin, originLeaf) {
+    super(app);
+    this.plugin = plugin;
+    this.originLeaf = originLeaf;
+  }
+
+  onOpen() {
+    this.modalEl.addClass('lms-modal-editor-window', 'ovn-web-viewer-modal');
+    this.contentEl.addClass('lms-modal-editor-content');
+    const size = this.plugin.modalSizeSettings || VN_MODAL_SIZE_DEFAULTS;
+    this.modalEl.style.width = `min(${size.maxWidthPx}px, ${size.widthPercent}vw)`;
+    this.modalEl.style.height = `${size.heightPercent}vh`;
+    const title = uiText("ui.web-viewer-dialog-title");
+    const toolbar = this.contentEl.createDiv({cls:'lms-modal-editor-toolbar'});
+    toolbar.createDiv({cls:'lms-modal-editor-title',text:title});
+    this.modalEl.setAttribute('aria-label',title);
+    const actions = toolbar.createDiv({cls:'lms-modal-editor-actions'});
+    this.openTabButton = actions.createEl('button',{text:uiText("ui.open-in-tab"),attr:{type:'button'}});
+    this.openTabButton.disabled = true;
+    this.openTabButton.addEventListener('click',()=>void this.openInTab());
+    vnPlaceDesktopNoteClose(this,toolbar);
+    this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
+    vnInstallModalResizeHandles(this);
+    void this.mountViewer();
+  }
+
+  async mountViewer() {
+    const workspace = this.app.workspace;
+    try {
+      this.layout = vnModalCreateRegisteredLeaf(this.plugin,this.originLeaf);
+      const leaf = this.layout.leaf;
+      this.leaf = leaf;
+      await leaf.setViewState({type:'webviewer',state:{},active:false});
+      if (this.closed) return;
+      if (leaf.view?.getViewType?.() !== 'webviewer')
+        throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
+      workspace.setActiveLeaf(leaf,{focus:false});
+      leaf.containerEl.classList.add('lms-modal-editor-embedded-leaf');
+      this.host.append(leaf.containerEl);
+      const win = this.modalEl.ownerDocument.defaultView;
+      this.resizeObserver = new win.ResizeObserver(() => leaf.onResize?.());
+      this.resizeObserver.observe(this.host);
+      this.openTabButton.disabled = false;
+      win.requestAnimationFrame(() => { if (!this.closed) this.host.querySelector('input')?.focus(); });
+    } catch (error) {
+      if (this.closed) return;
+      this.close();
+      new Notice(error?.message || uiText("ui.web-viewer-could-not-be-opened"),8000);
+    }
+  }
+
+  async openInTab() {
+    this.openTabButton.disabled = true;
+    const workspace = this.app.workspace;
+    const url = this.leaf?.getViewState()?.state?.url;
+    let tab;
+    try {
+      const origin = vnAttachedModalOrigin(workspace,this.originLeaf);
+      if (origin) workspace.setActiveLeaf(origin,{focus:false});
+      tab = workspace.getLeaf('tab');
+      await tab.setViewState({type:'webviewer',state:url ? {url,navigate:true} : {},active:true});
+      if (this.closed) {
+        tab.detach();
+        return;
+      }
+      if (tab.view?.getViewType?.() !== 'webviewer')
+        throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
+      this.openedTab = tab;
+      this.close();
+    } catch (error) {
+      tab?.detach();
+      if (this.closed) return;
+      this.openTabButton.disabled = false;
+      new Notice(error?.message || uiText("ui.web-viewer-could-not-be-opened"),8000);
+    }
+  }
+
+  onClose() {
+    this.closed = true;
+    this.resizeObserver?.disconnect();
+    try { this.leaf?.detach(); }
+    catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
+    vnModalReleaseRegisteredLeaf(this.layout);
+    const workspace = this.app.workspace;
+    const next = this.openedTab || vnAttachedModalOrigin(workspace,this.originLeaf);
+    if (next) workspace.setActiveLeaf(next,{focus:!!this.openedTab});
+    this.contentEl.empty();
+    if (this.plugin.webViewerModal === this) this.plugin.webViewerModal = null;
+  }
+}
+
 class VnAttachmentModal extends Modal {
   constructor(app, plugin, file, originLeaf = null, navigationFiles = []) {
     super(app);
@@ -14411,6 +14483,11 @@ class VisualNavigatorPlugin extends Plugin {
     const openFolderAttachments = () => this.openFolderAttachmentPicker();
     this.addRibbonIcon('folder-search', uiText("ui.check-folder-attachments"), openFolderAttachments);
     this.addCommand({ id: 'open-visual-navigator', name: uiText("welcome.open"), callback: () => this.activateView() });
+    this.addCommand({ id:'open-web-viewer-in-dialog',name:uiText("ui.open-web-viewer-in-dialog"),isDesktopOnly:true,checkCallback:checking=>{
+      if (vnIsMobile()) return false;
+      if (!checking) this.openWebViewerDialog();
+      return true;
+    } });
     this.addCommand({ id: 'open-note-in-native-modal', name: uiText("ui.open-active-note-in-editor-dialog"), checkCallback: (checking) => {
       const file = this.app.workspace.getActiveFile();
       if (!vnIsMarkdownFile(file)) return false;
@@ -14565,6 +14642,7 @@ class VisualNavigatorPlugin extends Plugin {
     vnClearMobileCloseControls(this);
     this.nativeAttachmentModal?.close();
     this.nativeEditorModal?.close();
+    this.webViewerModal?.close();
     this.layoutGuardDisposed = true;
     if (this.layoutRepairTimer !== null) clearTimeout(this.layoutRepairTimer);
     this.restoreWorkspaceWidths();
@@ -14689,6 +14767,23 @@ class VisualNavigatorPlugin extends Plugin {
     for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE)) {
       leaf.view?.updateActiveNoteCardHighlight?.();
     }
+  }
+
+  openWebViewerDialog() {
+    if (this.webViewerModal) return;
+    if (!this.app.commands?.commands?.['webviewer:open']) {
+      new Notice(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
+      return;
+    }
+    const workspace = this.app.workspace;
+    let origin = workspace.getMostRecentLeaf?.();
+    if (!vnVtnPathInRoot(workspace,origin)) {
+      origin = null;
+      workspace.iterateRootLeaves(leaf => { origin ||= leaf; });
+    }
+    const modal = new VnWebViewerModal(this.app,this,origin);
+    this.webViewerModal = modal;
+    vnOpenModalAtOrigin(modal);
   }
 
   openWeblink(file, info) {
