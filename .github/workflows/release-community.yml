@@ -1,0 +1,37 @@
+name: Publish PKM Suite 1.0.0
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Visual-Notes/pkm-suite' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    env:
+      APPROVED_SOURCE: 929532fab667e1a162e9438b526f3c3a2b42a27f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and verify approved files
+        run: |
+          git merge-base --is-ancestor "$APPROVED_SOURCE" HEAD
+          git checkout --detach "$APPROVED_SOURCE"
+          npm ci
+          npm run build
+          sha256sum --check <<'CHECKSUMS'
+          e42b5b6f94d2ceabdf659eea7bbef1fcd564b4ba611fdab5186a54f00f26e99c  dist/main.js
+          ea95235ac23cf9686bdea600aeea2833ef6aea1e87d2fd5002a404afe13fc277  dist/manifest.json
+          a52e2fcbd7b15524743e1f1081714f760f96ca3e1327bc57cf6906eff94f31ed  dist/styles.css
+          CHECKSUMS
+      - name: Upload and publish the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view 1.0.0 --repo "$GITHUB_REPOSITORY" --json targetCommitish,isDraft,isPrerelease |
+            jq -e --arg approved "$APPROVED_SOURCE" '.isDraft and (.isPrerelease | not) and .targetCommitish == $approved'
+          gh release upload 1.0.0 dist/main.js dist/manifest.json dist/styles.css --repo "$GITHUB_REPOSITORY"
+          gh release view 1.0.0 --repo "$GITHUB_REPOSITORY" --json assets |
+            jq -e '([.assets[] | select(.state == "uploaded") | .name] | sort) == ["main.js","manifest.json","styles.css"]'
+          gh release edit 1.0.0 --repo "$GITHUB_REPOSITORY" --draft=false --latest
