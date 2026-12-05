@@ -4772,17 +4772,23 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
     // files and mixed/multiple drops retain their previous insertion format.
     // The existing grid drop handler handles images dropped INSIDE a grid.
     let insertedMarkdown=markdown.join('\n\n');
-    if (files.length===1 && LMS_GRID_EXTERNAL_IMAGE_EXT.test(files[0].name) &&
-        lmsGridImageSource(markdown[0])) {
+    const createsGrid=files.length===1 && LMS_GRID_EXTERNAL_IMAGE_EXT.test(files[0].name) &&
+      Boolean(lmsGridImageSource(markdown[0]));
+    if (createsGrid) {
       const cols=Math.max(1,Math.min(8,
         Math.round(Number(lmsPluginSettings?.gridColumns) || DEFAULT_GRID_COLUMNS)));
       insertedMarkdown=lmsGridMarkdown([markdown[0]],cols);
     }
     const change=changeFor(cm.state.doc,insertedMarkdown);
     if (!change) throw new Error(uiText("ui.insertion-position-no-longer-available"));
+    let anchor=change.lmsExternalBlock ? change.from+change.insert.length : lmsFileDropCaret(cm.state.doc,change);
+    if (createsGrid) {
+      const beforeNextBlock=change.lmsExternalBlock && change.insert.endsWith('\n\n');
+      anchor=change.from+change.insert.length+(beforeNextBlock?0:1);
+      change.insert+=beforeNextBlock?'\n\n':'\n';
+    }
     cm.dispatch({changes:{from:change.from,to:change.to,insert:change.insert},
-      selection:{anchor:change.lmsExternalBlock
-        ? change.from+change.insert.length : lmsFileDropCaret(cm.state.doc,change)},
+      selection:{anchor},
       scrollIntoView:false,userEvent:'input.lms-file-drop'});
     committed=true;
     return files.length;
@@ -10913,6 +10919,66 @@ function lmsMayNormalizeTransaction(tr) {
     ['input','delete','move'].some(event=>tr.isUserEvent(event));
 }
 
+// Limit cleanup to edited headings and use Obsidian's parser so examples,
+// comments and frontmatter retain literal Markdown markers.
+function lmsNormalizeHeadingBold(tr) {
+  if (!lmsMayNormalizeTransaction(tr)) return tr;
+  const { newDoc: doc } = tr;
+  const candidates = new Map();
+  tr.changes.iterChangedRanges((_fromA, _toA, from, to) => {
+    const first = doc.lineAt(from).number;
+    const endLine = doc.lineAt(to);
+    const last = endLine.number - Number(to > from && endLine.from === to);
+    const underline = /^ {0,3}(?:=+|-+)[ \t]*$/.test(doc.line(first).text);
+    for (let n = Math.max(1, first - Number(underline)); n <= last; n++) {
+      const line = doc.line(n);
+      const delimiters = /(?<![\\*])\*{2,3}(?!\*)/.test(line.text) &&
+        /\S(\*{2,3})(?:[ \t]+#+)?[ \t]*$/.exec(line.text);
+      if (delimiters) candidates.set(n, { line, end: line.from + delimiters.index + 1 });
+    }
+  });
+  if (!candidates.size) return tr;
+
+  let upto = 0;
+  for (const { line } of candidates.values()) {
+    // Setext headings are identified by the following line.
+    upto = Math.max(upto, doc.line(Math.min(doc.lines, line.number + 1)).to);
+  }
+  const tree = ensureSyntaxTree(tr.state, upto, 50);
+  if (!tree) return tr;
+  const changes = [];
+  for (const { line, end } of candidates.values()) {
+    let headerEnd = line.from;
+    let opening = null;
+    let closing = null;
+    tree.iterate({
+      from: line.from,
+      to: line.to,
+      enter(node) {
+        const tags = node.name.split('_');
+        if (tags.includes('formatting-header') && !opening) headerEnd = node.to;
+        if (!tags.includes('header') || !tags.includes('formatting-strong')) return;
+        if (tags.includes('formatting-strong-end')) {
+          if (opening && !closing) closing = { from: node.from, to: node.to };
+        } else if (!opening) {
+          opening = { from: node.from, to: node.to };
+        }
+      }
+    });
+    if (!opening || closing?.from !== end ||
+        doc.sliceString(headerEnd, opening.from).trim()) continue;
+    const marker = doc.sliceString(opening.from, opening.to);
+    if (!/^\*{2,3}$/.test(marker) || doc.sliceString(closing.from, closing.to) !== marker) continue;
+    // Unwrapping should never make literal trailing hashes into an ATX closing marker.
+    if (marker.length === 2 && headerEnd > line.from &&
+        /(?:^|[ \t])#+$/.test(doc.sliceString(opening.to, closing.from))) continue;
+    changes.push({ from: opening.from, to: opening.from + 2 }, { from: closing.to - 2, to: closing.to });
+  }
+  if (!changes.length) return tr;
+  changes.sort((a, b) => a.from - b.from);
+  return [tr, { changes, sequential: true }];
+}
+
 // Native table cells inherit editor extensions while their host is still
 // detached from the table. Recognize that host before creating note gutters;
 // screen coordinates and the active editor cannot identify an inline surface.
@@ -10932,6 +10998,7 @@ const editorExtension = [
   Prec.highest(EditorState.transactionFilter.of(lmsRenderedMediaTransaction)),
   Prec.highest(EditorState.transactionFilter.of(lmsHeadingBackspaceTransaction)),
   Prec.highest(EditorState.transactionFilter.of(lmsRetainDashRuleSeparator)),
+  EditorState.transactionFilter.of(lmsNormalizeHeadingBold),
   lmsRequiredOuterSeparatorField,
   // Erlaubt mehrere voneinander getrennte Auswahlbereiche. Das ist die
   // technische Voraussetzung für Command-Klick auf mehrere einzelne Zeilen.
@@ -11395,6 +11462,24 @@ const editorExtension = [
     return isCalloutTrailingEmptyLine(this.view, markdownBlockRange(this.view, line.number));
   }
 
+  continueAfterImageGrid(text) {
+    const { doc, selection } = this.view.state;
+    const separator = doc.lineAt(selection.main.head);
+    const grid = calloutLineInfo(this.view, separator.number - 1);
+    if (grid?.type !== "LMS-GRID" || grid.last !== separator.number - 1 || this.view.state.readOnly || selection.ranges.length !== 1) return false;
+    const next = separator.number < doc.lines ? doc.line(separator.number + 1) : null;
+    const from = next?.from ?? doc.length;
+    const prefix = next ? "" : "\n";
+    const suffix = next?.text.trim() ? "\n\n" : "";
+    const insert = prefix + text + suffix;
+    this.dispatchSelection({
+      changes: insert ? { from, insert } : undefined,
+      selection: { anchor: from + prefix.length + text.length },
+      scrollIntoView: true,
+      userEvent: text ? "input.type" : "select.lms-grid-end"
+    });
+    return true;
+  }
   handleHeadingBackspace(event) {
     if (this.marginSelectionActive || event.isComposing) return false;
     const plan = lmsHeadingBackspacePlan(this.view.state);
@@ -11424,6 +11509,11 @@ const editorExtension = [
       return;
     }
     if (!this.onProtectedCalloutSeparator()) return;
+    if (event.cancelable && !event.isComposing && (event.inputType === "insertText" && typeof event.data === "string" || event.inputType === "insertParagraph" || event.inputType === "insertLineBreak") && this.continueAfterImageGrid(event.data ?? "")) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     // Block keyboard entry, paste and composition at the structural separator.
     // Explicitly inserted normal paragraphs must live AFTER this line.
     if (/^(?:insert|delete)/.test(String(event.inputType || ''))) {
@@ -11548,6 +11638,16 @@ const editorExtension = [
     if (this.onProtectedCalloutSeparator()) {
       const isPrintable = event.key.length === 1 &&
         !event.metaKey && !event.ctrlKey && !event.altKey;
+      if (!event.isComposing && event.key === "Enter" && !event.metaKey && !event.ctrlKey && !event.altKey && this.continueAfterImageGrid("")) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (isPrintable) {
+        const { doc, selection } = this.view.state;
+        const previous = doc.lineAt(selection.main.head).number - 1;
+        if (calloutLineInfo(this.view, previous)?.type === "LMS-GRID") return;
+      }
       const isPasteShortcut = (event.metaKey || event.ctrlKey) &&
         event.key.toLowerCase() === 'v';
       if (isPrintable || isPasteShortcut || event.key === 'Enter' ||

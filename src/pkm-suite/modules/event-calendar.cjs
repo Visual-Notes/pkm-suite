@@ -1,6 +1,7 @@
 /* Event Calendar 0.1.25-test; includes FullCalendar 7.1.3, MIT license at vendor/LICENSE.md */
 const {mobileFormViewport,startMobileForm}=require('../mobile-note-form.cjs');
 const {translate}=require('../localization.cjs');
+const {assertOrdinaryFileTarget}=require('../attachment-location.cjs');
 /*!
 FullCalendar (Vanilla JS) v7.1.3
 Docs & License: https://fullcalendar.io
@@ -21299,6 +21300,12 @@ const LEGACY_DESCRIPTION_END='<!-- termin-kalender:beschreibung:ende -->';
 const DATE=/^(\d{4})-(\d{2})-(\d{2})$/;
 const DATETIME=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 const pad=n=>String(n).padStart(2,'0');
+const EVENT_COLORS=['blue','green','yellow','pink','purple'];
+function eventColor(value){return EVENT_COLORS.includes(value)?value:'';}
+function monthEventColor(value){
+  const hex=typeof value==='string'?value.trim():'';
+  return /^#[0-9a-f]{6}$/i.test(hex)?hex.toLowerCase():'';
+}
 
 function localDate(value) {
   const d=String(value??'').match(DATE);
@@ -21346,9 +21353,11 @@ function frontMatterToEvent(file, frontmatter) {
     const endDate=allDay?localDate(end):localDateTime(end);
     if(allDay?endDate<startDate:endDate<=startDate) return null;
     const calendarId=String(frontmatter.calendar_id??'').trim();
+    const color=eventColor(frontmatter.calendar_color);
     return {id:calendarId?'calendar:'+calendarId:'file:'+file.path,title:typeof frontmatter.title==='string'?frontmatter.title:file.basename,
       start, end:allDay?addDays(end,1):end, allDay,
-      extendedProps:{path:file.path, calendarId,storedEnd:end}};
+      className:color?`tk-event-color-${color}`:'',
+      extendedProps:{path:file.path, calendarId,storedEnd:end,color}};
   } catch {return null;}
 }
 function fromCalendarEvent(event) {
@@ -21371,7 +21380,9 @@ function markdownNote(event,id) {
     endDate:event.end.slice(0,10),endTime:event.all_day?'':event.end.slice(11),allDay:event.all_day,
     description:event.description
   });
-  return `---\ncalendar: event\ncalendar_id: ${quote(id)}\ntitle: ${quote(data.title)}\nstart: ${quote(data.start)}\nend: ${quote(data.end)}\nall_day: ${data.all_day}\n---\n\n${data.description.trim()}${data.description.trim()?'\n':''}`;
+  const color=eventColor(event.color);
+  const colorProperty=color?`calendar_color: ${quote(color)}\n`:'';
+  return `---\ncalendar: event\ncalendar_id: ${quote(id)}\ntitle: ${quote(data.title)}\nstart: ${quote(data.start)}\nend: ${quote(data.end)}\nall_day: ${data.all_day}\n${colorProperty}---\n\n${data.description.trim()}${data.description.trim()?'\n':''}`;
 }
 // A term note's entire Markdown body is its editable description.
 // Legacy HTML comment delimiters from <= 0.1.2 are invisible metadata and
@@ -21429,7 +21440,7 @@ function isMobileCalendar(){return Platform?.isMobile === true || (typeof docume
 
 
 const VIEW_TYPE='event-calendar-view';
-const DEFAULT_SETTINGS={folder:'Kalender/Termine',initialView:'dayGridMonth',openMode:'modal',modalWidthMode:'auto',modalWidth:96,modalHeight:90};
+const DEFAULT_SETTINGS={folder:'Kalender/Termine',initialView:'dayGridMonth',openMode:'modal',modalWidthMode:'auto',modalWidth:96,modalHeight:90,monthEventColor:''};
 const VIEWS={dayGridMonth:'Monat',timeGridWeek:'Woche',timeGridDay:'Tag'};
 
 function folderPath(settings){
@@ -21524,6 +21535,7 @@ class EventModal extends Modal {
     this.modalEl.style.setProperty('width',mobile?'100%':'min(800px, calc(100vw - 32px))','important');
     this.modalEl.style.setProperty('max-width',mobile?'100%':'calc(100vw - 32px)','important');
     const root=this.contentEl;root.empty();root.addClass('tk-event-modal');
+    if(!mobile)root.classList.add('tk-event-desktop');
     const heading=create('h2','',root,this.file?t('calendar.editEvent'):t('calendar.newEvent'));
     if(mobile){
       this.mobileHeader=create('div','tk-event-mobile-header',this.modalEl);root.before(this.mobileHeader);
@@ -21541,20 +21553,52 @@ class EventModal extends Modal {
         this.originalDescription=getDescription(md);
         this.fields={title:ev.title,startDate:ev.start.slice(0,10),startTime:ev.allDay?'09:00':ev.start.slice(11,16),
           endDate:ev.extendedProps.storedEnd.slice(0,10),endTime:ev.allDay?'10:00':ev.extendedProps.storedEnd.slice(11,16),
-          allDay:ev.allDay,description:getDescription(md)};
+          allDay:ev.allDay,description:getDescription(md),color:ev.extendedProps.color};
       }catch(e){new Notice(t('calendar.readFailed',{error:this.plugin.errorText(e)}));this.close();return;}
     }
     const title=makeField(t('calendar.eventTitle'),'text',this.fields.title,t('calendar.eventTitlePlaceholder'));
     if(!mobile)title.input.focus();
-    const row=create('div','tk-form-row',root);
+    const dateGroup=mobile?root:create('div','tk-event-dates',root);
+    const row=create('div','tk-form-row',dateGroup);
     const begin=makeField(t('calendar.startDate'),'date',this.fields.startDate,'',row);
     const finish=makeField(t('calendar.endDate'),'date',this.fields.endDate,'',row);
-    const times=create('div','tk-form-row tk-times',root);
+    const times=create('div','tk-form-row tk-times',dateGroup);
     const startTime=makeField(t('calendar.startTime'),'time',this.fields.startTime,'',times);
     const endTime=makeField(t('calendar.endTime'),'time',this.fields.endTime,'',times);
     const toggleLabel=create('label','tk-checkbox',root);
     const toggle=create('input','',toggleLabel);toggle.type='checkbox';toggle.checked=this.fields.allDay;
     create('span','',toggleLabel,t('calendar.allDay'));
+    const colorName=t('calendar.eventColor');
+    const colors=['',...EVENT_COLORS];
+    let selectedColor=this.fields.color||'';
+    const colorLabelText=color=>t('calendar.eventColor.'+(color||'default'));
+    if(mobile){
+      const label=create('label','tk-field',root);
+      create('span','',label,colorName);
+      const select=create('select','dropdown',label);
+      select.setAttribute('aria-label',colorName);
+      for(const color of colors)create('option','',select,colorLabelText(color)).value=color;
+      select.value=selectedColor;
+      select.addEventListener('change',()=>{selectedColor=select.value;});
+    }else{
+      const group=create('fieldset','tk-event-colors',root);
+      create('legend','',group,colorName);
+      const options=create('div','tk-event-color-options',group);
+      const groupName='tk-event-color-'+makeUuid();
+      options.style.setProperty('--tk-month-event-custom',monthEventColor(this.plugin.settings.monthEventColor));
+      for(const color of colors){
+        const label=create('label','tk-event-color-option',options);
+        const name=colorLabelText(color);
+        label.title=name;
+        const radio=create('input','',label);
+        radio.type='radio';radio.name=groupName;radio.value=color;
+        radio.setAttribute('aria-label',name);
+        radio.checked=selectedColor===color;
+        radio.addEventListener('change',()=>{selectedColor=color;});
+        const swatch=create('span',`tk-event-color-swatch tk-event-color-${color||'default'}`,label);
+        swatch.setAttribute('aria-hidden','true');
+      }
+    }
     const descriptionLabel=create('label','tk-field',root);
     create('span','',descriptionLabel,t('calendar.description'));
     const description=create('textarea','',descriptionLabel);description.rows=mobile?3:7;description.value=this.fields.description;
@@ -21563,9 +21607,31 @@ class EventModal extends Modal {
     const attachRow=create('div','tk-attach-row',root);
     const attach=create('button','',attachRow,t('calendar.attach'));attach.type='button';
     const upload=create('input','tk-hidden-file-input',attachRow);upload.type='file';upload.accept='image/*,.pdf,application/pdf';
-    if(!this.file){attach.disabled=true;
-      create('span','tk-attach-hint',attachRow,t('calendar.attachAfterSave'));}
-    else{
+    if(!this.file && !mobile){
+      const list=create('ul','tk-event-attachments',attachRow);
+      upload.multiple=true;
+      attach.addEventListener('click',()=>upload.click());
+      upload.addEventListener('change',()=>{
+        for(const file of upload.files){
+          const asset={file};
+          this.pendingFiles.push(asset);
+          const item=create('li','',list);
+          create('span','',item,file.name);
+          const remove=create('button','',item,t('calendar.removeAttachment'));
+          remove.type='button';
+          remove.setAttribute('aria-label',t('calendar.removeNamedAttachment',{name:file.name}));
+          remove.addEventListener('click',()=>{
+            this.pendingFiles=this.pendingFiles.filter(pending=>pending!==asset);
+            item.remove();
+            attach.focus();
+          });
+        }
+        upload.value='';
+      });
+    }else if(!this.file){
+      attach.disabled=true;
+      create('span','tk-attach-hint',attachRow,t('calendar.attachAfterSave'));
+    }else{
       attach.addEventListener('click',()=>upload.click());
       upload.addEventListener('change',async()=>{
         const selected=upload.files?.[0];if(!selected)return;
@@ -21585,6 +21651,11 @@ class EventModal extends Modal {
     }
     const status=create('div','tk-form-status',root);
     const actions=create('div','tk-form-actions',root);
+    if(this.file){
+      const del=create('button','mod-warning tk-delete-event',actions,t('calendar.delete'));
+      del.type='button';
+      del.addEventListener('click',()=>this.plugin.confirmDelete(this.file,()=>this.close()));
+    }
     const cancel=create('button','',actions,t('calendar.cancel'));cancel.type='button';cancel.addEventListener('click',()=>this.close());
     const save=create('button','mod-cta tk-save-button',actions,t('calendar.save'));save.type='button';
     if(mobile){
@@ -21619,24 +21690,24 @@ class EventModal extends Modal {
       catch(error){status.textContent=this.plugin.errorText(error);return;}
       save.disabled=true;status.textContent=t('calendar.saving');
       try {
-        // Files remain staged until Save: cancelling the dialog creates no orphaned assets.
-        const imported=[];
-        try {
-          for(const asset of this.pendingFiles){
-            if(!description.value.includes(`![[${asset.path}]]`))continue;
-            if(this.app.vault.getAbstractFileByPath(asset.path))throw calendarError('calendar.error.attachmentExists',{path:asset.path});
-            const file=await this.app.vault.createBinary(asset.path,await asset.file.arrayBuffer());
-            imported.push(file);
+        if(this.file){
+          const imported=[];
+          try{
+            for(const asset of this.pendingFiles){
+              if(!input.description.includes(`![[${asset.path}]]`))continue;
+              imported.push(await this.plugin.writeAttachment(asset.file,asset.path));
+            }
+            if(selectedColor!==(this.fields.color||'')){
+              input.color=selectedColor;
+              input.originalColor=this.fields.color;
+            }
+            await this.plugin.editEvent(this.file,{...input,originalDescription:this.originalDescription});
+          }catch(error){
+            await this.plugin.rollbackAttachments(imported);
+            throw error;
           }
-          if(this.file)await this.plugin.editEvent(this.file,{...input,originalDescription:this.originalDescription});
-          else await this.plugin.createEvent(input);
-        }catch(error){
-          for(const file of imported){
-            try{await this.app.vault.trash(file,false);}
-            catch(cleanupError){console.error('[Event Calendar] Anhang-Rücknahme fehlgeschlagen:',file.path,cleanupError);
-              new Notice(t('calendar.attachmentCleanup',{path:file.path}),10000);}
-          }
-          throw error;
+        }else{
+          await this.plugin.createEvent({...input,color:selectedColor},this.pendingFiles.map(asset=>asset.file));
         }
         this.close();this.plugin.refreshViews();this.plugin.noteModal?.reload();
       } catch(e){status.textContent=this.plugin.errorText(e);new Notice(t('calendar.saveFailed',{error:this.plugin.errorText(e)}));}
@@ -21857,6 +21928,7 @@ class CalendarPanel {
     const gutter=create('div','tk-month-week-gutter',mainHost);
     const calendarHost=create('div','tk-calendar',mainHost);
     this.mainHost=mainHost;this.gutterHost=gutter;this.calendarHost=calendarHost;
+    this.applyMonthEventColor();
     this.scheduleWeekGutter=()=>{
       if(this.weekGutterFrame!==null)return;
       this.weekGutterFrame=requestAnimationFrame(()=>{
@@ -22153,8 +22225,12 @@ class CalendarPanel {
     if(this.timer)window.clearTimeout(this.timer);
     this.timer=window.setTimeout(()=>{this.timer=null;void this.reloadEvents();},270);
   }
+  applyMonthEventColor(){
+    this.calendarHost?.style.setProperty('--tk-month-event-custom',monthEventColor(this.plugin.settings.monthEventColor));
+  }
   async reloadEvents(){
     if(!this.calendar)return;
+    this.applyMonthEventColor();
     const gen=++this.epoch;
     try {
       const events=await this.plugin.readEvents();
@@ -22175,6 +22251,7 @@ class CalendarPanel {
             old.setDates(record.start,record.end,{allDay:record.allDay});
           }
           if(old.title!==record.title)old.setProp('title',record.title);
+          if((old.className||'')!==(record.className||''))old.setProp('className',record.className||'');
           for(const [key,value] of Object.entries(record.extendedProps)){
             if(old.extendedProps[key]!==value)old.setExtendedProp(key,value);
           }
@@ -22329,6 +22406,24 @@ class CalendarModal extends Modal {
   scheduleReload(){this.panel?.scheduleReload();}
 }
 
+// The native color input expects a six-digit sRGB value. In a dark theme
+// its color is the base hue, which the calendar blends into the background.
+function monthEventPickerDefault(input){
+  const doc=input.ownerDocument;
+  const style=doc.defaultView.getComputedStyle(input);
+  const accent=style.getPropertyValue('--interactive-accent').trim()||'#268cff';
+  const background=style.getPropertyValue('--background-primary').trim()||'#fff';
+  const canvas=doc.createElement('canvas');
+  canvas.width=canvas.height=1;
+  const context=canvas.getContext('2d');
+  if(!context)return '#e5f3ff';
+  context.fillStyle=doc.body.classList.contains('theme-dark')
+    ?accent:`color-mix(in srgb, ${accent} 12%, ${background})`;
+  context.fillRect(0,0,1,1);
+  const [red,green,blue]=context.getImageData(0,0,1,1).data;
+  return '#'+[red,green,blue].map(channel=>channel.toString(16).padStart(2,'0')).join('');
+}
+
 class CalendarSettings extends PluginSettingTab {
   constructor(app,plugin){super(app,plugin);this.plugin=plugin;}
   display(){
@@ -22378,6 +22473,63 @@ class CalendarSettings extends PluginSettingTab {
           .onChange(async value=>{this.plugin.settings.modalHeight=value;await this.plugin.saveSettings();this.plugin.applyModalSize();}));
     }
     }
+    const currentColor=()=>monthEventColor(this.plugin.settings.monthEventColor);
+    let field,picker,reset;
+    const syncColorControls=()=>{
+      const color=currentColor();
+      field.setValue(color);
+      picker.setValue(color||monthEventPickerDefault(picker.colorPickerEl));
+      reset.setDisabled(!color);
+    };
+    const saveColor=async raw=>{
+      const color=monthEventColor(raw);
+      const previous=this.plugin.settings.monthEventColor;
+      if(raw&&!color){
+        new Notice(t('calendar.invalidMonthEventColor'));
+        syncColorControls();
+        return;
+      }
+      if(color===currentColor()){syncColorControls();return;}
+      field.setDisabled(true);
+      picker.setDisabled(true);
+      reset.setDisabled(true);
+      this.plugin.settings.monthEventColor=color;
+      try{
+        await this.plugin.saveSettings();
+        this.plugin.refreshViews();
+      }catch(error){
+        this.plugin.settings.monthEventColor=previous;
+        new Notice(t('calendar.monthEventColorSaveFailed',{error:this.plugin.errorText(error)}));
+      }finally{
+        field.setDisabled(false);
+        picker.setDisabled(false);
+        syncColorControls();
+      }
+    };
+    new Setting(this.containerEl).setName(t('calendar.monthEventColor'))
+      .setDesc(t('calendar.monthEventColorHelp'))
+      .addText(component=>{
+        field=component.setPlaceholder(t('calendar.monthEventColorAutomatic'));
+        field.inputEl.setAttribute('aria-label',t('calendar.monthEventColor'));
+        field.inputEl.size=12;
+        field.inputEl.spellcheck=false;
+        field.inputEl.addEventListener('keydown',event=>{
+          if(event.key==='Enter'){event.preventDefault();field.inputEl.blur();}
+        });
+        field.inputEl.addEventListener('change',()=>void saveColor(field.getValue().trim()));
+      })
+      .addColorPicker(component=>{
+        picker=component;
+        picker.colorPickerEl.setAttribute('aria-label',t('calendar.monthEventColorPicker'));
+        // Commit once the native picker confirms the color.
+        picker.colorPickerEl.addEventListener('change',()=>void saveColor(picker.getValue()));
+      })
+      .addExtraButton(component=>{
+        const label=t('calendar.monthEventColorReset');
+        reset=component.setIcon('rotate-ccw').setTooltip(label).onClick(()=>saveColor(''));
+        reset.extraSettingsEl.setAttribute('aria-label',label);
+      });
+    syncColorControls();
     new Setting(this.containerEl).setName(t('calendar.storage'))
       .setDesc(t('calendar.storageHelp'));
   }
@@ -22468,7 +22620,8 @@ class EventCalendarPlugin extends Plugin {
   async collectCalendarSnapshot(){
     if(this.calendarStopped)throw calendarError('calendar.error.calendarClosed');
     const folder=folderPath(this.settings),vault=this.app.vault;
-    const files=vault.getMarkdownFiles().filter(f=>dateWithinFolder(f.path,folder));
+    const files=vault.getMarkdownFiles().filter(f=>
+      dateWithinFolder(f.path,folder)&&!this.pendingEventPaths?.has(f.path));
     const records=[],failed=[];
     for(let i=0;i<files.length;i+=20){
       const part=await Promise.all(files.slice(i,i+20).map(async file=>{
@@ -22519,14 +22672,28 @@ class EventCalendarPlugin extends Plugin {
   }
   uniqueEventPath(folder,base,excludePath=null){
     let filename=base, path=`${folder}/${filename}.md`,index=2;
-    while(path!==excludePath && this.app.vault.getAbstractFileByPath(path)){
+    while(path!==excludePath && (this.app.vault.getAbstractFileByPath(path)||this.pendingEventPaths?.has(path))){
       filename=`${base} (${index++})`;
       path=`${folder}/${filename}.md`;
       if(index>10000)throw calendarError('calendar.error.filename');
     }
     return path;
   }
-  async createEvent(input){
+  async writeAttachment(file,path){
+    const bytes=await file.arrayBuffer();
+    if(this.app.vault.getAbstractFileByPath(path))throw calendarError('calendar.error.attachmentExists',{path});
+    return this.app.vault.createBinary(path,bytes);
+  }
+  async rollbackAttachments(files){
+    for(const file of files){
+      try{await this.app.vault.trash(file,false);}
+      catch(error){
+        console.error('[Event Calendar] Anhang-Rücknahme fehlgeschlagen:',file.path,error);
+        new Notice(this.text('calendar.attachmentCleanup',{path:file.path}),10000);
+      }
+    }
+  }
+  async createEvent(input,attachments=[]){
     const snapshot=await this.readCalendarSnapshot();
     if(this.calendarStopped||snapshot.failed.length)throw calendarError('calendar.error.folderCheck');
     const knownIds=snapshot.identities;
@@ -22542,11 +22709,49 @@ class EventCalendarPlugin extends Plugin {
       endDate:input.end.slice(0,10),endTime:input.all_day?'':input.end.slice(11),allDay:input.all_day,
       description:input.description
     });
+    assertOrdinaryFileTarget(this.app,folderPath(this.settings));
     const folder=await this.ensureFolder();
     // Titles are display metadata and must never be required to be unique.
     // Only physical Markdown paths are unique. Preserve the user-facing title.
     const path=this.uniqueEventPath(folder,safeName(data.title));
-    const file=await this.app.vault.create(path,markdownNote(data,id));
+    assertOrdinaryFileTarget(this.app,path);
+    const pending=this.pendingEventPaths ||= new Set();
+    pending.add(path);
+    const imported=[];
+    const markdown=markdownNote({...data,color:input.color},id);
+    let file;
+    try{
+      // Obsidian needs the saved TFile to resolve note-relative attachment folders.
+      file=await this.app.vault.create(path,markdown);
+      if(attachments.length){
+        const links=[];
+        for(const attachment of attachments){
+          const target=await this.app.fileManager.getAvailablePathForAttachment(attachment.name,file.path);
+          const asset=await this.writeAttachment(attachment,target);
+          imported.push(asset);
+          links.push('!'+this.app.fileManager.generateMarkdownLink(asset,file.path));
+        }
+        await this.app.vault.process(file,current=>{
+          if(current!==markdown)throw calendarError('calendar.error.concurrentEdit');
+          const description=[data.description.trimEnd(),...links].filter(Boolean).join('\n\n');
+          return updateDescription(current,description);
+        });
+      }
+    }catch(error){
+      await this.rollbackAttachments(imported);
+      if(file){
+        try{
+          if(this.app.vault.getAbstractFileByPath(path)===file && await this.app.vault.read(file)===markdown)
+            await this.app.vault.trash(file,false);
+        }catch(cleanupError){
+          new Notice(this.text('calendar.attachmentCleanup',{path}),10000);
+          console.error('[Event Calendar] Termin-Rücknahme fehlgeschlagen:',path,cleanupError);
+        }
+      }
+      throw error;
+    }finally{
+      pending.delete(path);
+    }
     new Notice(this.text('calendar.created',{title:data.title}));
     this.refreshViews();return file;
   }
@@ -22575,7 +22780,14 @@ class EventCalendarPlugin extends Plugin {
     const target=(data.title===previous.title)?file.path:this.uniqueEventPath(folder,basename,file.path);
     await this.app.fileManager.processFrontMatter(file,fm=>{
       if(fm.calendar!=='event')throw calendarError('calendar.error.invalidNote');
+      if(input.originalColor!==undefined && eventColor(fm.calendar_color)!==input.originalColor)
+        throw calendarError('calendar.error.concurrentEdit');
       fm.title=data.title;fm.start=data.start;fm.end=data.end;fm.all_day=data.all_day;
+      if(input.color!==undefined){
+        const color=eventColor(input.color);
+        if(color)fm.calendar_color=color;
+        else delete fm.calendar_color;
+      }
     });
     // Description is the whole editable Markdown body. Detect concurrent changes
     // rather than overwriting user edits made while the dialog was open.
@@ -22590,20 +22802,18 @@ class EventCalendarPlugin extends Plugin {
     if(target!==file.path)await this.app.fileManager.renameFile(file,target);
     new Notice(this.text('calendar.saved',{title:data.title}));
   }
-  confirmDelete(file){
-    const t=this.text.bind(this);
-    const modal=new Modal(this.app);modal.contentEl.empty();
-    create('h2','',modal.contentEl,t('calendar.deleteTitle'));
-    create('p','',modal.contentEl,t('calendar.deleteConfirm',{title:file.basename}));
-    const actions=create('div','tk-form-actions',modal.contentEl);
-    const cancel=create('button','',actions,t('calendar.cancel'));cancel.addEventListener('click',()=>modal.close());
-    const del=create('button','mod-warning',actions,t('calendar.trash'));
-    del.addEventListener('click',async()=>{
-      del.disabled=true;
-      try{await this.app.vault.trash(file,false);modal.close();this.refreshViews();new Notice(t('calendar.trashed'));}
-      catch(e){new Notice(t('calendar.deleteFailed',{error:this.errorText(e)}));del.disabled=false;}
-    });
-    modal.open();
+  confirmDelete(file,onDeleted){
+    const path=file.path;
+    try{
+      this.suiteTrashEvent(path,result=>{
+        if(!result.deleted.includes(path))return;
+        onDeleted?.();
+        if(this.noteModal?.file===file)this.noteModal.close();
+        this.refreshViews();
+      });
+    }catch(error){
+      new Notice(this.text('calendar.deleteFailed',{error:this.errorText(error)}));
+    }
   }
 }
 

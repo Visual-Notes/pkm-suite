@@ -379,16 +379,19 @@ button.vn-vtn-section-info-close:where(:hover,:active,:focus-visible) {
 :is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button, :where(body:not(.is-mobile)) .ec-calendar-modal .tk-window-controls button.tk-button):hover:not(:disabled) { background: var(--background-modifier-hover); color: var(--text-normal); }
 :is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button, :where(body:not(.is-mobile)) .ec-calendar-modal .tk-window-controls button.tk-button):focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
 :is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button, :where(body:not(.is-mobile)) .ec-calendar-modal .tk-window-controls button.tk-button) svg { width: 23px; height: 23px; stroke-width: 1.75; }
-.vtn-root button.vtn-open-collections {
+.vtn-root .vtn-title-row > .vtn-title-buttons > button.vtn-open-collections {
+  min-width: var(--pkm-window-button-size, 42px);
+  margin-inline-end: auto;
+}
+.vtn-root .vtn-title-row > .vtn-title-buttons > button.vtn-open-collections.has-label {
   width: auto;
-  min-width: 42px;
   flex-shrink: 1;
   gap: 6px;
-  margin-inline-end: auto;
   font-size: var(--font-ui-small);
 }
 .vtn-open-collections-icon { display: inline-flex; flex-shrink: 0; }
 .vtn-open-collections-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtn-open-collections-label[hidden] { display: none; }
 .vtn-new-folder-location { color: var(--text-muted); overflow-wrap: anywhere; }
 .vtn-new-folder-form { display: flex; flex-direction: column; gap: 10px; }
 .vtn-new-note-name-field { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }

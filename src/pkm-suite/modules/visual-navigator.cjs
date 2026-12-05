@@ -1,6 +1,6 @@
 'use strict';
 const { menuBounds } = require('../menu-bounds.cjs');
-const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentFolder: folderCleanupTargetFolder } = require('../attachment-location.cjs');
+const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentFolder: folderCleanupTargetFolder, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
@@ -4339,7 +4339,7 @@ function vnBatchNoteTrashLinkedAssets(app,file,raw){
   return files;
 }
 
-async function vnPrepareNotesTrash(app,paths,allFiles=false){
+async function vnPrepareNotesTrash(app,paths,allFiles=false,localTrash=false){
   if(!Array.isArray(paths)||!paths.length)throw new Error(uiText("ui.please-select-notes-first"));
   const entries=[], candidates=new Map(), retained=new Map();
   const attachmentPreference=app.vault.getConfig?.('attachmentFolderPath');
@@ -4355,9 +4355,13 @@ async function vnPrepareNotesTrash(app,paths,allFiles=false){
     const folder=attachmentFolderOrNull(app,path);
     for(const asset of vnBatchNoteTrashLinkedAssets(app,file,raw).values()){
       if(selected.has(asset.path))continue;
-      if(!VN_NOTE_TRASH_ATTACHMENT_EXTENSIONS.has(asset.extension.toLowerCase()))continue;
+      const extension=asset.extension.toLowerCase();
+      const attachment=localTrash
+        ? !['md','canvas','base'].includes(extension)
+        : VN_NOTE_TRASH_ATTACHMENT_EXTENSIONS.has(extension);
+      if(!attachment)continue;
       const parent=asset.path.slice(0,Math.max(0,asset.path.lastIndexOf('/')));
-      if(folder!==null && (parent===folder || (folder && parent.startsWith(folder+'/')))){
+      if(localTrash || (folder!==null && (parent===folder || (folder && parent.startsWith(folder+'/'))))){
         const candidate=candidates.get(asset.path) || {path:asset.path,file:asset,stamp:vnNoteTrashFileStamp(asset),owners:[]};
         candidate.owners.push(file);
         candidates.set(asset.path,candidate);
@@ -4375,7 +4379,7 @@ async function vnPrepareNotesTrash(app,paths,allFiles=false){
   }
   // Delete selected notes before any directly selected files or discovered attachments.
   entries.sort((a,b)=>Number(a.raw===undefined)-Number(b.raw===undefined));
-  return {entries,assets,retained,allFiles,signature:audit.signature,deletionMode:nativeDeletion(app).mode,
+  return {entries,assets,retained,allFiles,localTrash,signature:audit.signature,deletionMode:nativeDeletion(app).mode,
     attachmentPreference,warning:audit.reason};
 }
 
@@ -4391,6 +4395,7 @@ async function vnAssertTrashEntry(app,entry,noteChangedKey){
 
 async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
   const result={deleted:[],assets:[],retained:[],errors:[],warnings:[]};
+  let moveToTrash=file=>plan.localTrash ? app.vault.trash(file,false) : deleteUserFile(app,file,plan.deletionMode);
   const retained=new Map(plan?.retained);
   const pending=new Map(plan?.assets?.map(asset=>[asset.path,asset]));
   try{
@@ -4398,6 +4403,19 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
     if(!plan?.entries?.length)throw new Error(uiText(plan?.allFiles ? "bases.noConfirmedFiles" : "ui.no-confirmed-note-selection"));
     for(const entry of plan.entries){
       await vnAssertTrashEntry(app,entry,"ui.note-changed-since-preview");
+    }
+    if(plan.localTrash){
+      const guard=protectionFor(app);
+      if(guard)moveToTrash=await guard.authorizeLocalTrash([
+        ...plan.entries.map(entry=>entry.file),...plan.assets.map(asset=>asset.file)
+      ]);
+      await assertCurrent();
+      const fresh=await vnPrepareNotesTrash(app,plan.entries.map(entry=>entry.path),plan.allFiles,true);
+      if(fresh.retained.size || fresh.warning || fresh.signature!==plan.signature ||
+         fresh.entries.some((entry,index)=>entry.file!==plan.entries[index].file||entry.raw!==plan.entries[index].raw) ||
+         fresh.assets.length!==plan.assets.length ||
+         fresh.assets.some(asset=>pending.get(asset.path)?.stamp!==asset.stamp || pending.get(asset.path)?.file!==asset.file))
+        throw Error(uiText("calendar.deleteAttachmentsChanged"));
     }
     // Check that at least one original owner still resolves to this file.
     // The same Markdown can resolve differently after a vault rename/import.
@@ -4418,7 +4436,7 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
     for(const entry of plan.entries){
       await assertCurrent();
       await vnAssertTrashEntry(app,entry,"ui.note-changed-during-deletion-2");
-      await deleteUserFile(app,entry.file,plan.deletionMode);
+      await moveToTrash(entry.file);
       if(app.vault.getAbstractFileByPath(entry.path))
         throw new Error(uiText("ui.obsidian-couldn-t-delete-the-file-or-folder")+': '+entry.path);
       result.deleted.push(entry.path);
@@ -4449,7 +4467,7 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
           retained.set(asset.path,uiText("ui.file-or-reference-changed-since-checking"));
         }else{
           try{
-            await deleteUserFile(app,current,plan.deletionMode);
+            await moveToTrash(current);
             if(app.vault.getAbstractFileByPath(asset.path))
               throw new Error(uiText("ui.obsidian-couldn-t-delete-the-file-or-folder"));
             result.assets.push(asset.path);
@@ -4471,9 +4489,13 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
   return result;
 }
 class VnNotesTrashModal extends Modal{
-  constructor(app,plugin,paths,onResult,allFiles=false){
+  constructor(app,plugin,paths,onResult,allFiles=false,{localTrash=false}={}){
     super(app);
-    this.deletion=nativeDeletion(app);this.plugin=plugin;this.paths=[...paths];this.onResult=onResult;this.allFiles=allFiles;this.busy=false;
+    this.localTrash=localTrash;
+    this.deletion=localTrash
+      ? {mode:'local',action:uiText("calendar.trash"),completed:uiText("ui.moved-to-the-obsidian-trash")}
+      : nativeDeletion(app);
+    this.plugin=plugin;this.paths=[...paths];this.onResult=onResult;this.allFiles=allFiles;this.busy=false;
     this.finished=new Promise(resolve=>{this.finish=resolve;});
   }
   close(){if(!this.busy)super.close();}
@@ -4481,8 +4503,11 @@ class VnNotesTrashModal extends Modal{
     this.modalEl.classList.add('ovn-modal','ovn-notes-trash-modal');const root=this.contentEl;
     const single=this.paths.length===1;
     const fileSelection=this.allFiles && this.paths.some(path=>this.app.vault.getFileByPath(path)?.extension.toLowerCase()!=='md');
-    root.append(el('h3','',uiText(fileSelection ? "bases.confirmFileDeletion" : single ? "ui.delete-note" : "ui.delete-selected-notes")));
-    root.append(el('p','',uiText(fileSelection ? "bases.fileDeletionWarning" : "ui.the-notes-are-removed-from-the-entire")+this.deletion.destination));
+    root.append(el('h3','',uiText(this.localTrash ? "calendar.deleteTitle" : fileSelection ? "bases.confirmFileDeletion" : single ? "ui.delete-note" : "ui.delete-selected-notes")));
+    const description=this.localTrash
+      ? uiText("calendar.deleteConfirm",{title:this.app.vault.getFileByPath(this.paths[0])?.basename||this.paths[0]})
+      : uiText(fileSelection ? "bases.fileDeletionWarning" : "ui.the-notes-are-removed-from-the-entire")+this.deletion.destination;
+    root.append(el('p','',description));
     if(single)root.append(el('p','ovn-asset-path',this.paths[0]));
     let includeAttachments;
     const status=el('p','',uiText(fileSelection ? "bases.checkingFiles" : "ui.notes-and-related-annexes-shall-be-checked")),inventory=el('details','ovn-folder-scan-section');inventory.append(el('summary','',fileSelection ? uiText("bases.showSelectedFiles",{count:this.paths.length}) : this.paths.length+uiText("ui.show-selected-notes")));
@@ -4492,7 +4517,7 @@ class VnNotesTrashModal extends Modal{
     const footer=el('div','ovn-modal-actions'),cancel=el('button','',uiText("calendar.cancel")),confirm=el('button','mod-warning',this.deletion.action);confirm.disabled=true;cancel.onclick=()=>this.close();footer.append(cancel,confirm);root.append(footer);
     try{
       await this.plugin.suiteAssertCurrent?.();
-      this.plan=await vnPrepareNotesTrash(this.app,this.paths,this.allFiles);
+      this.plan=await vnPrepareNotesTrash(this.app,this.paths,this.allFiles,this.localTrash);
       this.plan.deletionMode=this.deletion.mode;
       if(!root.isConnected)return;
       const {entries,assets,retained,warning}=this.plan;
@@ -4501,7 +4526,7 @@ class VnNotesTrashModal extends Modal{
         status.textContent=uiText(fileSelection ? "bases.fileDeletionPreview" : "batchTrash.preview",{notes:entries.length,attachments:count,retained:retained.size+assets.length-count});
       };
       if(assets.length){
-        if(single){
+        if(single&&!this.localTrash){
           const option=el('label','ovn-note-trash-attachments');
           includeAttachments=el('input');
           includeAttachments.type='checkbox';
@@ -4519,10 +4544,17 @@ class VnNotesTrashModal extends Modal{
       }
       updateStatus();
       if(warning)footer.before(el('p','ovn-form-error',warning));
+      if(this.localTrash && (retained.size||warning)){
+        const blocked=el('div','ovn-form-error');
+        blocked.append(el('p','',uiText("calendar.deleteAttachmentsBlocked")));
+        for(const [path,reason] of retained)blocked.append(el('div','ovn-asset-path',path+' · '+reason));
+        footer.before(blocked);
+        return;
+      }
       confirm.disabled=false;
     }catch(error){status.textContent=uiText("ui.nothing-deleted-yet")+error.message;}
     confirm.onclick=async()=>{
-      if(this.busy||!this.plan)return;this.busy=true;cancel.disabled=confirm.disabled=true;
+      if(this.busy||!this.plan||confirm.disabled)return;this.busy=true;cancel.disabled=confirm.disabled=true;
       if(includeAttachments)includeAttachments.disabled=true;
       const plan=includeAttachments?.checked===false
         ? {...this.plan, assets:[], retained:new Map([...this.plan.retained,
@@ -6004,6 +6036,7 @@ class NewNoteModal extends Modal {
       // never leave behind an apparently successful but empty note.
       if (this.app.vault.getAbstractFileByPath(path))
         throw new Error(uiText("ui.a-note-with-this-name-already-exists"));
+      assertOrdinaryFileTarget(this.app,path);
       const file = await this.app.vault.create(path, content);
       if (collection && this.plugin.store.addNote(collection.id, file.path)) this.plugin.commit();
       this.close();
@@ -6123,6 +6156,7 @@ class NewWeblinkModal extends NewNoteModal {
     this.createButton.disabled = true;
     this.errorEl.textContent = '';
     try {
+      assertOrdinaryFileTarget(this.app,path);
       const file = await this.app.vault.create(path, `> [!info] Weblink\n> [Webseite öffnen](<${address}>)\n`);
       if (collection && this.plugin.store.addNote(collection.id,file.path)) this.plugin.commit();
       this.close();
@@ -8250,6 +8284,7 @@ class MoveNoteFileModal extends Modal {
     this.selectedPath.textContent=uiText("ui.destination-folder-2", {0: (this.selectedFolder||uiText("ui.root-vault-label"))});
     try {
       const target=physicalNoteMovePath(this.sourcePath,this.selectedFolder);
+      assertOrdinaryFileTarget(this.app,target,this.sourcePath);
       this.destinationEl.textContent=uiText("ui.new-note-path", {0: (target)});
       this.moveButton.disabled=this.moving;
     }catch(error){
@@ -8270,7 +8305,10 @@ class MoveNoteFileModal extends Modal {
       this.errorEl.textContent=uiText("ui.the-destination-folder-is-no-longer-available");return;
     }
     let newPath;
-    try{newPath=physicalNoteMovePath(this.sourcePath,this.selectedFolder);}
+    try{
+      newPath=physicalNoteMovePath(this.sourcePath,this.selectedFolder);
+      assertOrdinaryFileTarget(this.app,newPath,this.sourcePath);
+    }
     catch(error){this.errorEl.textContent=error.message;return;}
     // Do not overwrite an existing file, including on case-insensitive systems.
     const conflict=(targetFolder.children||[]).some(child=>child.name.toLocaleLowerCase()===file.name.toLocaleLowerCase());
@@ -8300,6 +8338,7 @@ class MoveNoteFileModal extends Modal {
     }
     this.moving=true;this.moveButton.disabled=true;this.errorEl.textContent='';
     try{
+      assertOrdinaryFileTarget(this.app,newPath,this.sourcePath);
       await this.app.fileManager.renameFile(file,newPath);
       // Usually the vault rename event updates every VN reference. This
       // idempotent fallback also covers mock/alternate event timing.
@@ -8352,7 +8391,10 @@ async function previewPhysicalNoteMoves(app, sourceEntries, folderPath) {
     if(typeof path!=='string'||unique.has(path))continue;
     unique.add(path);
     const row={sourcePath:path,file:entry.file||null,targetPath:null,status:'ready',reason:''};
-    try { row.targetPath=physicalNoteMovePath(path,folderPath); }
+    try {
+      row.targetPath=physicalNoteMovePath(path,folderPath);
+      assertOrdinaryFileTarget(app,row.targetPath,path);
+    }
     catch(error){row.status='skip';row.reason=error.message;}
     rows.push(row);
   }
@@ -8445,7 +8487,7 @@ async function applyPhysicalNoteMovePreview(app,plugin,preview) {
       result.reason=uiText("ui.obsidian-cannot-move-notes-right-now");continue;
     }
     let moveError=null;
-    try {await app.fileManager.renameFile(file,row.targetPath);}
+    try {assertOrdinaryFileTarget(app,row.targetPath,file.path);await app.fileManager.renameFile(file,row.targetPath);}
     catch(error){moveError=error;console.error('[Visual Navigator] Batch physical note move failed:',row.sourcePath,error);}
     // Obsidian may move a file and then throw while updating linked notes.
     const confirmed=file.path===row.targetPath && app.vault.getAbstractFileByPath(row.targetPath)===file;
@@ -14360,6 +14402,7 @@ async function duplicateMarkdownNote(app, sourcePath, target = null) {
     return {...ref, new: copiedAsset ? targetPath : explicitRelativePath};
   }).sort((a,b) => b.start - a.start);
   const content = applyAssetLinkEdits(text, edits);
+  assertOrdinaryFileTarget(app,path);
   const created = [];
   try {
     for (const [original, {path: target, folder: targetFolder}] of targets) {
@@ -14381,6 +14424,7 @@ async function duplicateMarkdownNote(app, sourcePath, target = null) {
     await checkSource();
     if (!await assetDestinationAvailable(app, path)) throw Error(uiText('collections.duplicateNameUnavailable'));
     checkTarget();
+    assertOrdinaryFileTarget(app,path);
     return await vault.create(path, content);
   } catch (error) {
     // If the Markdown file reached disk, keep its attachments. Otherwise
@@ -14399,7 +14443,7 @@ async function duplicateMarkdownNote(app, sourcePath, target = null) {
 
 
 class VisualNavigatorPlugin extends Plugin {
-  trashNotes(paths,onResult,allFiles){const modal=new VnNotesTrashModal(this.app,this,paths,onResult,allFiles);modal.open();return modal;}
+  trashNotes(paths,onResult,allFiles,options){const modal=new VnNotesTrashModal(this.app,this,paths,onResult,allFiles,options);modal.open();return modal;}
   async onload() {
     let raw = await this.loadData();
     const migrateMobileColumns = raw?.mobileTwoColumnsDefaultApplied !== true;
@@ -15033,27 +15077,31 @@ class VisualNavigatorPlugin extends Plugin {
   // Normal mode keeps the historic dedicated left VN column. Modal mode
   // opens VN as a regular workspace tab instead of forcing a second column.
   // Neither route changes existing Markdown files or closes user-owned tabs.
-  createNavigatorLeaf() {
+  createNavigatorLeaf(mainWorkspace=false) {
     const workspace = this.app.workspace;
     if(vnIsMobile()){let empty=null;workspace.iterateRootLeaves?.(leaf=>{if(!empty && leaf.view?.getViewType?.()==='empty')empty=leaf;});return empty || workspace.getLeaf('tab');}
-    if (this.store.data.noteCardOpenMode === 'modal') return workspace.getLeaf('tab');
     const editors = [];
+    let mainTabs;
     workspace.iterateRootLeaves(leaf => {
-      if (VN_VTN_EDITOR_TYPES.has(vnVtnEditorType(leaf))) editors.push(leaf);
+      if(leaf.getRoot?.()===workspace.rootSplit)mainTabs ||= leaf.parent;
+      if ((!mainWorkspace||leaf.getRoot?.()===workspace.rootSplit) && VN_VTN_EDITOR_TYPES.has(vnVtnEditorType(leaf))) editors.push(leaf);
     });
     const anchor = editors[editors.length - 1]; // rightmost native root leaf
-    if (anchor && typeof workspace.createLeafBySplit === 'function') {
+    if (this.store.data.noteCardOpenMode !== 'modal' && anchor && typeof workspace.createLeafBySplit === 'function') {
       return workspace.createLeafBySplit(anchor, 'vertical', true);
     }
+    if(mainWorkspace && mainTabs && typeof workspace.createLeafInParent==='function')
+      return workspace.createLeafInParent(mainTabs,mainTabs.children.length);
     return workspace.getLeaf('tab'); // initial empty workspace
   }
 
-  async activateView() {
+  async activateView({mainWorkspace=false}={}) {
     try {
       if(vnIsMobile()){this.app.workspace.leftSplit?.collapse?.();this.app.workspace.rightSplit?.collapse?.();}
-      let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE).find(leaf=>!vnIsMobile() || leaf.getRoot?.()===this.app.workspace.rootSplit);
+      let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE).find(leaf=>
+        (!mainWorkspace && !vnIsMobile()) || leaf.getRoot?.()===this.app.workspace.rootSplit);
       if (!leaf) {
-        leaf = this.createNavigatorLeaf();
+        leaf = this.createNavigatorLeaf(mainWorkspace);
         await leaf.setViewState({ type: VIEW_TYPE, active: true });
       }
       await this.app.workspace.revealLeaf(leaf);

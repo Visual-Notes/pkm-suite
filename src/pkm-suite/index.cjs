@@ -36,6 +36,7 @@ function withSettingsScroll(root,render){
  try{return render();}
  finally{for(const [el,top]of positions)el.scrollTop=top;}
 }
+const COLLECTIONS_INTRO_VERSION='pkm-suite-collections-introduced-version';
 class SuiteSettings extends PluginSettingTab{
  constructor(app,plugin){super(app,plugin);this.plugin=plugin;this.section='general';this.activeTab=null;}
  hide(){this.settingsLayoutObserver?.disconnect();this.activeTab?.hide?.();this.activeTab=null;this.containerEl?.classList.remove('pkm-suite-settings-content');}
@@ -60,7 +61,9 @@ class SuiteSettings extends PluginSettingTab{
   return sameSection?withSettingsScroll(this.containerEl,render):render();
  }
  renderSection(){const t=this.plugin.t;this.hide();const root=this.containerEl;root.classList.add('pkm-suite-settings-content');if(this.plugin.storage?.data)this.plugin.applyAppearance(root.ownerDocument.body);root.empty();root.createEl('h2',{text:'PKM Suite'});const nav=root.createDiv({cls:'pkm-suite-settings-nav'});
-  for(const [key,label] of [['general',t('tab.general')],['appearance',t('tab.appearance')],['dialogs',t('tab.windows')],['layout',t('tab.columns')],['defaults',t('tab.defaults')],...IDS.map(id=>[id,t('tab.'+id)])]){const b=nav.createEl('button',{text:label});b.type='button';b.setAttribute('aria-pressed',String(this.section===key));b.onclick=()=>{this.section=key;this.display();};}
+  const moduleSections=IDS.map(id=>[id,t('tab.'+id)]);
+  moduleSections.splice(IDS.indexOf('vault-tree-navigator')+1,0,['folders',t('tab.folders')]);
+  for(const [key,label] of [['general',t('tab.general')],['appearance',t('tab.appearance')],['dialogs',t('tab.windows')],['layout',t('tab.columns')],['defaults',t('tab.defaults')],...moduleSections]){const b=nav.createEl('button',{text:label});b.type='button';b.setAttribute('aria-pressed',String(this.section===key));b.onclick=()=>{this.section=key;this.display();};}
   if(this.plugin.storage?.data&&!this.plugin.settingsContext)new Setting(root).setName(t('settings.migrate')).setDesc(t('settings.migrateDescription')).addButton(b=>b.setButtonText(t('settings.migrateButton')).onClick(()=>this.plugin.openSettingsMigration()));
   if(this.plugin.storage?.conflict){this.plugin.syncNotice?.hide();this.plugin.syncNotice=null;new Setting(root).setName(t('settings.compare')).setDesc(this.plugin.syncMessage()).addButton(b=>b.setButtonText(this.plugin.syncComparisonLabel()).onClick(()=>this.plugin.openSyncDialog()));return;}
   if(this.plugin.storage?.cachedRead)new Setting(root).setName(t('settings.cached')).setDesc(t('settings.cachedDescription')+this.plugin.storage.readOnlyReason).addButton(b=>b.setButtonText(t('settings.check')).onClick(()=>this.plugin.openSyncDialog()));
@@ -69,6 +72,13 @@ class SuiteSettings extends PluginSettingTab{
   if(this.section==='appearance'){this.renderAppearance(root);return;}
   if(this.section==='dialogs'){this.renderDialogWidths(root);return;}
   if(this.section==='layout'){this.plugin.desktopLayout.renderSettings(root,Setting,()=>this.display());return;}
+  if(this.section==='folders'){
+   const content=root.createDiv({cls:'pkm-suite-module-settings'});
+   content.createEl('h3',{text:t('folderProtection.title')});
+   this.plugin.folderProtection.render(content.createDiv());
+   this.plugin.tabs.get('vault-tree-navigator')?.renderFolderSettings(content);
+   return;
+  }
   if(this.section==='event-calendar'){
   new Setting(root).setName(t('calendar.enabled')).setDesc(t('calendar.enabledHelp')).addToggle(t=>t.setValue(this.plugin.storage?.data.preferences.calendarEnabled===true).onChange(async enabled=>{t.setDisabled(true);try{await this.plugin.setCalendar(enabled);}catch(e){new Notice(e.message,10000);}finally{this.display();}}));
    if(!this.plugin.tabs.has(this.section))return;
@@ -214,9 +224,11 @@ class PkmSuitePlugin extends Plugin{
    this.registerInterval(setInterval(()=>this.checkSyncedStorage(),2000));
    await this.checkSyncedStorage();
    this.freshOnboarding=migration.imported&&!migration.sources.length&&!this.settingsContext;
-   if(this.freshOnboarding){
-    this.app.workspace.onLayoutReady(()=>{if(!this.stopping)this.openGettingStarted({fresh:true});});
-   }
+   this.app.workspace.onLayoutReady(()=>{
+    if(this.stopping)return;
+    this.collectionsStartup=this.showCollectionsAfterInstall().catch(error=>console.warn('[PKM Suite] Sammlungen beim Start:',error));
+    if(this.freshOnboarding)this.openGettingStarted({fresh:true});
+   });
   }catch(error){this.failure=error.message;await this.stopModules();this.clearAppearance();let currentTransfer=false;if(this.storage?.shared&&!this.storage.data){try{const h=this.storage.shared;currentTransfer=!!h.local.currentBaseline||await this.storage.adapter.exists(h.current.marker)||JSON.parse(await this.storage.adapter.read(h.marker)).kind==='pkm-settings-current';}catch{}}if(currentTransfer){this.syncWaitingInitial=true;this.syncReady=true;this.registerSyncPausedViews();this.registerInterval(setInterval(()=>this.checkSyncedStorage(),2000));new Notice(this.t('sync.initialTransfer'),10000);return;}new Notice('PKM Suite: '+error.message,15000);console.error('[PKM Suite]',error);}
  }
  onExternalSettingsChange(){return this.checkSyncedStorage();}
@@ -436,6 +448,23 @@ class PkmSuitePlugin extends Plugin{
   await this.app.plugins.unloadPlugin(this.manifest.id);await this.cleanupPromise;await this.app.plugins.loadPlugin(this.manifest.id);const next=this.app.plugins.plugins[this.manifest.id];if(!next||next.failure)throw Error(next?.failure||uiText("ui.the-suite-could-not-open-the-new-storage-yet"));await next.getModule('vault-tree-navigator')?.activationPromise;
   const automatic=[];this.app.workspace.iterateAllLeaves(leaf=>{if(!prior.has(leaf))automatic.push(leaf);});const types=new Set();for(const {leaf,state}of paused)if(leaf.parent){await leaf.setViewState(state,{focus:false});types.add(state.type);}for(const leaf of automatic)if(types.has(leaf.getViewState().type)&&leaf.parent)leaf.detach();
  }
+ collectionsIntroduced(){
+  return (this.collectionsIntroducedVersion??this.app.loadLocalStorage(COLLECTIONS_INTRO_VERSION))===this.manifest.version;
+ }
+ async showCollectionsAfterInstall(){
+  const workspace=this.app.workspace;
+  const doc=workspace.rootSplit?.containerEl?.ownerDocument;
+  if(!doc||obsidian.Platform?.isMobile||doc.body.classList.contains('is-mobile')||this.collectionsIntroduced())return;
+  const overview=this.getModule('vault-tree-navigator');
+  await overview?.activationPromise;
+  if(this.stopping)return;
+  const leaf=await this.getModule('visual-navigator')?.activateView({mainWorkspace:true});
+  if(this.stopping||leaf?.getRoot?.()!==workspace.rootSplit||
+     !leaf.view?.treeEl?.isConnected||!leaf.containerEl?.isShown?.())return;
+  this.collectionsIntroducedVersion=this.manifest.version;
+  this.app.saveLocalStorage(COLLECTIONS_INTRO_VERSION,this.manifest.version);
+  workspace.trigger('pkm-suite:collections-introduced');
+ }
  openGettingStarted({fresh=this.freshOnboarding}={}){
   if(this.gettingStartedModal||this.settingsMigrationDialog||this.settingsMigrationInProgress||!this.storage?.data)return;
   const t=this.t;
@@ -450,6 +479,7 @@ class PkmSuitePlugin extends Plugin{
     b.setDisabled(true);
     try{
      let active=this;
+     await this.collectionsStartup;
      if(fresh&&!this.settingsContext){
       this.settingsMigrationInProgress=true;
       const migration=new SettingsMigration(this);
@@ -518,6 +548,7 @@ class PkmSuitePlugin extends Plugin{
    const collectionLeaves=doc=>this.app.workspace.getLeavesOfType('visual-navigator-view')
     .filter(leaf=>leaf.view.containerEl?.ownerDocument===doc);
    module.suiteCollectionsOpen=doc=>collectionLeaves(doc).length>0;
+   module.suiteCollectionsIntroduced=()=>this.collectionsIntroduced();
    module.suiteCalendarLabel=this.t('calendar.name');
    module.suiteCalendar=()=>this.storage?.data?.preferences.calendarEnabled?this.getModule('event-calendar'):null;
    module.suiteToggleCollections=async doc=>{
@@ -530,6 +561,11 @@ class PkmSuitePlugin extends Plugin{
   if(id==='event-calendar'){
    module.suiteLocale=this.locale;
    module.suiteCalendarChanged=()=>this.app.workspace.trigger('pkm-suite:calendar-entry-changed');
+   module.suiteTrashEvent=(path,onResult)=>{
+    const navigator=this.getModule('visual-navigator');
+    if(!navigator)throw Error(uiText("ui.note-management-is-not-currently-available"));
+    return navigator.trashNotes([path],onResult,false,{localTrash:true});
+   };
   }
   module.suiteDesktopLayout=this.desktopLayout;
   module.suiteOpenDesktopLayout=()=>{this.app.setting.open();this.app.setting.openTabById(this.manifest.id);this.settingPage.section='layout';this.settingPage.display();};

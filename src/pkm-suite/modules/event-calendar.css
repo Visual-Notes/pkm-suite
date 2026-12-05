@@ -1565,6 +1565,26 @@ Hidden also means not focusable, clickable, or read by screen readers */
 .tk-root .tk-calendar {font-family:var(--font-interface);font-size:var(--font-ui-small);color:var(--text-normal);}
 .tk-root .tk-calendar [role="cell"][data-date] > [role="presentation"] > [aria-hidden="true"] {color:var(--text-muted);}
 .tk-root .tk-calendar .tk-event {background:var(--background-secondary-alt);color:var(--text-normal);box-shadow:none;}
+.tk-root .tk-calendar .tk-month-event {
+  --tk-event-tint: 12%;
+  --tk-event-canvas: var(--background-primary);
+  background-color: var(--tk-event-palette,
+    var(--tk-month-event-custom,
+      color-mix(in srgb, var(--interactive-accent, #268cff) var(--tk-event-tint), var(--tk-event-canvas))));
+}
+.theme-dark .tk-root .tk-calendar .tk-month-event {
+  --tk-event-tint: 20%;
+  background-color: var(--tk-event-palette,
+    color-mix(in srgb, var(--tk-month-event-custom, var(--interactive-accent, #268cff)) 25%, var(--tk-event-canvas)));
+}
+.tk-month-event.tk-event-color-blue, .tk-event-color-swatch.tk-event-color-blue {--tk-event-hue:#268cff;}
+.tk-month-event.tk-event-color-green, .tk-event-color-swatch.tk-event-color-green {--tk-event-hue:#34a060;}
+.tk-month-event.tk-event-color-yellow, .tk-event-color-swatch.tk-event-color-yellow {--tk-event-hue:#d39521;}
+.tk-month-event.tk-event-color-pink, .tk-event-color-swatch.tk-event-color-pink {--tk-event-hue:#cd5386;}
+.tk-month-event.tk-event-color-purple, .tk-event-color-swatch.tk-event-color-purple {--tk-event-hue:#8c63d7;}
+.tk-root .tk-calendar .tk-month-event[class*="tk-event-color-"] {
+  --tk-event-palette: color-mix(in srgb, var(--tk-event-hue) var(--tk-event-tint), var(--tk-event-canvas));
+}
 
 
 /* 0.1.5: Scoped responsive calendar dialog, independent of Obsidian modal width caps. */
@@ -1688,6 +1708,32 @@ Hidden also means not focusable, clickable, or read by screen readers */
   width:100%;max-width:100%;margin:0;overflow:visible;
 }
 .ec-event-edit-modal .tk-event-modal {gap:12px;}
+.ec-event-edit-modal .tk-event-desktop,
+.ec-event-edit-modal .tk-event-desktop > .pkm-dialog-body {display:flex;flex-direction:column;gap:20px;}
+.ec-event-edit-modal .tk-event-desktop > .pkm-dialog-body > * {flex-shrink:0;}
+.tk-event-desktop .tk-event-dates {display:grid;gap:8px;}
+.tk-event-desktop .tk-form-status:empty {display:none;}
+.tk-event-desktop .tk-delete-event {margin-inline-end:auto;}
+.tk-event-colors {margin:0;padding:0;border:0;min-inline-size:0;}
+.tk-event-colors legend {padding:0;margin-bottom:8px;color:var(--text-muted);font-size:var(--font-ui-small);}
+.tk-event-color-options {display:flex;flex-wrap:wrap;gap:12px;}
+.tk-event-color-option {position:relative;display:grid;place-items:center;cursor:pointer;}
+.tk-event-color-option input[type="radio"] {position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer;}
+.tk-event-color-swatch {
+  --tk-event-hue:var(--tk-month-event-custom,var(--interactive-accent,#268cff));
+  display:grid;place-items:center;width:42px;height:42px;border-radius:50%;
+  border:1px solid var(--background-modifier-border-hover);
+  background:color-mix(in srgb,var(--tk-event-hue) 33%,var(--background-primary));
+  color:var(--text-normal);
+}
+.tk-event-color-default {border-style:dashed;}
+.tk-event-color-option input:checked + .tk-event-color-swatch {border:2px solid var(--interactive-accent);}
+.tk-event-color-option input:checked + .tk-event-color-swatch::after {content:"✓";}
+.tk-event-color-option input:focus-visible + .tk-event-color-swatch {outline:2px solid var(--interactive-accent);outline-offset:3px;}
+.tk-event-attachments {flex-basis:100%;margin:0;padding:0;list-style:none;}
+.tk-event-attachments:empty {display:none;}
+.tk-event-attachments li {display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:4px;}
+.tk-event-attachments li span {overflow-wrap:anywhere;min-width:0;}
 .ec-event-edit-modal .tk-field textarea {min-height:105px;}
 @media (max-width:600px) {
   .modal.ec-event-edit-modal,.modal-container.ec-event-edit-modal{padding:14px 16px;}
@@ -2333,7 +2379,10 @@ body.is-mobile .ec-calendar-modal .ec-calendar-resize {display:none;}
 
 /* 0.1.29: FullCalendar 7 generates CSS names; mark today through its actual
    render hooks and use an inset outline without changing the grid geometry. */
-.tk-root .tk-calendar .tk-today-day {outline:2px solid var(--interactive-accent,#2862bc);outline-offset:-2px;}
+.tk-root .tk-calendar .tk-today-day {
+  outline: 1px solid color-mix(in srgb, var(--interactive-accent, #2862bc) 55%, var(--background-primary));
+  outline-offset: -1px;
+}
 
 /* Suite: safe mobile calendar bounds and compact navigation/month grid. */
 body.is-mobile .modal-container.ec-calendar-host {padding:0;}

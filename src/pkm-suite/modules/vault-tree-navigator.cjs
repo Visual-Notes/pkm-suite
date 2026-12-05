@@ -1,7 +1,7 @@
 'use strict';
 const {protectionFor}=require('../folder-protection.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
-const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull } = require('../attachment-location.cjs');
+const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentDestinationProblem, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
 const {getDefault: suiteDefault, setDefault: saveSuiteDefault, baseWindowSize, readNoteTemplate}=require('../shared-defaults.cjs');
 const {mobileNoteForm}=require('../mobile-note-form.cjs');
@@ -551,6 +551,7 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
   if (!filename || filename === '.' || filename === '..' || /[\/\x00-\x1f]/.test(filename))
     throw new Error(uiText("ui.invalid-file-name-in-the-trash"));
   const destination = `${targetFolder}/${filename}`;
+  assertOrdinaryFileTarget(app,destination);
   const protection = protectionFor(app);
   const approvedProtection = protection?.affects(destination);
   if (approvedProtection) {
@@ -592,6 +593,7 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
   const currentProtection = protection?.affects(destination);
   if (currentProtection && (currentProtection !== approvedProtection || protection.settings.mode !== 'confirm'))
     throw new Error(uiText("folderProtection.move", {path:currentProtection}));
+  assertOrdinaryFileTarget(app,destination);
   await adapter.rename(source, destination); // Move, not copy+delete; preserves file bytes.
   if (!(await adapter.exists(destination)) || await adapter.exists(source))
     throw new Error(uiText("ui.restore-could-not-be-confirmed-as-complete-check-location"));
@@ -1391,6 +1393,7 @@ class VaultTreeNewNoteModal extends Modal {
           this.app.vault.getAbstractFileByPath(path)) {
         throw new Error(uiText("ui.the-destination-folder-or-filename-has-changed-please-check"));
       }
+      assertOrdinaryFileTarget(this.app,path);
       file = await this.app.vault.create(path, content);
     } catch (error) {
       console.error('[Vault Tree Navigator] Notiz konnte nicht erstellt werden:', error);
@@ -1709,6 +1712,7 @@ class VaultTreeNewWeblinkModal extends Modal {
       this.working = true;
       create.disabled = true;
       try {
+        assertOrdinaryFileTarget(this.app,path);
         await this.app.vault.create(path, `> [!info] Weblink\n> [Webseite öffnen](<${address}>)\n`);
         this.plugin.revealMovedEntry(path, false, this.sourceView);
         this.close();
@@ -2164,6 +2168,7 @@ class VaultTreeBookmarkImportModal extends Modal {
       if (this.plan.counts.conflicts) throw new Error(uiText("ui.conflicts-detected-in-the-vault-please-check-before-importing"));
       const planSnapshot=this.plan.rows.filter(row=>row.status==='new');
       if (!planSnapshot.length) {this.message.textContent=uiText("ui.no-new-web-links-to-import");return;}
+      for(const row of planSnapshot)assertOrdinaryFileTarget(this.app,row.path);
       const pathsToMake=this.plan.folders.filter(path=>path && !this.app.vault.getAbstractFileByPath(path));
       // No overwrite: adapter.exists guards non-indexed files; create/createFolder
       // must still reject collisions in the interval between checks and writes.
@@ -2183,6 +2188,7 @@ class VaultTreeBookmarkImportModal extends Modal {
       for (const row of planSnapshot) {
         if (this.app.vault.getAbstractFileByPath(row.path) || await this.app.vault.adapter.exists(row.path))
           throw new Error(uiText("ui.file-conflict-when-writing")+row.path);
+        assertOrdinaryFileTarget(this.app,row.path);
         await this.app.vault.create(row.path,`> [!info] Weblink\n> [Webseite öffnen](<${row.entry.url}>)\n`);
         created++;
       }
@@ -2297,6 +2303,7 @@ class VaultTreeRenameModal extends Modal {
       if (this.app.vault.getAbstractFileByPath(this.originalPath) !== file) {
         this.showError(uiText("ui.the-original-element-has-since-been-changed")); return;
       }
+      assertOrdinaryFileTarget(this.app,newPath,file.path);
       await this.app.fileManager.renameFile(file, newPath);
       this.close();
       new Notice(uiText("ui.renamed-to", {0: (isFolder ? uiText("ui.folder") : uiText("ui.file")), 1: (name)}));
@@ -2405,7 +2412,7 @@ function vtnFolderPath(folder) { return folder && folder.parent ? folder.path : 
 // Single, shared preflight for the drag-and-drop route as well as the
 // existing explicit "Verschieben nach" dialog. Every operation is a real Vault
 // move: no manual adapter.rename() and no rewriting of links by this plugin.
-function vtnMoveDestinationProblem(source, destination) {
+function vtnMoveDestinationProblem(app, source, destination) {
   if (!(destination instanceof TFolder)) return uiText("ui.the-destination-folder-is-no-longer-available");
   if (!(source instanceof TFolder) && !isVaultFile(source)) return uiText("ui.the-source-file-no-longer-exists");
   if (!source.path || !source.parent) return uiText("ui.the-vault-root-cannot-be-moved");
@@ -2414,7 +2421,7 @@ function vtnMoveDestinationProblem(source, destination) {
   if (destinationPath === parentPath) return uiText("ui.the-item-is-already-in-this-folder");
   if (source instanceof TFolder && (destinationPath === source.path || destinationPath.startsWith(source.path + '/')))
     return uiText("ui.a-folder-cannot-be-moved-into-itself");
-  return null;
+  return attachmentDestinationProblem(app, destinationPath ? destinationPath+'/'+source.name : source.name);
 }
 
 function vtnMoveFoldedName(name) {
@@ -2433,7 +2440,7 @@ async function vtnMovePreflight(app, source, destination, snapshot, diskAudit, r
     throw new Error(uiText("ui.the-source-element-has-since-been-changed-please-reopen"));
   const liveDestination = vtnFolderPath(destination) ? vault.getAbstractFileByPath(destination.path) : vault.getRoot();
   if (liveDestination !== destination) throw new Error(uiText("ui.the-destination-folder-has-been-changed"));
-  const problem = vtnMoveDestinationProblem(source, destination);
+  const problem = vtnMoveDestinationProblem(app, source, destination);
   if (problem) throw new Error(problem);
   if (vtnTrashSnapshot(source)?.signature !== snapshot.signature)
     throw new Error(uiText("ui.the-source-content-has-changed-please-reopen-the-dialog"));
@@ -2469,13 +2476,13 @@ async function vtnMovePreflight(app, source, destination, snapshot, diskAudit, r
   if (vault.getAbstractFileByPath(snapshot.path) !== source ||
       (vtnFolderPath(destination) ? vault.getAbstractFileByPath(destination.path) : vault.getRoot()) !== destination ||
       vtnTrashSnapshot(source)?.signature !== snapshot.signature ||
-      vtnMoveDestinationProblem(source, destination))
+      vtnMoveDestinationProblem(app, source, destination))
     throw new Error(uiText("ui.source-or-destination-changed-during-the-exam-please-reopen"));
   await checkDestination();
   if (vault.getAbstractFileByPath(snapshot.path) !== source ||
       (vtnFolderPath(destination) ? vault.getAbstractFileByPath(destination.path) : vault.getRoot()) !== destination ||
       vtnTrashSnapshot(source)?.signature !== snapshot.signature ||
-      vtnMoveDestinationProblem(source, destination))
+      vtnMoveDestinationProblem(app, source, destination))
     throw new Error(uiText("ui.source-or-destination-has-been-changed-during-the-target"));
   const finalReferences = vtnKnownExternalReferences(app.metadataCache, snapshot);
   if (finalReferences.available !== referenceSnapshot.available ||
@@ -3078,7 +3085,7 @@ class VaultTreeMoveModal extends Modal {
     if (this.initialTargetPath !== null) {
       const target = this.initialTargetPath
         ? this.app.vault.getAbstractFileByPath(this.initialTargetPath) : this.app.vault.getRoot();
-      if (!vtnMoveDestinationProblem(source, target)) {
+      if (!vtnMoveDestinationProblem(this.app, source, target)) {
         this.selectedFolder = target;
         for (const path of ancestorFolders(vtnFolderPath(target), true)) this.expandedFolders.add(path);
       }
@@ -3205,7 +3212,7 @@ class VaultTreeMoveModal extends Modal {
       const children = (folder.children || []).filter(child => child instanceof TFolder &&
         byPath.get(vtnFolderPath(child)) === child).sort(collateFolders);
       const open = !this.searchCollapsedFolders.has(path) && (this.expandedFolders.has(path) || Boolean(query && searchParents.has(path)));
-      const problem = vtnMoveDestinationProblem(this.source, folder);
+      const problem = vtnMoveDestinationProblem(this.app, this.source, folder);
       const row = node('button', 'vtn-move-target');
       row.type = 'button';
       row.style.setProperty('--vtn-folder-depth', String(depth));
@@ -3230,6 +3237,8 @@ class VaultTreeMoveModal extends Modal {
           this.selectedFolder = folder;
           this.selectedLabel.textContent = uiText("ui.destination", {0: (path || uiText("ui.root-vault-location"))});
           this.errorEl.hidden = true;
+        } else if (problem === uiText("attachments.ordinaryFileTarget")) {
+          this.showError(problem);
         }
         if (children.length) {
           if (query) {
@@ -3327,6 +3336,7 @@ class VaultTreeMoveModal extends Modal {
           throw new Error(uiText("ui.note-changed-during-attachment-check-please-reopen-dialog"));
       }
       if (this.closedForAudit) return;
+      assertOrdinaryFileTarget(this.app,path,this.source.path);
       fileManagerCalled = true;
       await this.app.fileManager.renameFile(this.source, path);
       movedPath = path;
@@ -4223,11 +4233,19 @@ class VaultTreeView extends ItemView {
       const icon=node('span','vtn-open-collections-icon');
       icon.setAttribute('aria-hidden','true');
       setIcon(icon,'panel-left-open');
-      collectionsButton.append(icon,node('span','vtn-open-collections-label',uiText("tab.visual-navigator")));
+      const name=uiText("tab.visual-navigator");
+      const label=node('span','vtn-open-collections-label',name);
+      collectionsButton.append(icon,label);
+      addAccessibleName(collectionsButton,name);
       collectionsButton.type='button';
       const doc=this.rootEl.ownerDocument;
-      const refresh=()=>collectionsButton.setAttribute('aria-expanded',String(this.plugin.suiteCollectionsOpen(doc)));
+      const refresh=()=>{
+        collectionsButton.setAttribute('aria-expanded',String(this.plugin.suiteCollectionsOpen(doc)));
+        label.hidden=this.plugin.suiteCollectionsIntroduced?.()===true;
+        collectionsButton.classList.toggle('has-label',!label.hidden);
+      };
       this.registerEvent(this.app.workspace.on('layout-change',refresh));
+      this.registerEvent(this.app.workspace.on('pkm-suite:collections-introduced',refresh));
       refresh();
       let toggling=false;
       collectionsButton.addEventListener('click',async()=>{
@@ -4997,7 +5015,7 @@ class VaultTreeView extends ItemView {
       return 'Kein aktiver VTN-Verschiebevorgang.';
     const source = this.app.vault.getAbstractFileByPath(this.moveDragPath);
     const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
-    return vtnMoveDestinationProblem(source, target);
+    return vtnMoveDestinationProblem(this.app, source, target);
   }
 
   // Explicit attributes distinguish destination folders from file rows. The
@@ -5020,7 +5038,8 @@ class VaultTreeView extends ItemView {
     this.setMovePreviewState(target ? (problem ? 'invalid' : 'valid') : 'neutral');
     if (!target || problem) {
       this.clearMoveDropHighlight();
-      return target?.collectionId ? target : null;
+      if (target?.collectionId) return target;
+      return problem === uiText("attachments.ordinaryFileTarget") ? {...target, problem} : null;
     }
     if (this.moveDropRow === target.row) return target;
     this.clearMoveDropHighlight();
@@ -5105,9 +5124,9 @@ class VaultTreeView extends ItemView {
           if (this.moveSuppressClickRow === row) this.moveSuppressClickRow = null;
         }, 0);
         if (!target) return;
+        if (target.problem) { new Notice(target.problem); return; }
         if (target.collectionId) {
-          if (target.problem) new Notice(target.problem);
-          else void this.plugin.suiteLinkDroppedNote?.(gesture.linkFile, target.collectionId);
+          void this.plugin.suiteLinkDroppedNote?.(gesture.linkFile, target.collectionId);
           return;
         }
         new VaultTreeMoveModal(this.app, this.plugin, path, this, target.path).open();
@@ -5819,45 +5838,6 @@ class VaultTreeNavigatorSettingsTab extends PluginSettingTab {
   display() {
     const { containerEl } = this;
     containerEl.empty();
-    new Setting(containerEl)
-      .setName(uiText("ui.show-active-file-in-the-folder-tree"))
-      .setDesc(uiText("ui.expand-parent-folders-as-needed-when-the"))
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.autoRevealActive)
-        .onChange(async (value) => {
-          this.plugin.settings.autoRevealActive = value;
-          if (!value) this.plugin.forEachView((view) => view.cancelActiveFileScroll());
-          await this.plugin.saveSettings();
-        }));
-    new Setting(containerEl)
-      .setName(uiText("ui.collapse-other-folders-when-opening-a-folder"))
-      .setDesc(uiText("ui.collapse-other-branches-when-opening-a-folder"))
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.autoCloseOtherFolders)
-        .onChange(async (value) => {
-          this.plugin.settings.autoCloseOtherFolders = value;
-          await this.plugin.saveSettings();
-        }));
-    new Setting(containerEl)
-      .setName(uiText("ui.collapse-other-folders-when-switching-files"))
-      .setDesc(uiText("ui.when-the-active-file-changes-keep-its"))
-      .addToggle((toggle) => toggle
-        .setValue(this.plugin.settings.autoCollapseInactiveFolders)
-        .onChange(async (value) => {
-          this.plugin.settings.autoCollapseInactiveFolders = value;
-          await this.plugin.saveSettings();
-        }));
-    new Setting(containerEl)
-      .setName(uiText("ui.destination-folder-for-restored-files"))
-      .setDesc(uiText("ui.vault-relative-folder-for-example-wiederhergestellt-it"))
-      .addText((text) => text
-        .setPlaceholder('Wiederhergestellt')
-        .setValue(this.plugin.settings.trashRestoreFolder)
-        .onChange(async (value) => {
-          if (!vtnValidRestoreFolder(value)) return; // Do not persist incomplete paths while typing.
-          this.plugin.settings.trashRestoreFolder = value;
-          await this.plugin.saveSettings();
-        }));
     new Setting(containerEl).setName(uiText("ui.templates-and-web-links")).setDesc(uiText("ui.shared-defaults-for-overview-and-collections")).addButton(button=>button.setButtonText(uiText("ui.open-defaults")).onClick(()=>this.plugin.suiteOpenDefaults?.()));
     new Setting(containerEl)
       .setName(uiText("ui.import-browser-bookmarks"))
@@ -5892,6 +5872,50 @@ class VaultTreeNavigatorSettingsTab extends PluginSettingTab {
           await this.plugin.saveSettings();
         });
       });
+  }
+
+  renderFolderSettings(containerEl) {
+    containerEl.createEl('h3',{text:uiText("folders.tree")});
+    new Setting(containerEl)
+      .setName(uiText("ui.show-active-file-in-the-folder-tree"))
+      .setDesc(uiText("ui.expand-parent-folders-as-needed-when-the"))
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.autoRevealActive)
+        .onChange(async (value) => {
+          this.plugin.settings.autoRevealActive = value;
+          if (!value) this.plugin.forEachView((view) => view.cancelActiveFileScroll());
+          await this.plugin.saveSettings();
+        }));
+    new Setting(containerEl)
+      .setName(uiText("ui.collapse-other-folders-when-opening-a-folder"))
+      .setDesc(uiText("ui.collapse-other-branches-when-opening-a-folder"))
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.autoCloseOtherFolders)
+        .onChange(async (value) => {
+          this.plugin.settings.autoCloseOtherFolders = value;
+          await this.plugin.saveSettings();
+        }));
+    new Setting(containerEl)
+      .setName(uiText("ui.collapse-other-folders-when-switching-files"))
+      .setDesc(uiText("ui.when-the-active-file-changes-keep-its"))
+      .addToggle((toggle) => toggle
+        .setValue(this.plugin.settings.autoCollapseInactiveFolders)
+        .onChange(async (value) => {
+          this.plugin.settings.autoCollapseInactiveFolders = value;
+          await this.plugin.saveSettings();
+        }));
+    containerEl.createEl('h3',{text:uiText("folders.restore")});
+    new Setting(containerEl)
+      .setName(uiText("ui.destination-folder-for-restored-files"))
+      .setDesc(uiText("ui.vault-relative-folder-for-example-wiederhergestellt-it"))
+      .addText((text) => text
+        .setPlaceholder('Wiederhergestellt')
+        .setValue(this.plugin.settings.trashRestoreFolder)
+        .onChange(async (value) => {
+          if (!vtnValidRestoreFolder(value)) return; // Do not persist incomplete paths while typing.
+          this.plugin.settings.trashRestoreFolder = value;
+          await this.plugin.saveSettings();
+        }));
   }
 }
 

@@ -1,5 +1,5 @@
 'use strict';
-const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource } = require('../attachment-location.cjs');
+const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentDestinationProblem, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
 const { normalizeTag, tagsFromProperty } = require('../note-tags.cjs');
 
 /* Category Manager 0.2.50 – eigenständiges Obsidian-Plugin, ohne Laufzeit-Abhängigkeiten zu VN/LMS. */
@@ -146,10 +146,12 @@ function planFolderMoves(app, files, folder, allFiles = false) {
   return unique.map(file => {
     const from = file.path;
     const to = destFilePath(folder, file);
+    const reserved = attachmentDestinationProblem(app,to);
     let status = 'ready', reason = '';
     if (app.vault.getAbstractFileByPath(from) !== file || !(allFiles ? isVaultFile(file) : isMarkdownFile(file))) {
       status = 'skip'; reason = uiText("ui.file-is-no-longer-available-on-its-original-path");
     } else if (to === from) { status = 'same'; reason = uiText("ui.already-in-the-destination-folder"); }
+    else if (reserved) { status = 'skip'; reason = reserved; }
     else if (targets.get(to) > 1) { status = 'skip'; reason = uiText(allFiles ? "bases.moveNameConflict" : "ui.several-selected-notes-have-the-same-destination-filename"); }
     else if (app.vault.getAbstractFileByPath(to)) { status = 'skip'; reason = uiText("ui.at-the-target-there-is-already-a-file-with"); }
     return {file, from, to, status, reason};
@@ -4589,6 +4591,7 @@ async function cmgrCleanupStage(app, rows) {
 }
 
 async function cmgrMoveNoteAndAssets(app, file, to) {
+  assertOrdinaryFileTarget(app,to,file.path);
   const plan=await cmgrPrepareSafeMove(app,file,to); // komplette Vorprüfung VOR dem Move
   const vault=app.vault, adapter=vault.adapter;
   const staged=[];
@@ -4628,6 +4631,7 @@ async function cmgrMoveNoteAndAssets(app, file, to) {
         await vault.read(file)!==plan.text || vtnAssetEditorGuard(app,plan.oldPath,plan.text).issue ||
         vault.getAbstractFileByPath(to) || await adapter.exists(to))
       throw new Error(uiText("ui.the-source-file-or-destination-changed-before-moving"));
+    assertOrdinaryFileTarget(app,to,file.path);
     await app.fileManager.renameFile(file,to);
     renamed=true;
     if (vault.getAbstractFileByPath(to)!==file || await vault.read(file)!==plan.text)
@@ -4793,6 +4797,7 @@ class CmgrMoveModal extends Modal {
               throw new Error(uiText("ui.at-the-target-there-is-now-a-file-with"));
             if (this.app.vault.getFileByPath(item.from) !== item.file)
               throw new Error(uiText("ui.source-file-has-since-been-changed"));
+            assertOrdinaryFileTarget(this.app,item.to,item.file.path);
             await this.app.fileManager.renameFile(item.file, item.to);
             if (this.app.vault.getFileByPath(item.to) !== item.file)
               throw new Error(uiText("bases.moveNotVerified", {path:item.to}));

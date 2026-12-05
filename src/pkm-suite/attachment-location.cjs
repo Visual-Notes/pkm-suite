@@ -37,4 +37,28 @@ function isNoteLocalAttachment(app, notePath, path) {
     path.slice(0, Math.max(0, path.lastIndexOf('/'))) === folder;
 }
 
-module.exports = {attachmentFolder, attachmentFolderOrNull, isNoteLocalAttachment};
+// Only dedicated attachment folders are reserved. A vault root or a note's
+// own folder may also contain ordinary files by design.
+function attachmentDestinationProblem(app, targetPath) {
+  const preference = app?.vault?.getConfig?.('attachmentFolderPath');
+  if (typeof preference !== 'string' || typeof targetPath !== 'string') return null;
+  const relative = preference.startsWith('./');
+  const folder = (relative ? preference.slice(2) : preference).replace(/\/+$/, '');
+  if (!safePath(folder) || !safePath(targetPath)) return null;
+  const key = path => path.normalize('NFC').toLowerCase();
+  const target = '/' + key(targetPath) + '/';
+  const root = '/' + key(folder) + '/';
+  const reserved = relative ? target.includes(root) : target.startsWith(root);
+  return reserved ? uiText("attachments.ordinaryFileTarget") : null;
+}
+
+function assertOrdinaryFileTarget(app, targetPath, sourcePath = '') {
+  // A rename within the same directory does not put a file into a new folder.
+  const parent = path => path.slice(0, Math.max(0, path.lastIndexOf('/')));
+  const problem = attachmentDestinationProblem(app, targetPath);
+  if (problem && (!sourcePath || parent(sourcePath) !== parent(targetPath) ||
+      !attachmentDestinationProblem(app, sourcePath))) throw Error(problem);
+}
+
+module.exports = {attachmentFolder, attachmentFolderOrNull, isNoteLocalAttachment,
+  attachmentDestinationProblem, assertOrdinaryFileTarget};
