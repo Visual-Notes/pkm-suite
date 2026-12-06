@@ -6783,6 +6783,26 @@ function resolvedByRecovery(edit,entry,type,recovery,dest) {
   return !!known&&known.file===dest &&
     recovery.noteText.slice(edit.start,edit.end)===known.token &&edit.old===known.token;
 }
+// Prefer the indexed span. If offsets differ (for example with CRLF), only
+// accept the indexed line/column span when it contains Obsidian's exact token.
+function currentAssetLinkPosition(text,entry) {
+  const pos=entry.position, original=entry.original;
+  const start=pos?.start?.offset, end=pos?.end?.offset;
+  if (typeof original!=='string' || !original || text.slice(start,end)===original) return pos;
+  const lines=[0];
+  for(let i=text.indexOf('\n');i>=0;i=text.indexOf('\n',i+1))lines.push(i+1);
+  const offset=point=>{
+    if(!Number.isInteger(point?.line)||!Number.isInteger(point.col)||point.col<0)return null;
+    const begin=lines[point.line];
+    if(begin===undefined)return null;
+    const value=begin+point.col;
+    return value<=(lines[point.line+1]??text.length)?value:null;
+  };
+  const from=offset(pos?.start), to=offset(pos?.end);
+  if(from===null||to===null||text.slice(from,to)!==original)return null;
+  return {start:{offset:from},end:{offset:to}};
+}
+
 function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
   cache=cacheWithCoverEntry(cache,text);
   const destinations=new Map(assetRows.map(row=>[row.sourcePath,row.targetPath]));
@@ -6803,17 +6823,32 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
       if(!(dest instanceof TFile)||!destinations.has(dest.path))continue;
       const target=destinations.get(dest.path);
       const propertyKey=type==='frontmatterLinks' ? entry.key : entry.coverProperty;
-      let edit=propertyKey
+      const isProperty=type==='frontmatterLinks'||Boolean(propertyKey);
+      const position=isProperty ? null : recovery ? entry.position : currentAssetLinkPosition(text,entry);
+      const edit=isProperty
         ? positionedPropertyAssetEdit(text,properties,{...entry,key:propertyKey},noteFile.path,target)
-        : type==='frontmatterLinks' ? null : parsePositionedAssetLink(text,entry,noteFile.path,target);
-      if(edit) {
-        let resolved=null;
-        try {resolved=app.metadataCache.getFirstLinkpathDest(edit.resolution,noteFile.path);}catch(_){}
-        if(resolved!==dest && !resolvedByRecovery(edit,entry,type,recovery,dest))edit=null;
+        : parsePositionedAssetLink(text,position ? {position} : entry,noteFile.path,target);
+      let reason=null;
+      if(!edit) {
+        reason=isProperty
+          ? uiText('folderCleanup.propertyLink',{property:propertyKey||raw})
+          : !position || !Number.isInteger(position.start?.offset) || !Number.isInteger(position.end?.offset)
+            ? uiText('folderCleanup.linkPosition')
+            : uiText('folderCleanup.linkFormat');
+      }else if(edit.old===edit.new)reason=uiText('folderCleanup.sameLink');
+      else{
+        let file=null;
+        try {file=app.metadataCache.getFirstLinkpathDest(edit.resolution,noteFile.path);}catch(_){}
+        if(file!==dest && !resolvedByRecovery(edit,entry,type,recovery,dest))reason=uiText('folderCleanup.linkTarget');
       }
-      if(!edit || edit.old === edit.new){
+      if(reason){
         rejected.add(dest.path);
-        problems.add(uiText("ui.linksyntax-or-source-position-not-secure", [dest.path]));
+        const link=typeof entry.original==='string' && entry.original.trim() ? entry.original : raw;
+        const line=entry.position?.start?.line;
+        const details={reason,link:link.slice(0,250)};
+        problems.add(Number.isInteger(line)&&line>=0&&!isProperty
+          ? uiText('folderCleanup.linkReasonAtLine',{...details,line:line+1})
+          : uiText('folderCleanup.linkReason',details));
         continue;
       }
       const key=`${edit.start}:${edit.end}`;
@@ -7890,8 +7925,6 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
   for(const row of files.filter(item=>relocateUsed&&item.noteCount>0&&item.eligible)){
     try{
       const destinations=row.referencedBy.map(notePath=>({notePath,dir:folderCleanupTargetFolder(app,notePath)}));
-      row.protectedRelocation=destinations.some(({notePath,dir})=>protection?.covers(notePath)||protection?.covers(dir));
-      if(row.protectedRelocation)continue;
       const source=fileObjects.get(row.sourcePath);
       if(!source || app.vault.getAbstractFileByPath(row.sourcePath)!==source)
         throw new Error(uiText("ui.the-file-is-missing", [row.sourcePath]));
@@ -7902,6 +7935,13 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
         // Keep the original with at most one owner. Every other note needs
         // its own physical copy, even when both share the same target folder.
         if(target===row.sourcePath&&!originalAssigned){originalAssigned=true;continue;}
+        if(protection?.covers(notePath)||protection?.covers(dir)){
+          row.protectedRelocation=true;
+          row.relocationNotePath=notePath;
+          row.relocationTargetPath=target;
+          break;
+        }
+        row.relocationTargetPath=target;
         try{
           const dot=source.name.lastIndexOf('.');
           const stem=dot>0?source.name.slice(0,dot):source.name;
@@ -7912,8 +7952,9 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
             target=folderCleanupSafeTargetPath(dir,`${stem}-${suffix}${ext}`);
             key=folderScanComparableName(target);
           }
+          row.relocationTargetPath=target;
           const note=await readNote(notePath);
-          const copy={sourcePath:row.sourcePath,targetPath:target,folder:dir};
+          const copy={sourcePath:row.sourcePath,targetPath:target,folder:dir,notePath};
           const linked=buildAssetLinkEdits(app,note.file,note.text,note.cache,[copy]);
           if(linked.problems.length)throw new Error(linked.problems.join(' '));
           const accepted=plannedNotes.get(notePath)?.edits||[];
@@ -7927,7 +7968,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
           throw error;
         }
       }
-      if(!sourceCopies.length)continue;
+      if(row.protectedRelocation||!sourceCopies.length)continue;
       if(typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
       if(!Number.isFinite(source.stat?.size)||source.stat.size>ASSET_COPY_LIMIT)
         throw new Error(uiText("ui.file-too-large-or-without-size-maximum-64-mib", [row.sourcePath]));
@@ -8056,16 +8097,33 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       const file=app.vault.getAbstractFileByPath(row.sourcePath);
       const noteUsesHere=row.noteCount>0 && row.referencedBy.some(note=>
         folderCleanupTargetFolder(app,note) === (row.sourcePath.includes('/')?row.sourcePath.slice(0,row.sourcePath.lastIndexOf('/')):''));
-      if(!(file instanceof TFile)||file!==fresh.fileObjects.get(row.sourcePath)||!item||!safeIndex||item.status!=='no-known-reference'||canvas.errors.length||canvas.found.has(row.sourcePath)||noteUsesHere||
-          folderScanSnapshot(file)!==row.snapshot){
-        result.retained.push(row.sourcePath);continue;
+      const changed=()=>!(file instanceof TFile)||file!==app.vault.getAbstractFileByPath(row.sourcePath)||
+        file!==fresh.fileObjects.get(row.sourcePath)||folderScanSnapshot(file)!==row.snapshot;
+      const retain=reason=>result.retained.push({path:row.sourcePath,reason});
+      if(changed()){
+        retain(uiText("ui.file-or-reference-changed-since-checking"));continue;
+      }
+      if(canvas.found.has(row.sourcePath)){
+        retain(uiText('folderCleanup.canvasUsage'));continue;
+      }
+      if(!safeIndex||canvas.errors.length||!item){
+        retain(uiText('folderCleanup.incompleteLinks'));continue;
+      }
+      if(noteUsesHere||item.status==='referenced'){
+        retain(uiText('folderCleanup.stillUsed'));continue;
+      }
+      if(item.status!=='no-known-reference'){
+        retain(uiText('folderCleanup.incompleteLinks'));continue;
       }
       // A fresh per-file inspection immediately before trash, no global all-or-nothing deletion.
       const last=await scanFolderAttachments(app,preview.folderPath,preview.recursive);
       const lastItem=last.attachments.find(x=>x.sourcePath===row.sourcePath);
-      if(!indexReady(last)||lastItem?.status!=='no-known-reference'||
-         folderScanSnapshot(file)!==row.snapshot){result.retained.push(row.sourcePath);continue;}
-      if(protection?.covers(file.path)){result.retained.push(row.sourcePath);continue;}
+      if(!indexReady(last)||lastItem?.status!=='no-known-reference'||changed()){
+        retain(uiText("ui.file-or-reference-changed-since-checking"));continue;
+      }
+      if(protection?.covers(file.path)){
+        retain(uiText('folderCleanup.protectedOriginal'));continue;
+      }
       await folderCleanupTrash(app,file);
       result.trashed.push(row.sourcePath);
     }
@@ -8108,13 +8166,18 @@ class FolderCleanupModal extends Modal {
       if(r.retained.length)this.contentEl.append(el('p','ovn-asset-hint',uiText("ui.original-files-have-not-been-removed-for", {0: (r.retained.length)})));
       const details=el('details','ovn-folder-scan-section');details.append(el('summary','',uiText("ui.view-all-executed-and-deferred-files")));
       const list=el('div','ovn-folder-scan-section-body');
-      for(const [label,files] of [[uiText("ui.copied-2"),r.copied],[uiText("ui.trash"),r.trashed],[uiText("ui.not-removed"),r.retained]])
+      for(const [label,files] of [[uiText("ui.copied-2"),r.copied],[uiText("ui.trash"),r.trashed]])
         for(const path of files)list.append(el('div','ovn-asset-row ovn-asset-path',`${label}: ${path}`));
+      for(const row of r.retained)list.append(el('div','ovn-asset-row ovn-asset-path',`${row.path} · ${row.reason}`));
       details.append(list);this.contentEl.append(details);
     } else if(this.preview){
-      const m=this.preview,used=m.files.filter(x=>x.noteCount&&x.eligible),cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
-      const skipped=m.files.filter(x=>x.relocationIssue);
-      const uncertain=m.files.filter(x=>!x.relocationIssue&&(x.status==='uncertain'||x.canvasUsed||!x.eligible||x.protectedRelocation));
+      const m=this.preview;
+      const cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
+      const moving=new Set(m.copies.map(copy=>copy.sourcePath));
+      const blockedMoves=m.files.filter(x=>x.relocationIssue||x.protectedRelocation);
+      const retained=m.files.filter(x=>!x.eligible||x.canvasUsed||x.status==='uncertain');
+      const correctlyPlaced=m.relocateUsed
+        ? m.files.filter(x=>x.noteCount>0&&x.eligible&&!x.relocationIssue&&!x.protectedRelocation&&!moving.has(x.sourcePath)).length : 0;
       const mode=el('label','ovn-folder-cleanup-select-label');
       const toggle=document.createElement('input');
       toggle.type='checkbox';toggle.checked=m.relocateUsed;toggle.disabled=this.confirming;
@@ -8126,18 +8189,33 @@ class FolderCleanupModal extends Modal {
       this.contentEl.append(mode);
       showFolderProtectionExclusions(this.contentEl,m.scan.excludedFolders);
       this.contentEl.append(el('p','ovn-asset-summary',
-        uiText("ui.files-are-used-by-notes-files-are", {0: (used.length), 1: (cand.length)})+
-        uiText("ui.files-are-not-removed-due-to-checking", {0: (uncertain.length+skipped.length)})));
+        uiText('folderCleanup.actions',{moving:moving.size,trash:cand.length})));
+      if(m.relocateUsed&&correctlyPlaced)this.contentEl.append(el('p','ovn-asset-hint',
+        uiText('folderCleanup.alreadyPlaced',{count:correctlyPlaced})));
       if(m.blockers.length){
         this.contentEl.append(el('p','ovn-form-error',uiText("ui.the-execution-is-currently-blocked")));
         for(const b of m.blockers)this.contentEl.append(el('p','ovn-form-error',b));
       }
-      if(skipped.length){
-        const details=el('details','ovn-folder-scan-section');
-        details.append(el('summary','',uiText("folderCleanup.skippedAttachments",{count:skipped.length})));
+      if(m.copies.length){
+        const fold=el('details','ovn-folder-scan-section');
+        fold.append(el('summary','',uiText('folderCleanup.moveList',{count:moving.size})));
         const list=el('div','ovn-folder-scan-section-body');
-        for(const row of skipped){
-          list.append(el('div','ovn-asset-path',row.sourcePath),el('p','ovn-asset-hint',row.relocationIssue));
+        for(const copy of m.copies){
+          list.append(el('div','ovn-asset-row ovn-asset-path',`${copy.sourcePath} → ${copy.targetPath}`));
+          list.append(el('p','ovn-asset-hint',uiText('folderCleanup.usesNote',{path:copy.notePath})));
+        }
+        fold.append(list);this.contentEl.append(fold);
+      }
+      if(blockedMoves.length){
+        const fold=el('details','ovn-folder-scan-section');
+        fold.append(el('summary','',uiText('folderCleanup.moveBlocked',{count:blockedMoves.length})));
+        const list=el('div','ovn-folder-scan-section-body');
+        for(const row of blockedMoves){
+          const item=el('div','ovn-asset-row');
+          item.append(el('div','ovn-asset-path',row.sourcePath));
+          if(row.relocationTargetPath)item.append(el('div','ovn-asset-path',
+            uiText('folderCleanup.intendedTarget',{path:row.relocationTargetPath})));
+          item.append(el('p','ovn-asset-hint',row.relocationIssue||uiText('folderCleanup.protectedTarget')));
           const note=row.relocationNotePath && this.app.vault.getAbstractFileByPath(row.relocationNotePath);
           if(note instanceof TFile) {
             const open=el('button','',uiText('folderCleanup.openNote',{path:note.path}));
@@ -8146,18 +8224,10 @@ class FolderCleanupModal extends Modal {
               await this.app.workspace.getLeaf('tab').openFile(note);
               this.close();
             });
-            list.append(open);
+            item.append(open);
           }
+          list.append(item);
         }
-        details.append(list);this.contentEl.append(details);
-      }
-      if(m.relocateUsed&&(m.copies.length||!skipped.length))this.contentEl.append(el('p','ovn-asset-hint',
-        m.copies.length?uiText("ui.copies-are-made-in-accordance-with-obsidian", {0: (m.copies.length)}):
-          uiText("ui.no-relocation-is-required-for-used-files")));
-      if(m.copies.length){
-        const fold=el('details','ovn-folder-scan-section');fold.append(el('summary','',uiText("ui.view-destination-folders-and-copies", {0: (m.copies.length)})));
-        const list=el('div','ovn-folder-scan-section-body');
-        for(const copy of m.copies)list.append(el('div','ovn-asset-row',`${copy.sourcePath}  →  ${copy.targetPath}`));
         fold.append(list);this.contentEl.append(fold);
       }
       if(cand.length){
@@ -8176,11 +8246,23 @@ class FolderCleanupModal extends Modal {
         }
         heading.append(list);this.contentEl.append(heading);
       }
-      if(uncertain.length){
-        const details=el('details','ovn-folder-scan-section');details.append(el('summary','',uiText("ui.files-not-intended-for-cleanup", {0: (uncertain.length)})));
+      if(retained.length){
+        const fold=el('details','ovn-folder-scan-section');
+        fold.append(el('summary','',uiText('folderCleanup.retainedList',{count:retained.length})));
         const list=el('div','ovn-folder-scan-section-body');
-        for(const row of uncertain)list.append(el('div','ovn-asset-row ovn-asset-path',row.sourcePath));
-        details.append(list);this.contentEl.append(details);
+        for(const row of retained){
+          const item=el('div','ovn-asset-row');
+          item.append(el('div','ovn-asset-path',row.sourcePath));
+          if(!row.eligible)item.append(el('p','ovn-asset-hint',uiText('folderCleanup.unsupportedType',{type:row.extension?`.${row.extension}`:uiText('folderCleanup.noExtension')})));
+          if(row.canvasUsed)item.append(el('p','ovn-asset-hint',uiText('folderCleanup.canvasUsage')));
+          if(row.status==='uncertain')item.append(el('p','ovn-asset-hint',row.possibleUnresolvedCount
+            ? uiText('folderCleanup.possibleLink',{count:row.possibleUnresolvedCount})
+            : uiText('folderCleanup.incompleteLinks')));
+          for(const record of row.possibleUnresolvedExamples||[])
+            item.append(el('div','ovn-asset-path',`${record.notePath} → ${record.link}`));
+          list.append(item);
+        }
+        fold.append(list);this.contentEl.append(fold);
       }
       this.countEl=el('p','ovn-asset-summary','');this.contentEl.append(this.countEl);this.updateCount();
       if(this.confirming){
@@ -8203,10 +8285,15 @@ class FolderCleanupModal extends Modal {
       if(this.confirming){const cancelConfirm=el('button','',uiText("ui.change-the-choice"));cancelConfirm.type='button';
         cancelConfirm.addEventListener('click',()=>{this.confirming=false;this.render();});footer.append(cancelConfirm);}
     }
+    if(this.result){
+      const retry=el('button','',uiText("sync.retry"));
+      retry.type='button';retry.addEventListener('click',()=>void this.prepare());
+      footer.append(retry);
+    }
     const close=el('button','',uiText("dialog.close"));close.type='button';close.disabled=this.running;
     close.addEventListener('click',()=>this.close());footer.append(close);this.contentEl.append(footer);
   }
-  updateCount(){if(this.countEl)this.countEl.textContent=uiText("ui.files-selected-for-the-trash-expand-the", {0: (this.selected.size)});
+  updateCount(){if(this.countEl)this.countEl.textContent=uiText('folderCleanup.trashSelected',{count:this.selected.size});
     if(this.proceedButton&&!this.confirming)this.proceedButton.disabled=!!this.preview?.blockers.length||!(this.preview?.copies.length||this.selected.size);}
   async execute(){
     if(this.running||!this.confirming||!this.preview||this.preview.blockers.length)return;

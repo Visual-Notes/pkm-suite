@@ -32,6 +32,7 @@ test('Folder cleanup relocates covers and attachments from properties and the no
       }
       const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
       await app.vault.createBinary(folder+'/Loose/cover.png',png.buffer);
+      await app.vault.create(folder+'/Loose/Stand-alone.base','views: []');
       await app.vault.create(folder+'/Mixed.md',`---\ncover: "[[${folder}/Loose/cover.png]]"\nimported: "[[${folder}/Loose/property.pdf]]"\n---\n\n![[${folder}/Loose/safe.pdf]]\n`);
       await app.vault.create(folder+'/Second.md',`![[${folder}/Loose/second.pdf]]\n`);
       return last;
@@ -51,19 +52,24 @@ test('Folder cleanup relocates covers and attachments from properties and the no
       const proceed=dialog.getByRole('button',{name:'Weiter zur Bestätigung …'});
       await proceed.waitFor();
       assert(await proceed.isEnabled());
+      await dialog.getByText('Dateien, die bei der Bereinigung erhalten bleiben (1)',{exact:true}).press('Enter');
+      assert(await dialog.getByText('Dateityp .base:',{exact:false}).isVisible());
+      await dialog.getByText('Geplante neue Ablage (4 Anhänge)',{exact:true}).press('Enter');
+      assert(await dialog.getByText(folder+'/Loose/cover.png → '+folder+'/Linked media/cover.png',{exact:true}).isVisible());
       const mode=dialog.getByRole('checkbox',{name:/Verwendete Anhänge zusätzlich/});
-      await mode.uncheck();
+      await mode.press('Space');
       await mode.waitFor();
       assert.equal(await mode.isChecked(),false);
-      await mode.check();
+      await mode.press('Space');
       await proceed.waitFor();
-      await proceed.click();
-      await dialog.getByRole('button',{name:'Bereinigung jetzt ausführen',exact:true}).click();
+      await proceed.press('Enter');
+      await dialog.getByRole('button',{name:'Bereinigung jetzt ausführen',exact:true}).press('Enter');
       await dialog.getByText('Bereinigung abgeschlossen',{exact:true}).waitFor();
       const files=await page.evaluate(async folder=>{
         const note=await app.vault.read(app.vault.getFileByPath(folder+'/Mixed.md'));
         const other=await app.vault.read(app.vault.getFileByPath(folder+'/Second.md'));
-        return {note,other,coverCopy:!!app.vault.getFileByPath(folder+'/Linked media/cover.png'),
+        return {note,other,baseKept:!!app.vault.getFileByPath(folder+'/Loose/Stand-alone.base'),
+          coverCopy:!!app.vault.getFileByPath(folder+'/Linked media/cover.png'),
           propertyCopy:!!app.vault.getFileByPath(folder+'/Linked media/property.pdf'),
           safeCopy:!!app.vault.getFileByPath(folder+'/Linked media/safe.pdf'),
           secondCopy:!!app.vault.getFileByPath(folder+'/Linked media/second.pdf'),
@@ -73,9 +79,9 @@ test('Folder cleanup relocates covers and attachments from properties and the no
       assert(files.note.includes(`imported: "[[${folder}/Linked media/property.pdf]]"`));
       assert(files.note.includes(folder+'/Linked media/safe.pdf'));
       assert(files.other.includes(folder+'/Linked media/second.pdf'));
-      assert(files.coverCopy&&files.propertyCopy&&files.safeCopy&&files.secondCopy);
+      assert(files.baseKept&&files.coverCopy&&files.propertyCopy&&files.safeCopy&&files.secondCopy);
       assert.deepEqual(files.remaining,[]);
-      await dialog.getByRole('button',{name:'Schließen',exact:true}).click();
+      await dialog.getByRole('button',{name:'Schließen',exact:true}).press('Enter');
     }finally{
       await page.evaluate(value=>app.vault.setConfig('attachmentFolderPath',value),previous);
     }
