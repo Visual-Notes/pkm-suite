@@ -1564,25 +1564,26 @@ Hidden also means not focusable, clickable, or read by screen readers */
 
 .tk-root .tk-calendar {font-family:var(--font-interface);font-size:var(--font-ui-small);color:var(--text-normal);}
 .tk-root .tk-calendar [role="cell"][data-date] > [role="presentation"] > [aria-hidden="true"] {color:var(--text-muted);}
-.tk-root .tk-calendar .tk-event {background:var(--background-secondary-alt);color:var(--text-normal);box-shadow:none;}
-.tk-root .tk-calendar .tk-month-event {
+.tk-root .tk-calendar .tk-event {
+  color: var(--text-normal);
+  box-shadow: none;
   --tk-event-tint: 12%;
   --tk-event-canvas: var(--background-primary);
   background-color: var(--tk-event-palette,
     var(--tk-month-event-custom,
       color-mix(in srgb, var(--interactive-accent, #268cff) var(--tk-event-tint), var(--tk-event-canvas))));
 }
-.theme-dark .tk-root .tk-calendar .tk-month-event {
+.theme-dark .tk-root .tk-calendar .tk-event {
   --tk-event-tint: 20%;
   background-color: var(--tk-event-palette,
     color-mix(in srgb, var(--tk-month-event-custom, var(--interactive-accent, #268cff)) 25%, var(--tk-event-canvas)));
 }
-.tk-month-event.tk-event-color-blue, .tk-event-color-swatch.tk-event-color-blue {--tk-event-hue:#268cff;}
-.tk-month-event.tk-event-color-green, .tk-event-color-swatch.tk-event-color-green {--tk-event-hue:#34a060;}
-.tk-month-event.tk-event-color-yellow, .tk-event-color-swatch.tk-event-color-yellow {--tk-event-hue:#d39521;}
-.tk-month-event.tk-event-color-pink, .tk-event-color-swatch.tk-event-color-pink {--tk-event-hue:#cd5386;}
-.tk-month-event.tk-event-color-purple, .tk-event-color-swatch.tk-event-color-purple {--tk-event-hue:#8c63d7;}
-.tk-root .tk-calendar .tk-month-event[class*="tk-event-color-"] {
+.tk-event.tk-event-color-blue, .tk-event-color-swatch.tk-event-color-blue {--tk-event-hue:#268cff;}
+.tk-event.tk-event-color-green, .tk-event-color-swatch.tk-event-color-green {--tk-event-hue:#34a060;}
+.tk-event.tk-event-color-yellow, .tk-event-color-swatch.tk-event-color-yellow {--tk-event-hue:#d39521;}
+.tk-event.tk-event-color-pink, .tk-event-color-swatch.tk-event-color-pink {--tk-event-hue:#cd5386;}
+.tk-event.tk-event-color-purple, .tk-event-color-swatch.tk-event-color-purple {--tk-event-hue:#8c63d7;}
+.tk-root .tk-calendar .tk-event[class*="tk-event-color-"] {
   --tk-event-palette: color-mix(in srgb, var(--tk-event-hue) var(--tk-event-tint), var(--tk-event-canvas));
 }
 

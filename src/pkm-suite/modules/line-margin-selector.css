@@ -1068,6 +1068,7 @@
   box-shadow: none;
   overflow: hidden;
 }
+.callout[data-callout="lms-web"][data-callout-metadata="pkm-weblink"] { cursor: pointer; }
 .callout[data-callout="lms-web"] > .callout-title { display: none; }
 .callout[data-callout="lms-web"] > .callout-content {
   display: grid;
@@ -1872,4 +1873,19 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 /* Keep the width of the page stable when the classic scrollbar disappears. */
 .pdf-embed .pdf-viewer-container[data-pkm-pdf-rounding-overflow] {
   scrollbar-gutter: stable;
+}
+
+.callout[data-callout="lms-web"] { cursor: pointer; }
+.callout[data-callout="lms-web"] .lms-web-globe {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-end: 8px;
+  color: var(--text-muted);
+}
+.callout[data-callout="lms-web"] > .callout-content > p:first-child > a.external-link:has(.lms-web-globe) {
+  background-image: none;
+  padding-right: 0 !important;
+}
+.callout[data-callout="lms-web"][data-callout-metadata="pkm-weblink"] .lms-web-description {
+  white-space: pre-line;
 }

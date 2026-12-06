@@ -1,4 +1,6 @@
 'use strict';
+const {addWeblinkDisplay} = require('../weblink-display.cjs');
+const { descriptionKey, weblinkNoteMarkdown } = require('../weblink-markdown.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentFolder: folderCleanupTargetFolder, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
@@ -6082,9 +6084,101 @@ function vnNormalizeWeblinkUrl(value) {
   } catch (_) { return null; }
 }
 
+class InsertWeblinkPicker extends Modal {
+  constructor(app, files, onSelect, onCreate) {
+    super(app);
+    this.files = files;
+    this.onSelect = onSelect;
+    this.onCreate = onCreate;
+  }
+
+  onOpen() {
+    this.setTitle(uiText('weblink.insert'));
+    this.modalEl.classList.add('ovn-weblink-picker');
+    const layout = el('div', 'ovn-weblink-picker-layout');
+    let display = 'card';
+    addWeblinkDisplay(layout, uiText, display, value => { display = value; });
+    const search = el('label', 'ovn-weblink-picker-search', uiText('weblink.search'));
+    const input = el('input', 'ovn-text-input');
+    input.type = 'search';
+    input.autocomplete = 'off';
+    search.append(input);
+
+    const actions = el('div', 'ovn-weblink-picker-actions');
+    const create = el('button', 'mod-cta');
+    create.type = 'button';
+    const createIcon = el('span', 'ovn-weblink-picker-icon');
+    setIcon(createIcon, 'plus');
+    create.append(createIcon, document.createTextNode(uiText('ui.create-web-link')));
+    create.addEventListener('click', () => { this.close(); this.onCreate(display); });
+    actions.append(create);
+
+    const results = el('section', 'ovn-weblink-picker-results');
+    const heading = el('h3', '', uiText('weblink.files'));
+    const count = el('span', 'ovn-weblink-picker-count');
+    count.setAttribute('aria-live', 'polite');
+    const header = el('div', 'ovn-weblink-picker-header');
+    header.append(heading, count);
+    const list = el('div', 'ovn-weblink-picker-list');
+    results.append(header, list);
+    layout.append(search, actions, results);
+    this.contentEl.append(layout);
+
+    const collator = new Intl.Collator(getLanguage() || undefined, {numeric:true,sensitivity:'base'});
+    const groups = new Map();
+    const sorted = [...this.files].sort((a,b) =>
+      collator.compare(a.parent?.path || '', b.parent?.path || '') ||
+      collator.compare(a.basename,b.basename));
+    for (const file of sorted) {
+      const path = file.parent?.path || '/';
+      if (!groups.has(path)) groups.set(path, []);
+      groups.get(path).push(file);
+    }
+
+    const render = () => {
+      const terms = input.value.toLocaleLowerCase().trim().split(/\s+/u).filter(Boolean);
+      const content = document.createDocumentFragment();
+      let matches = 0;
+      for (const [path, files] of groups) {
+        const visible = files.filter(file => terms.every(term => file.path.toLocaleLowerCase().includes(term)));
+        if (!visible.length) continue;
+        matches += visible.length;
+        const group = el('div', 'ovn-weblink-picker-group');
+        const folder = el('h4', 'ovn-weblink-picker-folder');
+        const icon = el('span', 'ovn-weblink-picker-icon');
+        setIcon(icon, 'folder');
+        folder.append(icon, document.createTextNode(path === '/' ? uiText('defaults.root') : path));
+        const entries = el('ul', 'ovn-weblink-picker-entries');
+        for (const file of visible) {
+          const entry = el('li');
+          const button = el('button', 'ovn-weblink-picker-file');
+          button.type = 'button';
+          const glyph = el('span', 'ovn-weblink-picker-icon');
+          setIcon(glyph, 'globe');
+          button.append(glyph, el('span', '', file.basename));
+          button.addEventListener('click', () => { this.close(); this.onSelect(file, display); });
+          entry.append(button);
+          entries.append(entry);
+        }
+        group.append(folder, entries);
+        content.append(group);
+      }
+      if (!matches) content.append(el('p', 'ovn-weblink-picker-empty', uiText('weblink.noResults')));
+      count.textContent = uiText('weblink.resultCount', {shown:matches,total:this.files.length});
+      list.replaceChildren(content);
+      list.scrollTop = 0;
+    };
+
+    input.addEventListener('input', render);
+    render();
+    input.focus();
+  }
+}
+
 class NewWeblinkModal extends NewNoteModal {
-  constructor(app, plugin, collectionId) {
+  constructor(app, plugin, collectionId, onCreated = null) {
     super(app, plugin, collectionId, suiteDefault(plugin,'weblinkFolder') ?? null);
+    this.onCreated = onCreated;
   }
   onOpen() {
     super.onOpen();
@@ -6105,8 +6199,12 @@ class NewWeblinkModal extends NewNoteModal {
     // Place URL above the existing native folder tree and preset control.
     const folderHeading = [...this.contentEl.children].find(child =>
       child.classList?.contains('vnt-note-folder-label'));
-    if (folderHeading) this.contentEl.insertBefore(urlLabel,folderHeading);
-    else this.contentEl.append(urlLabel);
+    const descriptionLabel = el('label','ovn-field-label',uiText('weblink.description'));
+    this.descriptionInput = el('textarea','ovn-text-input');
+    this.descriptionInput.rows = 3;
+    descriptionLabel.append(this.descriptionInput);
+    for (const field of [urlLabel, descriptionLabel])
+      this.contentEl.insertBefore(field, folderHeading || null);
     this.urlInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); void this.createNote(); }
     });
@@ -6157,7 +6255,8 @@ class NewWeblinkModal extends NewNoteModal {
     this.errorEl.textContent = '';
     try {
       assertOrdinaryFileTarget(this.app,path);
-      const file = await this.app.vault.create(path, `> [!info] Weblink\n> [Webseite öffnen](<${address}>)\n`);
+      const description = this.descriptionInput.value.trim();
+      const file = await this.app.vault.create(path, weblinkNoteMarkdown(address, description));
       if (collection && this.plugin.store.addNote(collection.id,file.path)) this.plugin.commit();
       this.close();
       new Notice(uiText("ui.web-link-created", {0: (file.basename)}));
@@ -6168,7 +6267,7 @@ class NewWeblinkModal extends NewNoteModal {
             return !!relative && (source.recursive || !relative.includes('/')) &&
               !folderSourceExcludesNote(source, file.path);
           })) new Notice(uiText("ui.the-new-web-link-is-outside-the"),6000);
-      // Do not open the Markdown source in LMS automatically.
+      this.onCreated?.(file, {url: address, description});
     } catch(error) {
       console.error('[Visual Navigator] Weblink konnte nicht erstellt werden:',error);
       this.errorEl.textContent = uiText("ui.could-not-create-the-web-link-check");
@@ -7649,7 +7748,7 @@ class FolderAttachmentsResultsModal extends Modal {
 // after verifiable copies, link rewrites and a fresh reference scan.
 function folderCleanupPreviewSignature(model) {
   return JSON.stringify({folderPath:model.folderPath,recursive:model.recursive,
-    files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.eligible]),
+    files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.eligible,x.protectedRelocation,x.relocationIssue,x.originalAssigned]),
     copies:model.copies.map(x=>[x.sourcePath,x.targetPath]),
     notes:model.notes.map(x=>[x.path,x.text,x.edits]),
     fingerprints:[...model.fingerprints.entries()].sort((a,b)=>a[0].localeCompare(b[0])),
@@ -7725,64 +7824,84 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
     row.snapshot=file instanceof TFile?folderScanSnapshot(file):'missing';
     if(file instanceof TFile)fileObjects.set(row.sourcePath,file);
   }
-  // A source with a suspected (not confirmed) target cannot be removed.
   const protection=protectionFor(app);
-  const used=files.filter(row=>row.noteCount>0&&row.eligible);
-  for(const row of used) {
-    row.protectedRelocation=row.referencedBy.some(notePath =>
-      protection?.covers(notePath)||protection?.covers(folderCleanupTargetFolder(app,notePath)));
-  }
-  const copies=[],notes=[],fingerprints=new Map(),originals=new Map();
-  const reserved=new Set();
-  const noteLinks=new Map();
-  try {
-    if(used.length && typeof app.vault.getConfig!=='function')throw new Error(uiText("ui.the-attachments-setting-is-not-available"));
-    if(used.length && typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
-    for(const row of used){
+  const copies=[],fingerprints=new Map(),originals=new Map(),reserved=new Set();
+  const noteSnapshots=new Map(),plannedNotes=new Map();
+  const readNote=async notePath=>{
+    if(!noteSnapshots.has(notePath)){
+      noteSnapshots.set(notePath,(async()=>{
+        const file=app.vault.getAbstractFileByPath(notePath);
+        if(!(file instanceof TFile)||file.extension.toLowerCase()!=='md')
+          throw new Error(uiText("ui.note-not-found", [notePath]));
+        const text=await app.vault.read(file);
+        const editor=assetEditorGuard(app,notePath,text);
+        if(editor.issue)throw new Error(editor.issue);
+        return {file,text,view:editor.view,cache:app.metadataCache.getFileCache(file)};
+      })());
+    }
+    return noteSnapshots.get(notePath);
+  };
+  for(const row of files.filter(item=>item.noteCount>0&&item.eligible)){
+    try{
+      const destinations=row.referencedBy.map(notePath=>({notePath,dir:folderCleanupTargetFolder(app,notePath)}));
+      row.protectedRelocation=destinations.some(({notePath,dir})=>protection?.covers(notePath)||protection?.covers(dir));
       if(row.protectedRelocation)continue;
-      const source=app.vault.getAbstractFileByPath(row.sourcePath);
-      if(!(source instanceof TFile))throw new Error(uiText("ui.the-file-is-missing", [row.sourcePath]));
-      originals.set(row.sourcePath,source);
-      if(!Number.isFinite(source.stat?.size) || source.stat.size>ASSET_COPY_LIMIT)
+      const source=fileObjects.get(row.sourcePath);
+      if(!source || app.vault.getAbstractFileByPath(row.sourcePath)!==source)
+        throw new Error(uiText("ui.the-file-is-missing", [row.sourcePath]));
+      const sourceCopies=[],sourceEdits=[],sourceTargets=new Set();
+      let originalAssigned=false;
+      for(const {notePath,dir} of destinations){
+        let target=folderCleanupSafeTargetPath(dir,source.name);
+        // Keep the original with at most one owner. Every other note needs
+        // its own physical copy, even when both share the same target folder.
+        if(target===row.sourcePath&&!originalAssigned){originalAssigned=true;continue;}
+        try{
+          const dot=source.name.lastIndexOf('.');
+          const stem=dot>0?source.name.slice(0,dot):source.name;
+          const ext=dot>0?source.name.slice(dot):'';
+          let suffix=1,key=folderScanComparableName(target);
+          while(reserved.has(key)||sourceTargets.has(key)||!await assetDestinationAvailable(app,target)){
+            if(++suffix>999)throw new Error(uiText("ui.no-free-filename-available-in-the-destination-folder", [dir||'Vault']));
+            target=folderCleanupSafeTargetPath(dir,`${stem}-${suffix}${ext}`);
+            key=folderScanComparableName(target);
+          }
+          const note=await readNote(notePath);
+          const copy={sourcePath:row.sourcePath,targetPath:target,folder:dir};
+          const linked=buildAssetLinkEdits(app,note.file,note.text,note.cache,[copy]);
+          if(linked.problems.length)throw new Error(linked.problems.join(' '));
+          const accepted=plannedNotes.get(notePath)?.edits||[];
+          if(linked.edits.some(edit=>accepted.some(previous=>edit.start<previous.end&&edit.end>previous.start)))
+            throw new Error(uiText("ui.overlapping-links"));
+          sourceCopies.push(copy);
+          sourceEdits.push({path:notePath,file:note.file,text:note.text,view:note.view,edits:linked.edits});
+          sourceTargets.add(key);
+        }catch(error){throw new Error(`${notePath}: ${error.message||error}`);}
+      }
+      if(!sourceCopies.length)continue;
+      if(typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
+      if(!Number.isFinite(source.stat?.size)||source.stat.size>ASSET_COPY_LIMIT)
         throw new Error(uiText("ui.file-too-large-or-without-size-maximum-64-mib", [row.sourcePath]));
       const before=folderScanSnapshot(source);
       const bytes=await app.vault.readBinary(source);
-      if(bytes.byteLength!==source.stat.size || folderScanSnapshot(source)!==before)
+      if(bytes.byteLength!==source.stat.size||folderScanSnapshot(source)!==before)
         throw new Error(uiText("ui.file-was-changed-during-the-check", [row.sourcePath]));
       fingerprints.set(row.sourcePath,`${before}/${await assetSHA256(bytes)}`);
-      const destinations=new Set();
-      for(const notePath of row.referencedBy){
-        const dir=folderCleanupTargetFolder(app,notePath);
-        let target=folderCleanupSafeTargetPath(dir,source.name);
-        if(target!==row.sourcePath){
-          if(!destinations.has(dir)){
-            const name=source.name,dot=name.lastIndexOf('.'),stem=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
-            let suffix=1;
-            while(reserved.has(folderScanComparableName(target)) || !await assetDestinationAvailable(app,target)){
-              if(++suffix>999)throw new Error(uiText("ui.no-free-filename-available-in-the-destination-folder", [dir||'Vault']));
-              target=folderCleanupSafeTargetPath(dir,`${stem}-${suffix}${ext}`);
-            }
-            reserved.add(folderScanComparableName(target));
-            copies.push({sourcePath:row.sourcePath,targetPath:target,folder:dir});
-          } else target=copies.find(x=>x.sourcePath===row.sourcePath&&x.folder===dir)?.targetPath;
-          destinations.add(dir);
-          if(!noteLinks.has(notePath))noteLinks.set(notePath,[]);
-          noteLinks.get(notePath).push({sourcePath:row.sourcePath,targetPath:target});
-        }
+      row.originalAssigned=originalAssigned;
+      originals.set(row.sourcePath,source);
+      copies.push(...sourceCopies);
+      for(const key of sourceTargets)reserved.add(key);
+      for(const note of sourceEdits){
+        const previous=plannedNotes.get(note.path);
+        if(previous)previous.edits.push(...note.edits);
+        else plannedNotes.set(note.path,note);
       }
+    }catch(error){
+      row.relocationIssue=error.message||String(error);
     }
-    for(const [notePath,rows] of noteLinks){
-      const note=app.vault.getAbstractFileByPath(notePath);
-      if(!(note instanceof TFile)||note.extension.toLowerCase()!=='md')throw new Error(uiText("ui.note-not-found", [notePath]));
-      const text=await app.vault.read(note);
-      const editor=assetEditorGuard(app,notePath,text);
-      if(editor.issue)throw new Error(`${notePath}: ${editor.issue}`);
-      const cache=app.metadataCache.getFileCache(note);
-      const linked=buildAssetLinkEdits(app,note,text,cache,rows);
-      if(linked.problems.length)throw new Error(`${notePath}: ${linked.problems.join(' ')}`);
-      notes.push({path:notePath,text,edits:linked.edits,view:editor.view,file:note});
-    }
-  }catch(e){blockers.push(uiText("ui.appendices-used-cannot-be-reclassified-safely", [e?.message||e]));}
+  }
+  const notes=[...plannedNotes.values()];
+  for(const note of notes)note.edits.sort((a,b)=>b.start-a.start);
   // A preview never creates a folder and never changes a note.
   const model={folderPath,recursive,scan,files,copies,notes,fingerprints,originals,fileObjects,blockers};
   model.signature=folderCleanupPreviewSignature(model);
@@ -7864,15 +7983,26 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       if(await app.vault.read(note)!==expected)throw new Error(uiText("ui.link-change-not-saved", [n.path]));
       result.notesChanged.push(n.path);
     }
-    // Recheck reference index before any originals are removed. A metadata
-    // cache that still shows old links is a hard reason to retain originals.
-    const verify=await scanFolderAttachments(app,preview.folderPath,preview.recursive);
+    const copiedSources=new Set(fresh.copies.map(copy=>copy.sourcePath));
+    const trashCandidates=fresh.files.filter(row=>selected.has(row.sourcePath)||copiedSources.has(row.sourcePath));
+    // Obsidian reindexes our saved link edits asynchronously. Give it a
+    // bounded opportunity to settle, then keep the ordinary fail-closed checks.
+    const scan=()=>scanFolderAttachments(app,preview.folderPath,preview.recursive);
+    const indexReady=({scanCoverage:coverage})=>
+      !coverage.stale&&coverage.metadataComplete&&!coverage.unclassifiableLinkCount;
+    let verify=await scan();
+    if(result.notesChanged.length){
+      const relocated=new Set(trashCandidates.filter(row=>copiedSources.has(row.sourcePath)&&!row.originalAssigned).map(row=>row.sourcePath));
+      for(const delay of [60,180,420]){
+        if(indexReady(verify)&&!verify.attachments.some(row=>row.noteCount&&relocated.has(row.sourcePath)))break;
+        await new Promise(resolve=>setTimeout(resolve,delay));
+        verify=await scan();
+      }
+    }
     const verifyByPath=new Map(verify.attachments.map(x=>[x.sourcePath,x]));
-    const safeIndex=verify.scanCoverage.metadataComplete && !verify.scanCoverage.unclassifiableLinkCount;
-    const canvas=await folderCleanupCanvasUsage(app,preview.files);
-    for(const row of preview.files){
-      const shouldTrash=selected.has(row.sourcePath) || (row.noteCount>0 && fresh.copies.some(x=>x.sourcePath===row.sourcePath));
-      if(!shouldTrash)continue;
+    const safeIndex=indexReady(verify);
+    const canvas=await folderCleanupCanvasUsage(app,fresh.files);
+    for(const row of trashCandidates){
       const item=verifyByPath.get(row.sourcePath);
       const file=app.vault.getAbstractFileByPath(row.sourcePath);
       const noteUsesHere=row.noteCount>0 && row.referencedBy.some(note=>
@@ -7884,7 +8014,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       // A fresh per-file inspection immediately before trash, no global all-or-nothing deletion.
       const last=await scanFolderAttachments(app,preview.folderPath,preview.recursive);
       const lastItem=last.attachments.find(x=>x.sourcePath===row.sourcePath);
-      if(!last.scanCoverage.metadataComplete||last.scanCoverage.unclassifiableLinkCount||lastItem?.status!=='no-known-reference'||
+      if(!indexReady(last)||lastItem?.status!=='no-known-reference'||
          folderScanSnapshot(file)!==row.snapshot){result.retained.push(row.sourcePath);continue;}
       if(protection?.covers(file.path)){result.retained.push(row.sourcePath);continue;}
       await folderCleanupTrash(app,file);
@@ -7933,16 +8063,26 @@ class FolderCleanupModal extends Modal {
       details.append(list);this.contentEl.append(details);
     } else if(this.preview){
       const m=this.preview,used=m.files.filter(x=>x.noteCount&&x.eligible),cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
-      const uncertain=m.files.filter(x=>x.status==='uncertain'||x.canvasUsed||!x.eligible||x.protectedRelocation);
+      const skipped=m.files.filter(x=>x.relocationIssue);
+      const uncertain=m.files.filter(x=>!x.relocationIssue&&(x.status==='uncertain'||x.canvasUsed||!x.eligible||x.protectedRelocation));
       showFolderProtectionExclusions(this.contentEl,m.scan.excludedFolders);
       this.contentEl.append(el('p','ovn-asset-summary',
         uiText("ui.files-are-used-by-notes-files-are", {0: (used.length), 1: (cand.length)})+
-        uiText("ui.files-are-not-removed-due-to-checking", {0: (uncertain.length)})));
+        uiText("ui.files-are-not-removed-due-to-checking", {0: (uncertain.length+skipped.length)})));
       if(m.blockers.length){
         this.contentEl.append(el('p','ovn-form-error',uiText("ui.the-execution-is-currently-blocked")));
         for(const b of m.blockers)this.contentEl.append(el('p','ovn-form-error',b));
       }
-      this.contentEl.append(el('p','ovn-asset-hint',
+      if(skipped.length){
+        const details=el('details','ovn-folder-scan-section');
+        details.append(el('summary','',uiText("folderCleanup.skippedAttachments",{count:skipped.length})));
+        const list=el('div','ovn-folder-scan-section-body');
+        for(const row of skipped){
+          list.append(el('div','ovn-asset-path',row.sourcePath),el('p','ovn-asset-hint',row.relocationIssue));
+        }
+        details.append(list);this.contentEl.append(details);
+      }
+      if(m.copies.length||!skipped.length)this.contentEl.append(el('p','ovn-asset-hint',
         m.copies.length?uiText("ui.copies-are-made-in-accordance-with-obsidian", {0: (m.copies.length)}):
           uiText("ui.no-relocation-is-required-for-used-files")));
       if(m.copies.length){
@@ -9783,6 +9923,12 @@ function vnParseWeblink(markdown, diagnostics = false) {
     } catch (_) { return diagnostics ? {invalid: true} : null; }
     i = next;
   }
+  if (result && start > 0) {
+    try {
+      const description = parseNoteFrontmatter(markdown)[descriptionKey];
+      if (typeof description === 'string' && description.trim()) result.description = description.trim();
+    } catch (_) {} // A malformed optional property must not hide a valid URL.
+  }
   return result;
 }
 
@@ -11537,6 +11683,8 @@ class VisualNavigatorView extends ItemView {
     const labels = el('div','ovn-weblink-labels');
     labels.append(formatTitle(el('span','ovn-base-name'),file.basename),
       el('span','ovn-weblink-domain',info.domain));
+    if (info.description)
+      labels.append(el('span','ovn-card-excerpt ovn-weblink-description',info.description));
     labels.append(createCardDetails(this.app,file,collection));
     card.append(glyph, labels);
     const open = () => this.plugin.openWeblink(file, info);
@@ -13916,6 +14064,7 @@ class VnWebViewerModal extends Modal {
     this.plugin = plugin;
     this.originLeaf = originLeaf;
     this.url = url;
+    this.originNoteModal = plugin.nativeEditorModal?.leaf === originLeaf ? plugin.nativeEditorModal : null;
   }
 
   onOpen() {
@@ -13933,6 +14082,11 @@ class VnWebViewerModal extends Modal {
     this.openTabButton = actions.createEl('button',{cls:'lms-modal-editor-open-tab',text:uiText("ui.open-in-tab"),attr:{type:'button'}});
     this.openTabButton.disabled = true;
     this.openTabButton.addEventListener('click',()=>void this.openInTab());
+    this.fullViewButton = actions.createEl('button',{text:uiText('weblink.fullView'),attr:{type:'button','aria-pressed':'false'}});
+    this.fullViewButton.addEventListener('click',()=>this.toggleFullView());
+    this.openBrowserButton = actions.createEl('button',{text:uiText('weblink.openBrowser'),attr:{type:'button'}});
+    this.openBrowserButton.disabled = true;
+    this.openBrowserButton.addEventListener('click',()=>void this.openInBrowser());
     vnPlaceDesktopNoteClose(this,toolbar);
     this.host = this.contentEl.createDiv({cls:'lms-modal-editor-host'});
     vnInstallModalResizeHandles(this);
@@ -13970,6 +14124,7 @@ class VnWebViewerModal extends Modal {
       this.resizeObserver = new win.ResizeObserver(() => leaf.onResize?.());
       this.resizeObserver.observe(this.host);
       this.openTabButton.disabled = false;
+      this.openBrowserButton.disabled = false;
       this.openTabButton.focus({preventScroll:true});
     } catch (error) {
       if (this.closed) return;
@@ -13978,30 +14133,80 @@ class VnWebViewerModal extends Modal {
     }
   }
 
+  toggleFullView() {
+    const style = this.modalEl.style;
+    if (this.normalGeometry) {
+      Object.assign(style,this.normalGeometry);
+      this.normalGeometry = null;
+    } else {
+      this.normalGeometry = {width:style.width,height:style.height,top:style.top,left:style.left};
+      Object.assign(style,{width:'100vw',height:'100vh',top:'0px',left:'0px'});
+    }
+    const expanded = Boolean(this.normalGeometry);
+    this.modalEl.classList.toggle('ovn-web-viewer-full',expanded);
+    this.fullViewButton.setAttribute('aria-pressed',String(expanded));
+    this.fullViewButton.textContent = uiText(expanded ? 'weblink.exitFullView' : 'weblink.fullView');
+  }
+
+  currentAddress() {
+    const address = this.leaf?.getViewState()?.state?.url || this.url;
+    if (!address) return null;
+    try {
+      const url = new URL(address);
+      if (['http:','https:'].includes(url.protocol) && url.hostname && !url.username && !url.password) return url.href;
+    } catch (_) {}
+    return null;
+  }
+
+  async openInBrowser() {
+    this.openBrowserButton.disabled = true;
+    try {
+      const address = this.currentAddress();
+      if (!address) throw new Error(uiText('weblink.noBrowserAddress'));
+      await this.ownerWindow.require('electron').shell.openExternal(address);
+      if (!this.closed) this.close();
+    } catch (error) {
+      if (this.closed) return;
+      this.openBrowserButton.disabled = false;
+      new Notice(uiText('weblink.browserError',{error:error?.message || String(error)}),8000);
+    }
+  }
+
   async openInTab() {
     this.openTabButton.disabled = true;
+    this.openBrowserButton.disabled = true;
     const workspace = this.app.workspace;
-    const url = this.leaf?.getViewState()?.state?.url;
+    const url = this.currentAddress();
+    const parent = this.originNoteModal;
     let tab;
     try {
-      const origin = vnAttachedModalOrigin(workspace,this.originLeaf);
-      if (origin) workspace.setActiveLeaf(origin,{focus:false});
-      tab = workspace.getLeaf('tab');
-      await tab.setViewState({type:'webviewer',state:url ? {url,navigate:true} : {},active:true});
+      const origin = vnAttachedModalOrigin(workspace,parent ? parent.previousLeaf : this.originLeaf);
+      const tabs = origin?.parent;
+      if (tabs?.type === 'tabs' && typeof workspace.createLeafInParent === 'function')
+        tab = workspace.createLeafInParent(tabs,tabs.children.length);
+      else {
+        if (origin) workspace.setActiveLeaf(origin,{focus:false});
+        tab = workspace.getLeaf('tab');
+      }
+      await tab.setViewState({type:'webviewer',state:url ? {url,navigate:true} : {},active:false});
       if (this.closed) {
-        tab.detach();
+        vnDetachWebViewer(tab);
         return;
       }
       if (tab.view?.getViewType?.() !== 'webviewer')
         throw new Error(uiText("ui.please-activate-the-obsidian-extension-web-viewer"));
-      this.openedTab = tab;
-      this.close();
     } catch (error) {
-      tab?.detach();
+      if (tab) vnDetachWebViewer(tab);
       if (this.closed) return;
       this.openTabButton.disabled = false;
+      this.openBrowserButton.disabled = false;
       new Notice(error?.message || uiText("ui.web-viewer-could-not-be-opened"),8000);
+      return;
     }
+    this.openedTab = tab;
+    this.close();
+    if (parent && !parent.closed) parent.close();
+    workspace.setActiveLeaf(tab,{focus:true});
   }
 
   onClose() {
@@ -14013,8 +14218,8 @@ class VnWebViewerModal extends Modal {
     catch (error) { console.warn('[Visual Navigator] Web Viewer leaf cleanup:',error); }
     vnModalReleaseRegisteredLeaf(this.layout);
     const workspace = this.app.workspace;
-    const next = this.openedTab || vnAttachedModalOrigin(workspace,this.originLeaf);
-    if (next) workspace.setActiveLeaf(next,{focus:!!this.openedTab});
+    const next = !this.openedTab && vnAttachedModalOrigin(workspace,this.originLeaf);
+    if (next) workspace.setActiveLeaf(next,{focus:false});
     this.contentEl.empty();
     if (this.plugin.webViewerModal === this) this.plugin.webViewerModal = null;
   }
@@ -14933,6 +15138,28 @@ class VisualNavigatorPlugin extends Plugin {
       new Notice(uiText("ui.the-web-link-file-is-no-longer")); return;
     }
     this.openWeblinkAddress(info.url,mode);
+  }
+
+  async chooseWeblinkForNote(source, onSelect) {
+    const files = this.app.vault.getMarkdownFiles().filter(file => file !== source);
+    const items = [];
+    for (let offset = 0; offset < files.length; offset += 32) {
+      const batch = await Promise.all(files.slice(offset, offset + 32).map(async file => {
+        try {
+          const info = vnParseWeblink(await this.app.vault.cachedRead(file));
+          return info?.url ? file : null;
+        } catch (_) { return null; }
+      }));
+      items.push(...batch.filter(Boolean));
+    }
+    new InsertWeblinkPicker(this.app, items, async (file, display) => {
+      try {
+        const info = vnParseWeblink(await this.app.vault.cachedRead(file));
+        if (info?.url && this.app.vault.getAbstractFileByPath(file.path) === file) onSelect(file,info,display);
+        else new Notice(uiText('weblink.unavailable'));
+      } catch (_) { new Notice(uiText('weblink.unavailable')); }
+    }, display => new NewWeblinkModal(this.app, this, null,
+      (file, info) => onSelect(file,info,display)).open()).open();
   }
 
   openWeblinkAddress(address,mode=this.store.data.weblinkOpenMode) {

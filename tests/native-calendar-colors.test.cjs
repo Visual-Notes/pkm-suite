@@ -8,7 +8,7 @@ const test = require('node:test');
 const endpoint = process.env.OBSIDIAN_TEST_CDP;
 const vault = process.env.PKM_CALENDAR_TEST_VAULT;
 
-test('Month colors, calendar settings and event notes in Obsidian', { skip: !endpoint || !vault }, async () => {
+test('Month, week and day colors, calendar settings and event notes in Obsidian', { skip: !endpoint || !vault }, async () => {
   assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
   const { chromium } = require('playwright');
   const browser = await chromium.connectOverCDP(endpoint);
@@ -47,7 +47,7 @@ test('Month colors, calendar settings and event notes in Obsidian', { skip: !end
     settings.setDefaultTimeout(7000);
     await settings.locator('.pkm-suite-settings-content').waitFor();
     await settings.getByRole('button', { name: 'Kalender', exact: true }).click();
-    const field = settings.getByLabel('Grundfarbe für Termine im Monat', { exact: true });
+    const field = settings.getByLabel('Grundfarbe für Termine', { exact: true });
     assert.equal(await field.getAttribute('placeholder'), 'Automatisch');
     const picker = settings.getByLabel('Termin-Grundfarbe wählen', { exact: true });
     assert.match(await picker.inputValue(), /^#[0-9a-f]{6}$/i);
@@ -72,6 +72,20 @@ test('Month colors, calendar settings and event notes in Obsidian', { skip: !end
     await page.waitForFunction(() => document.querySelector('.tk-calendar')?.style.getPropertyValue('--tk-month-event-custom') === '#e5f3ff');
     assert.equal(await color(monthEvent(plain)), 'rgb(229, 243, 255)');
     assert.notEqual(await color(monthEvent(green)), await color(monthEvent(plain)));
+    const greenTint = await color(monthEvent(green));
+    const weekEvent = title => page.locator('.tk-week-event').filter({ hasText: title });
+    await page.locator('button[data-view="timeGridWeek"]').click();
+    await weekEvent(plain).waitFor();
+    assert.equal(await color(weekEvent(plain)), 'rgb(229, 243, 255)');
+    assert.equal(await color(weekEvent(green)), greenTint);
+    await page.locator('button[data-view="timeGridDay"]').click();
+    const dayEvent = title => page.locator('.tk-event').filter({ hasText: title });
+    await dayEvent(plain).waitFor();
+    assert.equal(await color(dayEvent(plain)), 'rgb(229, 243, 255)');
+    assert.equal(await color(dayEvent(green)), greenTint);
+    await page.locator('button[data-view="dayGridMonth"]').click();
+    await monthEvent(plain).waitFor();
+
     const today = page.locator('.tk-calendar [role=cell].tk-today-day').first();
     assert.equal(await today.evaluate(node => getComputedStyle(node).outlineWidth), '1px');
 
@@ -221,7 +235,7 @@ test('Month colors, calendar settings and event notes in Obsidian', { skip: !end
       suite.settingPage.display();
     });
     const reopenedSettings = context.pages().find(tab => tab !== page && tab.url() === 'about:blank') || page;
-    const reset = reopenedSettings.getByLabel('Grundfarbe für Termine im Monat', { exact: true });
+    const reset = reopenedSettings.getByLabel('Grundfarbe für Termine', { exact: true });
     assert.equal(await reset.inputValue(), '#e5f3ff');
     await reopenedSettings.getByLabel('Automatische Terminfarbe wiederherstellen', { exact: true }).click();
     await page.waitForFunction(() => app.plugins.plugins['pkm-suite'].storage.readModule('event-calendar')?.monthEventColor === '');

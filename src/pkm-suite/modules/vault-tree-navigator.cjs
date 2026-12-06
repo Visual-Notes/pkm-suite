@@ -1,4 +1,5 @@
 'use strict';
+const { weblinkNoteMarkdown } = require('../weblink-markdown.cjs');
 const {protectionFor}=require('../folder-protection.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
 const { isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentDestinationProblem, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
@@ -1676,6 +1677,10 @@ class VaultTreeNewWeblinkModal extends Modal {
     url.placeholder = 'https://example.com/';
     urlLabel.appendChild(url);
     urlLabel.appendChild(node('small', 'vtn-weblink-hint', uiText("ui.without-protocol-https-is-automatically-added")));
+    const descriptionLabel = node('label', 'vtn-new-folder-label', uiText('weblink.description'));
+    const description = node('textarea', 'vtn-new-folder-input');
+    description.rows = 3;
+    descriptionLabel.append(description);
     const error = node('p', 'vtn-new-folder-error');
     error.hidden = true;
     error.setAttribute('role', 'alert');
@@ -1686,7 +1691,7 @@ class VaultTreeNewWeblinkModal extends Modal {
     const create = node('button', 'mod-cta vtn-new-folder-submit', uiText("ui.create-web-link"));
     create.type = 'submit';
     actions.append(cancel, create);
-    form.append(titleLabel, urlLabel, locationLabel, defaultRow, error, actions);
+    form.append(titleLabel, urlLabel, descriptionLabel, locationLabel, defaultRow, error, actions);
     this.contentEl.append(form);
     const showError = message => { error.textContent = message; error.hidden = false; };
     for (const field of [title, url]) field.addEventListener('input', () => { error.hidden = true; });
@@ -1713,7 +1718,7 @@ class VaultTreeNewWeblinkModal extends Modal {
       create.disabled = true;
       try {
         assertOrdinaryFileTarget(this.app,path);
-        await this.app.vault.create(path, `> [!info] Weblink\n> [Webseite öffnen](<${address}>)\n`);
+        await this.app.vault.create(path, weblinkNoteMarkdown(address, description.value));
         this.plugin.revealMovedEntry(path, false, this.sourceView);
         this.close();
         new Notice(uiText("ui.web-link-created", {0: (filename)}));

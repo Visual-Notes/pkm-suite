@@ -1,3 +1,4 @@
+const {addWeblinkDisplay} = require('../weblink-display.cjs');
 const { normalizeTag: lmsNormalizeTag, tagsFromProperty: lmsTagsFromProperty } = require('../note-tags.cjs');
 const { isNoteLocalAttachment: lmsTrashLocalAssetOwnership } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
@@ -6,7 +7,7 @@ const lmsPdfWidth=require('../pdf-width.cjs');
 const {openMobileWeblink}=require('../mobile-weblink.cjs');
 const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColor}=require('../backdrop.cjs');
 const {normalizeLightbox,changeLightbox,lightboxGeometry,lightboxBackground,lightboxInk}=require('../lightbox.cjs');
-const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField } = require("obsidian");
+const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, setIcon, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField } = require("obsidian");
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 const { ViewPlugin, EditorView, Decoration, keymap } = require("@codemirror/view");
 const { EditorSelection, EditorState, ChangeSet, Transaction, StateField, Prec } = require("@codemirror/state");
@@ -1569,18 +1570,43 @@ function lmsWebMarkdownLabel(value) {
     .replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/([\\\[\]])/g, '\\$1');
 }
-function lmsWebCardMarkdown(data, imageEmbed = '') {
+function lmsWebCardMarkdown(data, imageEmbed = '', noteWeblink = false) {
   const url = lmsWebUrl(data.url);
   if (!url) return null;
   const title = lmsWebMarkdownLabel(data.title) || new URL(url).hostname;
   const domain = new URL(url).hostname.replace(/^www\./i, '');
-  const desc = lmsWebCleanText(data.description);
+  const desc = noteWeblink ? String(data.description || '').trim() : lmsWebCleanText(data.description);
   const components = [`[${title}](<${url}>)`];
-  if (desc) components.push(`<span class="lms-web-description">${lmsGridCaptionEscape(desc)}</span>`);
+  if (desc) components.push(`<span class="lms-web-description">${lmsGridCaptionEscape(desc).replace(/\r?\n/g,'&#10;')}</span>`);
   components.push(`<span class="lms-web-domain">${lmsGridCaptionEscape(domain)}</span>`);
-  return '> [!LMS-WEB]\n> ' + components.join(' ') +
+  const marker = noteWeblink ? '> [!LMS-WEB|pkm-weblink]' : '> [!LMS-WEB]';
+  return marker + '\n> ' + components.join(' ') +
     (imageEmbed ? '\n>\n> ' + imageEmbed : '');
 }
+function lmsWebInlineMarkdown(data) {
+  const url = lmsWebUrl(data.url);
+  if (!url) return null;
+  const title = lmsWebMarkdownLabel(data.title) || new URL(url).hostname;
+  const description = encodeURIComponent(JSON.stringify(data.description?.trim() || '')).replace(/-/g,'%2D');
+  return `[${title}](<${url}>) <!-- pkm-weblink:${description} -->`;
+}
+
+function lmsWebInlineData(raw) {
+  const managed = /^\[((?:\\.|[^\]\\\n])+)\]\(<(https?:\/\/[^>\n]+)>\) <!-- pkm-weblink:([^\s]+) -->$/u.exec(raw.trim());
+  if (!managed) {
+    const link = lmsWebStandaloneLink(raw);
+    return link && {...link, display:'inline'};
+  }
+  const url = lmsWebUrl(managed[2]);
+  if (!url) return null;
+  let description;
+  try { description = JSON.parse(decodeURIComponent(managed[3])); }
+  catch (_) { return null; }
+  if (typeof description !== 'string') return null;
+  const title = lmsGridCaptionUnescape(managed[1].replace(/\\([\[\]\\])/g,'$1'));
+  return {url,title,description,display:'inline'};
+}
+
 function lmsWebCardData(view, lineNumber) {
   const info = calloutLineInfo(view, lineNumber);
   if (!info || info.type !== 'LMS-WEB' || info.first !== lineNumber ||
@@ -1596,8 +1622,8 @@ function lmsWebCardData(view, lineNumber) {
     doc.line(info.contentFirst+1+i).text.replace(/^\s*> ?/, '').trim())
     .find(line => /^!\[\[[^\]\n]+\]\]$/.test(line) ||
       /^!\[[^\]\n]*\]\((?:<[^>\n]+>|[^)\n]+)\)$/.test(line)) || '';
-  return {info, url, title:lmsGridCaptionUnescape(link[1].replace(/\\([\[\]\\])/g,'$1')),
-    description: descMatch ? lmsGridCaptionUnescape(descMatch[1]) : '', image};
+  return {info, url, display:'card', title:lmsGridCaptionUnescape(link[1].replace(/\\([\[\]\\])/g,'$1')),
+    description: descMatch ? lmsGridCaptionUnescape(descMatch[1].replace(/&#10;/g,'\n')) : '', image};
 }
 async function lmsWebMetadata(url) {
   // Explicit user click only. DOMParser does not execute remote scripts.
@@ -1798,14 +1824,18 @@ function lmsNewTableMarkdown(columns, rows) {
   const data='| '+Array(columns).fill(' ').join(' | ')+' |';
   return [header,delimiter,...Array(rows).fill(data)].join('\n');
 }
+function lmsCanInsertAfterBlock(view, block) {
+  const doc=view.state.doc;
+  return !doc.length || Boolean(block && !block.callout && Number.isInteger(block.last) &&
+    block.last >= 1 && block.last <= doc.lines &&
+    !lmsTableIsFrontmatterLine(doc,block.first) &&
+    !isRequiredStructuralSeparatorLine(view,block.first));
+}
+
 function lmsTableInsertAfterChange(view, block, text) {
-  if (!text) return null;
+  if (!text || !lmsCanInsertAfterBlock(view,block)) return null;
   const doc=view.state.doc;
   if (!doc.length) return {from:0,to:0,insert:text+'\n'};
-  if (!block || block.callout || !Number.isInteger(block.last) ||
-      block.last < 1 || block.last > doc.lines ||
-      lmsTableIsFrontmatterLine(doc,block.first) ||
-      isRequiredStructuralSeparatorLine(view,block.first)) return null;
   const at=block.last < doc.lines ? doc.line(block.last).to + 1 : doc.length;
   const before=doc.sliceString(0,at), after=doc.sliceString(at);
   const beforeGap=before.endsWith('\n\n') ? '' : (before.endsWith('\n')?'\n':'\n\n');
@@ -3511,30 +3541,40 @@ class LmsWebCardModal extends Modal {
     this.noteFile=noteFile;
     this.lineNumber=lineNumber;
     this.snapshot=sourceSnapshot;
-    this.existing=original;
     this.applyChange=applyChange;
-    const link=original || lmsWebStandaloneLink(sourceSnapshot);
+    const link=original || lmsWebInlineData(sourceSnapshot);
+    this.display=link.display;
+    this.isCard=link.display === 'card';
     this.details={url:link.url, title:link.title || new URL(link.url).hostname,
       description:link.description || '', image:link.image || ''};
     this.remoteImage='';
   }
   onOpen() {
     this.modalEl.addClass('lms-web-modal');
-    this.setTitle(this.existing ? uiText("ui.editing-a-web-link-card") : uiText("ui.show-web-link-as-a-card"));
+    this.setTitle(uiText('weblink.edit'));
     const root=this.contentEl;
     root.empty();
     root.addClass('lms-web-dialog');
-    root.createEl('p',{text:uiText("ui.the-web-address-and-additional-information-stay")});
-    const line=root.createDiv({cls:'lms-web-url'});
-    line.setText(this.details.url);
+    addWeblinkDisplay(root,uiText,this.display,value=>{this.display=value;});
+    const addressSetting=new Setting(root).setName(uiText("ui.web-address-2")).addText(field=>{
+      field.setValue(this.details.url).onChange(value=>{
+        this.details.url=value;
+        this.remoteImage='';
+      });
+      field.inputEl.inputMode='url';
+      field.inputEl.setAttribute('aria-label',uiText("ui.web-address-2"));
+    });
+    addressSetting.settingEl.addClass('lms-web-field');
     const titleSetting=new Setting(root).setName(uiText("calendar.eventTitle")).addText(t=> {
       t.setValue(this.details.title).onChange(v=>this.details.title=v);
+      t.inputEl.setAttribute('aria-label',uiText("calendar.eventTitle"));
       this.titleInput=t;
     });
     titleSetting.settingEl.addClass('lms-web-field');
     const descriptionSetting=new Setting(root).setName(uiText("calendar.description")).addTextArea(t=> {
       t.setValue(this.details.description).onChange(v=>this.details.description=v);
       t.inputEl.rows=3;
+      t.inputEl.setAttribute('aria-label',uiText("calendar.description"));
       this.descInput=t;
     });
     descriptionSetting.settingEl.addClass('lms-web-field');
@@ -3543,7 +3583,11 @@ class LmsWebCardModal extends Modal {
     this.fetchButton.addEventListener('click',async()=>{
       this.fetchButton.disabled=true;
       try {
-        const metadata=await lmsWebMetadata(this.details.url);
+        const url=lmsWebSourceUrl(this.details.url);
+        if (!url) throw new Error(uiText("ui.invalid-web-address"));
+        const address=this.details.url;
+        const metadata=await lmsWebMetadata(url);
+        if (this.details.url !== address) return;
         if (metadata.title) { this.details.title=metadata.title; this.titleInput.setValue(metadata.title); }
         if (metadata.description) { this.details.description=metadata.description; this.descInput.setValue(metadata.description); }
         this.remoteImage=metadata.image;
@@ -3553,7 +3597,7 @@ class LmsWebCardModal extends Modal {
       } finally { this.fetchButton.disabled=false; }
     });
     this.previewStatus=root.createEl('p',{cls:'lms-web-hint',text:uiText("ui.optional-fetch-metadata-once-when-requested")});
-    if (!this.existing?.image) {
+    if (!this.details.image) {
       const imageRow=new Setting(root).setName(uiText("ui.save-the-detected-thumbnail-locally"))
         .setDesc(uiText("ui.uses-the-obsidian-attachment-folder-configured-for"))
         .addToggle(t=>t.setValue(true).onChange(v=>this.includeImage=v));
@@ -3561,7 +3605,7 @@ class LmsWebCardModal extends Modal {
     }
     const buttons=root.createDiv({cls:'lms-web-actions lms-web-footer'});
     buttons.createEl('button',{text:uiText("calendar.cancel"),cls:'lms-web-secondary-action'}).addEventListener('click',()=>this.close());
-    const save=buttons.createEl('button',{text:this.existing?uiText("ui.save-changes"):uiText("ui.creating-a-map"),cls:'mod-cta'});
+    const save=buttons.createEl('button',{text:uiText("ui.save-changes"),cls:'mod-cta'});
     save.addEventListener('click',async()=>{
       save.disabled=true;
       let created=null;
@@ -3571,14 +3615,18 @@ class LmsWebCardModal extends Modal {
         if (at<1 || at>doc.lines || !(this.app.vault.getAbstractFileByPath(this.noteFile.path) instanceof TFile) ||
             lmsFileForEditor(this.app,this.cmView)?.path !== this.noteFile.path)
           throw new Error(uiText("ui.the-original-note-is-no-longer-open-in-this"));
-        const current=this.existing
-          ? lmsWebCardData(this.cmView,at) : lmsWebStandaloneLink(doc.line(at).text);
-        const originalNow=this.existing
+        const current=this.isCard
+          ? lmsWebCardData(this.cmView,at) : lmsWebInlineData(doc.line(at).text);
+        const originalNow=this.isCard
           ? current && doc.sliceString(doc.line(current.info.first).from,doc.line(current.info.last).to)
           : doc.line(at).text;
         if (originalNow !== this.snapshot) throw new Error(uiText("ui.the-link-has-since-been-changed-please-reopen"));
-        let image=this.existing?.image || '';
-        if (!image && this.remoteImage && this.includeImage) {
+        let image=this.details.image;
+        const address=lmsWebSourceUrl(this.details.url);
+        if (!address) throw new Error(uiText("ui.invalid-web-address"));
+        const values={...this.details,url:address};
+        const display=this.display;
+        if (display === 'card' && !image && this.remoteImage && this.includeImage) {
           try {
             created=await lmsWebSaveThumbnail(this.app,this.noteFile,this.remoteImage);
             image=created.markdown;
@@ -3591,17 +3639,18 @@ class LmsWebCardModal extends Modal {
         }
         // Fetching the image takes time: check again before the document edit.
         const after=this.cmView.state.doc;
-        const latest=this.existing ? lmsWebCardData(this.cmView,at) : null;
-        const afterText=this.existing
+        const latest=this.isCard ? lmsWebCardData(this.cmView,at) : null;
+        const afterText=this.isCard
           ? latest && after.sliceString(after.line(latest.info.first).from,after.line(latest.info.last).to)
           : at<=after.lines ? after.line(at).text : null;
-        if (afterText !== this.snapshot ||
+        if (after !== doc || afterText !== this.snapshot || this.cmView.state.readOnly ||
             lmsFileForEditor(this.app,this.cmView)?.path !== this.noteFile.path)
           throw new Error(uiText("ui.the-note-has-changed-during-loading-no-card-inserted"));
-        const replacement=lmsWebCardMarkdown(this.details,image);
+        let replacement=display === 'card' ? lmsWebCardMarkdown(values,image,true) : lmsWebInlineMarkdown(values);
+        if (replacement && display === 'inline' && image) replacement += '\n\n' + image;
         if (!replacement) throw new Error(uiText("ui.invalid-web-address"));
         const from=after.line(at).from;
-        const to=this.existing ? after.line(latest.info.last).to : after.line(at).to;
+        const to=this.isCard ? after.line(latest.info.last).to : after.line(at).to;
         const change={from,to,insert:replacement};
         if (this.applyChange) this.applyChange(change);
         else this.cmView.dispatch({changes:change,
@@ -4994,15 +5043,16 @@ function lmsRenderedCalloutOrRuleClickGuard(event) {
     // background, title area or domain text is clicked. CodeMirror otherwise
     // converts the entire rendered callout back to Markdown on mousedown.
     // Block pointer/mousedown BEFORE that transition; on the following click,
-    // let native links and image previews run normally (Obsidian's browser /
-    // image lightbox), and leave the explicit native edit button untouched.
+    // let the Web Viewer handler and image previews receive the click.
+    // The explicit native edit button remains available.
     if (kind === 'lms-web') {
       const editControl = target.closest(
         '.edit-block-button, input, textarea, select, button, [role="button"], [contenteditable="true"]');
       // CodeMirror's outer contenteditable ancestor is NOT inside the card.
       if (editControl && callout.contains(editControl)) return;
       const nativeAction = target.closest('a[href], .image-embed, .internal-embed, img');
-      if (event.type === 'click' && nativeAction && callout.contains(nativeAction)) return;
+      if (event.type === 'click' && (lmsRenderedWebCardLink(callout) ||
+          (nativeAction && callout.contains(nativeAction)))) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       return;
@@ -5056,6 +5106,7 @@ function parseLmsCalloutMarker(text) {
   };
   if (!type.startsWith('LMS-')) return marker;
   if (match[4]) return null; // Managed cards do not fold.
+  if (type === 'LMS-WEB' && match[3] === 'pkm-weblink') return {...marker, noteWeblink:true};
   if (type === 'LMS-WEB' || type === 'LMS-FILE') return match[3] === undefined ? marker : null;
   if (type !== 'LMS-GRID') return null;
   if (match[3] === undefined) return marker;
@@ -5140,6 +5191,7 @@ function calloutLineInfo(view, lineNumber) {
 
   return {
     type: marker.type,
+    noteWeblink: marker.noteWeblink,
     title: marker.title,
     columns: marker.columns,
     aspectRatio: marker.aspectRatio,
@@ -15271,7 +15323,7 @@ const editorExtension = [
       : !hasLmsSelection ? targetAtY(this.view, event.clientY)?.line : null;
     const webDoc=this.view.state.doc;
     const eligibleLink=Number.isInteger(linkLine) && linkLine>=1 && linkLine<=webDoc.lines
-      ? lmsWebStandaloneLink(webDoc.line(linkLine).text) : null;
+      ? lmsWebInlineData(webDoc.line(linkLine).text) : null;
     const selectedWeb=selectedCalloutRanges.length===1
       ? lmsWebCardData(this.view,selectedCalloutRanges[0][0]) : null;
     // Keep YouTube as ONE unobtrusive context-menu entry. Existing native
@@ -15314,38 +15366,46 @@ const editorExtension = [
     }
 
     const webSourceFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
-    if ((eligibleLink && webSourceFile) && !gridMenu) menu.addSeparator();
-    if (eligibleLink && webSourceFile) menu.addItem(item=>item.setTitle(uiText("ui.show-web-link-as-a-card"))
-      .setIcon('panel-top').setDisabled(!eligibleLink || !webSourceFile)
-      .onClick(()=> {
-        if (!eligibleLink || !webSourceFile || !menuSourceUnchanged()) return;
-        new LmsWebCardModal(lmsPluginApp,this.view,webSourceFile,linkLine,
-          this.view.state.doc.line(linkLine).text,null,
-          change=>this.lmsGalleryApply(change,'input.lms-web-card')).open();
-      }));
-    if (selectedWeb && selectedCalloutRanges[0][1]===selectedWeb.info.last) {
-      const at=selectedWeb.info.first;
+    const weblinkBlock = calloutHoverTarget && markdownBlockRange(this.view,calloutHoverTarget.line);
+    const weblinkAnchor = weblinkBlock?.callout
+      ? {first:weblinkBlock.callout.first,last:weblinkBlock.callout.last} : weblinkBlock;
+    const openingFence = weblinkAnchor?.kind === 'codeblock'
+      ? /^\s*(`{3,}|~{3,})/.exec(webDoc.line(weblinkAnchor.first).text)?.[1] : null;
+    const closingFence = openingFence && weblinkAnchor.last > weblinkAnchor.first &&
+      /^\s*(`{3,}|~{3,})\s*$/.exec(webDoc.line(weblinkAnchor.last).text)?.[1];
+    const insideUnclosedFence = openingFence &&
+      (!closingFence || closingFence[0] !== openingFence[0] || closingFence.length < openingFence.length);
+    if (webSourceFile && !this.view.state.readOnly && !insideUnclosedFence &&
+        lmsCanInsertAfterBlock(this.view,weblinkAnchor)) {
       if (!gridMenu) menu.addSeparator();
-      const webCardMenu = lmsCreateSubmenu(uiText("ui.web-link-map"), 'panel-top');
-      webCardMenu.addItem(item=>item.setTitle(uiText("ui.edit-web-link-card"))
-        .setIcon('pencil').setDisabled(!webSourceFile)
-        .onClick(()=>{
-          if (!menuSourceUnchanged()) return;
-          const d=this.view.state.doc;
-          new LmsWebCardModal(lmsPluginApp,this.view,webSourceFile,at,
-            d.sliceString(d.line(at).from,d.line(selectedWeb.info.last).to),selectedWeb,
-            change=>this.lmsGalleryApply(change,'input.lms-web-card-edit')).open();
-        }));
-      webCardMenu.addItem(item=>item.setTitle(uiText("ui.show-as-a-regular-web-link"))
-        .setIcon('link').onClick(()=>{
-          if (!menuSourceUnchanged()) return;
-          const d=this.view.state.doc;
-          const latest=lmsWebCardData(this.view,at);
-          if (!latest) return;
-          const old=d.line(at),last=d.line(latest.info.last);
-          const text=`[${lmsWebMarkdownLabel(latest.title)}](<${latest.url}>)`;
-          this.lmsGalleryApply({from:old.from,to:last.to,insert:text},'input.lms-web-unpack');
-        }));
+      menu.addItem(item=>item.setTitle(uiText('weblink.insert')).setIcon('globe').onClick(()=>{
+        if (!menuSourceUnchanged()) return;
+        void lmsPluginInstance?.suiteChooseWeblink?.(webSourceFile,(file,info,display)=>{
+          if (this.lmsViewDestroyed || !menuSourceUnchanged() || this.view.state.readOnly ||
+              lmsFileForEditor(lmsPluginApp,this.view) !== webSourceFile) {
+            new Notice(uiText('weblink.insertStale'));
+            return;
+          }
+          const data={...info,title:file.basename};
+          const markdown = display === 'inline' ? lmsWebInlineMarkdown(data) : lmsWebCardMarkdown(data,'',true);
+          const change = lmsTableInsertAfterChange(this.view,weblinkAnchor,markdown);
+          if (change) this.lmsGalleryApply(change,'input.lms-weblink-insert');
+        });
+      }));
+    }
+    const editableWeb = selectedWeb && selectedCalloutRanges[0][1] === selectedWeb.info.last
+      ? selectedWeb : eligibleLink;
+    if (editableWeb && webSourceFile && !this.view.state.readOnly &&
+        (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock')) {
+      const first=editableWeb.info?.first ?? linkLine;
+      const last=editableWeb.info?.last ?? first;
+      if (!gridMenu) menu.addSeparator();
+      menu.addItem(item=>item.setTitle(uiText('weblink.edit')).setIcon('pencil').onClick(()=>{
+        if (!menuSourceUnchanged()) return;
+        const snapshot=webDoc.sliceString(webDoc.line(first).from,webDoc.line(last).to);
+        new LmsWebCardModal(lmsPluginApp,this.view,webSourceFile,first,snapshot,editableWeb,
+          change=>this.lmsGalleryApply(change,'input.lms-web-edit')).open();
+      }));
     }
 
     // LMS 0.19.139: reversible file card ⇄ native embedded PDF.
@@ -18389,6 +18449,27 @@ function lmsMobileWeblinkClick(app, event) {
   event.stopImmediatePropagation();
 }
 
+function lmsRenderedWebCardLink(card) {
+  const content = card?.querySelector(':scope > .callout-content');
+  return [...(content?.querySelectorAll('a[href]') || [])].find(anchor =>
+    anchor.closest('.callout') === card && lmsWebUrl(anchor.getAttribute('href')));
+}
+
+function lmsDecorateWebCards(root) {
+  const selector='.callout[data-callout="lms-web"]';
+  const cards=[...(root.querySelectorAll?.(selector) || [])];
+  if (root.matches?.(selector)) cards.unshift(root);
+  for (const card of cards) {
+    const link=lmsRenderedWebCardLink(card);
+    if (!link || link.querySelector('.lms-web-globe')) continue;
+    const icon=link.ownerDocument.createElement('span');
+    icon.className='lms-web-globe';
+    icon.setAttribute('aria-hidden','true');
+    setIcon(icon,'globe');
+    link.prepend(icon);
+  }
+}
+
 // Render-only mobile flow: move the existing embed, never clone an asset/link.
 function lmsWebMobileLayout(root) {
   const doc = root.ownerDocument || root;
@@ -18419,7 +18500,7 @@ function lmsWebMobileLayout(root) {
 function lmsHasVtnWeblinkMarker(doc) {
   const iter = doc.iterLines();
   while (!iter.next().done) {
-    if (/^> \[!(?:info\] Weblink|lms-web\])$/i.test(iter.value.trim())) return true;
+    if (/^> \[!(?:info\] Weblink|lms-web(?:\|pkm-weblink)?\])$/i.test(iter.value.trim())) return true;
   }
   return false;
 }
@@ -18436,6 +18517,7 @@ const lmsVtnWeblinkLiveExtension = ViewPlugin.fromClass(class {
       this.frame = null;
       if (!this.hasWeblink || this.view.destroyed) return;
       lmsFormatVtnWeblinkCallouts(this.view.dom);
+      lmsDecorateWebCards(this.view.dom);
       lmsWebMobileLayout(this.view.dom);
     });
   }
@@ -18454,7 +18536,7 @@ const lmsVtnWeblinkLiveExtension = ViewPlugin.fromClass(class {
           const first = doc.lineAt(fromB).number;
           const last = doc.lineAt(toB).number;
           for (let n = first; n <= last; n++) {
-            if (/^> \[!(?:info\] Weblink|lms-web\])$/i.test(doc.line(n).text.trim())) {
+            if (/^> \[!(?:info\] Weblink|lms-web(?:\|pkm-weblink)?\])$/i.test(doc.line(n).text.trim())) {
               this.hasWeblink = true;
               break;
             }
@@ -19718,12 +19800,23 @@ class LineMarginSelector extends Plugin {
     this.pdfWidthsDisposed=false;
     this.registerMarkdownPostProcessor((element,context)=>lmsInstallPdfWidths(element,context,this));
     this.registerMarkdownPostProcessor(element => lmsAudioRefreshRendered(element));
-    this.registerMarkdownPostProcessor(element => lmsWebMobileLayout(element));
+    this.registerMarkdownPostProcessor(element => {
+      lmsDecorateWebCards(element);
+      lmsWebMobileLayout(element);
+    });
     this.registerDomEvent(document,'click',event=>{
-      if(document.body.classList.contains('is-mobile')){lmsMobileWeblinkClick(this.app,event);return;}
       if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
-      const link=event.target?.closest?.('.lms-vtn-weblink-open-link');
-      if(!link||!this.suiteOpenWeblinkAddress?.(link.getAttribute('href')))return;
+      const card=event.target?.closest?.('.callout[data-callout="lms-web"]');
+      const cardLink=lmsRenderedWebCardLink(card);
+      if (cardLink) {
+        const control=event.target.closest('a,button');
+        if (control && control !== cardLink) return;
+        if (event.target.closest('.image-embed, .internal-embed')) return;
+      } else if(document.body.classList.contains('is-mobile')){
+        lmsMobileWeblinkClick(this.app,event);return;
+      }
+      const link=cardLink || event.target?.closest?.('.lms-vtn-weblink-open-link');
+      if(!link||!this.suiteOpenWeblinkAddress?.(link.getAttribute('href'),cardLink?'modal':undefined))return;
       event.preventDefault();
       event.stopImmediatePropagation();
     },true);
