@@ -7273,7 +7273,8 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
   const protection = protectionFor(app);
   const protectedRoots = protection?.settings.paths ?? [];
   const excludedFolders = [];
-  const files = listFolderAttachmentFiles(folder, !!recursive, protectedRoots, excludedFolders);
+  const include = file=>!hooks.attachmentsOnly || folderCleanupIsAttachment(file);
+  const files = listFolderAttachmentFiles(folder, !!recursive, protectedRoots, excludedFolders).filter(include);
   const fileSnapshots = files.map(folderScanSnapshot);
   const cachesMissing = [];
   const unresolvedLinks = [];
@@ -7395,7 +7396,7 @@ async function scanFolderAttachments(app, folderPath, recursive = false, hooks =
     stale = latestMd.length !== markdown.length || latestMd.some((file,i)=>file !== markdown[i] || folderScanSnapshot(file)!==noteSnapshots[i]);
   }
   if (!stale) {
-    const latestFiles = listFolderAttachmentFiles(folder,!!recursive,protectedRoots);
+    const latestFiles = listFolderAttachmentFiles(folder,!!recursive,protectedRoots).filter(include);
     stale = latestFiles.length !== files.length || latestFiles.some((file,i)=>file!==files[i] || folderScanSnapshot(file)!==fileSnapshots[i]);
   }
   if (!stale) {
@@ -7575,6 +7576,7 @@ class FolderAttachmentsResultsModal extends Modal {
     this.render();
     try {
       const result=await scanFolderAttachments(this.app,this.folderPath,this.recursive,{
+        attachmentsOnly:true,
         isCancelled:()=>this.closed||this.generation!==id,
         onProgress:({phase,done,total})=>{
           if(this.closed||this.generation!==id)return;
@@ -7615,8 +7617,12 @@ class FolderAttachmentsResultsModal extends Modal {
       refresh.addEventListener('click',()=>{this.error=null;this.refreshed=true;void this.scan();});
       actions.append(back,refresh);
       if(this.result && !this.result.scanCoverage.stale && this.result.attachments.length){
-        const cleanup=el('button','', uiText("ui.watch-cleanup-preview"));cleanup.type='button';
-        cleanup.addEventListener('click',()=>{this.close();new FolderCleanupModal(this.app,this.plugin,this.folderPath,this.recursive).open();});
+        const noReference=this.result.attachments.filter(item=>item.status==='no-known-reference');
+        const cleanup=el('button','',uiText(noReference.length?'folderCleanup.reviewNoReference':'ui.watch-cleanup-preview'));cleanup.type='button';
+        cleanup.addEventListener('click',()=>{
+          this.close();
+          new FolderCleanupModal(this.app,this.plugin,this.folderPath,this.recursive,noReference.map(row=>row.sourcePath)).open();
+        });
         actions.append(cleanup);
       }
       if(this.refreshed&&this.result)actions.append(el('span','ovn-modal-action-feedback',uiText("ui.re-tested")));
@@ -7674,24 +7680,8 @@ class FolderAttachmentsResultsModal extends Modal {
     }
     if(coverage.stale)this.contentEl.append(el('p','ovn-form-error',uiText("ui.please-select-re-check-before-drawing-any")));
     if(total&&!coverage.stale){
-      // Explain the *consequences* of cleanup before opening its preview.
-      // This is descriptive only: no planning or mutation happens in this modal.
       const next=el('section','ovn-folder-scan-next');
-      next.append(el('h4','ovn-folder-scan-next-title',uiText("ui.what-happens-when-you-clean-up")));
-      if(used.length)next.append(el('p','',
-        uiText("ui.vn-checks-whether-they-are-already-in", {0: uiText(used.length === 1 ? 'attachmentScan.oneReferencedFile' : 'attachmentScan.referencedFileCount', {count: used.length})})+
-        uiText("ui.if-a-relocation-is-necessary-copies-are") +
-        uiText("ui.only-after-successful-inspection-do-the-originals") +
-        uiText("ui.files-in-the-correct-location-remain-unchanged")));
-      if(candidates.length)next.append(el('p','',
-        uiText("ui.without-detected-use", {0: countFiles(candidates.length)})+
-        uiText("ui.vn-suggests-moving-it-to-the-trash")));
-      if(uncertain.length)next.append(el('p','',
-        uiText(uncertain.length === 1 ? 'attachmentScan.oneUncertainFile' : 'attachmentScan.uncertainFileCount', {count: uncertain.length})+
-        uiText("ui.these-files-are-not-automatically-removed")));
-      next.append(el('p','ovn-folder-scan-next-hint',
-        uiText("ui.watch-cleanup-preview-shows-the-intended-changes") +
-        uiText("ui.until-the-separate-last-confirmation-no-file")));
+      next.append(el('p','',uiText(candidates.length?'folderCleanup.nextNoReference':'folderCleanup.nextRelocate')));
       this.contentEl.append(next);
     }else{
       this.contentEl.append(el('p','ovn-folder-scan-readonly',
@@ -7714,7 +7704,7 @@ class FolderAttachmentsResultsModal extends Modal {
         const filtered=r.attachments.filter(item=>{
           if(!predicate(item))return false;
           if(filter==='referenced'&&!item.noteCount)return false;
-          if(filter==='no-known-reference'&&item.noteCount)return false;
+          if(filter==='no-known-reference'&&item.status!=='no-known-reference')return false;
           if(filter==='multiple'&&item.noteCount<2)return false;
           if(filter==='uncertain'&&item.status!=='uncertain')return false;
           return !searchTerm||item.sourcePath.toLocaleLowerCase().includes(searchTerm)||
@@ -7829,7 +7819,7 @@ class FolderAttachmentsResultsModal extends Modal {
 // after verifiable copies, link rewrites and a fresh reference scan.
 function folderCleanupPreviewSignature(model) {
   return JSON.stringify({folderPath:model.folderPath,recursive:model.recursive,relocateUsed:model.relocateUsed,
-    files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.eligible,x.protectedRelocation,x.relocationIssue,x.originalAssigned]),
+    files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.protectedRelocation,x.relocationIssue,x.originalAssigned]),
     copies:model.copies.map(x=>[x.sourcePath,x.targetPath]),
     notes:model.notes.map(x=>[x.path,x.text,x.edits]),
     fingerprints:[...model.fingerprints.entries()].sort((a,b)=>a[0].localeCompare(b[0])),
@@ -7841,7 +7831,10 @@ const FOLDER_CLEANUP_ATTACHMENT_EXTENSIONS = new Set([
   'zip','7z','rar','tar','gz','doc','docx','xls','xlsx','ppt','pptx','epub','txt',
   'ttf','otf','woff','woff2','psd','ai','eps','indd','raw','dng','cr2','nef'
 ]);
-function folderCleanupIsAttachment(row){return FOLDER_CLEANUP_ATTACHMENT_EXTENSIONS.has(row.extension);}
+function folderCleanupIsAttachment(file){return FOLDER_CLEANUP_ATTACHMENT_EXTENSIONS.has(file.extension.toLowerCase());}
+function folderCleanupCanTrash(row){
+  return row.status==='no-known-reference'&&!row.canvasUsed&&folderCleanupIsAttachment(row);
+}
 function folderCleanupName(path){return path.split('/').pop();}
 function folderCleanupSafeTargetPath(folder,name){return folder?`${folder}/${name}`:name;}
 // Text files with Canvas file nodes are a real exception to Markdown's link
@@ -7887,8 +7880,8 @@ async function folderCleanupDirtyEditors(app, equal=(a,b)=>a===b) {
   return warnings;
 }
 async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=true) {
-  const scan=await scanFolderAttachments(app,folderPath,recursive);
-  const files=scan.attachments.map(item=>({...item,snapshot:null,canvasUsed:false,eligible:folderCleanupIsAttachment(item)}));
+  const scan=await scanFolderAttachments(app,folderPath,recursive,{attachmentsOnly:true});
+  const files=scan.attachments.map(item=>({...item,snapshot:null,canvasUsed:false}));
   const fileObjects=new Map();
   const blockers=[];
   if(scan.scanCoverage.stale)blockers.push(uiText("ui.files-or-references-were-changed-during-the-exam"));
@@ -7922,7 +7915,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
     }
     return noteSnapshots.get(notePath);
   };
-  for(const row of files.filter(item=>relocateUsed&&item.noteCount>0&&item.eligible)){
+  for(const row of files.filter(item=>relocateUsed&&item.noteCount>0)){
     try{
       const destinations=row.referencedBy.map(notePath=>({notePath,dir:folderCleanupTargetFolder(app,notePath)}));
       const source=fileObjects.get(row.sourcePath);
@@ -8021,7 +8014,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
   const result={copied:[],notesChanged:[],trashed:[],retained:[],errors:[],success:false};
   const selected=new Set(selectedPaths||[]);
   if(!preview||!Array.isArray(selectedPaths))return {...result,errors:[uiText("ui.no-confirmed-selection")]};
-  if([...selected].some(x=>!preview.files.some(row=>row.sourcePath===x&&row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible)))
+  if([...selected].some(x=>!preview.files.some(row=>row.sourcePath===x&&folderCleanupCanTrash(row))))
     return {...result,errors:[uiText("ui.invalid-file-selection-nothing-has-been-changed")]};
   try {
     const fresh=await prepareFolderCleanup(app,preview.folderPath,preview.recursive,preview.relocateUsed);
@@ -8077,7 +8070,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
     const trashCandidates=fresh.files.filter(row=>selected.has(row.sourcePath)||copiedSources.has(row.sourcePath));
     // Obsidian reindexes our saved link edits asynchronously. Give it a
     // bounded opportunity to settle, then keep the ordinary fail-closed checks.
-    const scan=()=>scanFolderAttachments(app,preview.folderPath,preview.recursive);
+    const scan=()=>scanFolderAttachments(app,preview.folderPath,preview.recursive,{attachmentsOnly:true});
     const indexReady=({scanCoverage:coverage})=>
       !coverage.stale&&coverage.metadataComplete&&!coverage.unclassifiableLinkCount;
     let verify=await scan();
@@ -8116,7 +8109,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
         retain(uiText('folderCleanup.incompleteLinks'));continue;
       }
       // A fresh per-file inspection immediately before trash, no global all-or-nothing deletion.
-      const last=await scanFolderAttachments(app,preview.folderPath,preview.recursive);
+      const last=await scan();
       const lastItem=last.attachments.find(x=>x.sourcePath===row.sourcePath);
       if(!indexReady(last)||lastItem?.status!=='no-known-reference'||changed()){
         retain(uiText("ui.file-or-reference-changed-since-checking"));continue;
@@ -8132,23 +8125,25 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
   return result;
 }
 class FolderCleanupModal extends Modal {
-  constructor(app,plugin,folderPath,recursive){
+  constructor(app,plugin,folderPath,recursive,noReference=[]){
     super(app);this.plugin=plugin;this.folderPath=folderPath;this.recursive=recursive;
+    this.previousNoReference=new Set(noReference);
     this.preview=null;this.selected=new Set();this.confirming=false;this.running=false;this.preparing=false;this.result=null;this.closed=false;
-    this.relocateUsed=true;
+    this.relocateUsed=false;
   }
   onOpen(){this.modalEl.classList.add('ovn-modal','ovn-folder-scan-results','ovn-folder-cleanup-modal');void this.prepare();}
   onClose(){this.closed=true;}
   close(){if(this.running)return;super.close();}
   async prepare(keepSelection=false){
     if(this.running||this.preparing)return;
+    if(this.result)this.previousNoReference.clear();
     this.preparing=true;this.confirming=false;this.preview=null;this.result=null;
     this.render();
     try{
       const model=await prepareFolderCleanup(this.app,this.folderPath,this.recursive,this.relocateUsed);
       if(this.closed)return;
       this.preview=model;
-      this.selected=new Set(model.files.filter(row=>row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible&&(!keepSelection||this.selected.has(row.sourcePath))).map(row=>row.sourcePath));
+      this.selected=new Set(keepSelection?model.files.filter(row=>folderCleanupCanTrash(row)&&this.selected.has(row.sourcePath)).map(row=>row.sourcePath):[]);
     }catch(e){if(!this.closed)this.result={success:false,errors:[e?.message||String(e)],copied:[],notesChanged:[],trashed:[],retained:[]};}
     this.preparing=false;if(!this.closed)this.render();
   }
@@ -8172,12 +8167,43 @@ class FolderCleanupModal extends Modal {
       details.append(list);this.contentEl.append(details);
     } else if(this.preview){
       const m=this.preview;
-      const cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
+      const unreferenced=m.files.filter(row=>row.status==='no-known-reference'||this.previousNoReference.has(row.sourcePath));
+      const listed=new Set(unreferenced.map(row=>row.sourcePath));
+      const missing=[...this.previousNoReference].filter(path=>!listed.has(path));
+      const visible=this.confirming?unreferenced.filter(row=>this.selected.has(row.sourcePath)):unreferenced;
+      const trashList=el('section','ovn-folder-scan-section');
+      trashList.append(el('h4','',this.confirming
+        ? uiText('folderCleanup.confirmList',{count:visible.length})
+        : uiText(missing.length||unreferenced.some(row=>row.status!=='no-known-reference')
+          ? 'folderCleanup.reviewChanged' : 'folderCleanup.reviewList',{count:unreferenced.length+missing.length})));
+      if(!this.confirming&&unreferenced.some(folderCleanupCanTrash))
+        trashList.append(el('p','ovn-asset-hint',uiText('folderCleanup.chooseTrash')));
+      const choices=el('div','ovn-folder-cleanup-select-list');
+      for(const row of visible){
+        const line=el('div','ovn-folder-cleanup-select-row');
+        if(!this.confirming&&folderCleanupCanTrash(row)){
+          const label=el('label','ovn-folder-cleanup-select-label');
+          const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=this.selected.has(row.sourcePath);
+          checkbox.addEventListener('change',()=>{if(checkbox.checked)this.selected.add(row.sourcePath);else this.selected.delete(row.sourcePath);this.updateCount();});
+          label.append(checkbox,el('span','ovn-asset-path',row.sourcePath));line.append(label);
+          const preview=folderInspectionPreviewButton(this.app,this.plugin,row.sourcePath);
+          if(preview)line.append(preview);
+        }else line.append(el('span','ovn-asset-path',row.sourcePath));
+        choices.append(line);
+        if(this.confirming)continue;
+        if(row.canvasUsed)choices.append(el('div','ovn-asset-hint',uiText('folderCleanup.canvasUsage')));
+        if(row.status==='referenced')
+          choices.append(el('div','ovn-asset-hint',uiText('folderCleanup.nowUsed',{paths:row.referencedBy.join(', ')})));
+        if(row.status==='uncertain')choices.append(el('div','ovn-asset-hint',uiText('folderCleanup.incompleteLinks')));
+      }
+      if(!this.confirming)for(const path of missing)
+        choices.append(el('div','ovn-asset-path',path),el('div','ovn-asset-hint',uiText('folderCleanup.noLongerAvailable')));
+      trashList.append(choices);this.contentEl.append(trashList);
       const moving=new Set(m.copies.map(copy=>copy.sourcePath));
       const blockedMoves=m.files.filter(x=>x.relocationIssue||x.protectedRelocation);
-      const retained=m.files.filter(x=>!x.eligible||x.canvasUsed||x.status==='uncertain');
+      const retained=m.files.filter(x=>!listed.has(x.sourcePath)&&(x.canvasUsed||x.status==='uncertain'));
       const correctlyPlaced=m.relocateUsed
-        ? m.files.filter(x=>x.noteCount>0&&x.eligible&&!x.relocationIssue&&!x.protectedRelocation&&!moving.has(x.sourcePath)).length : 0;
+        ? m.files.filter(x=>x.noteCount>0&&!x.relocationIssue&&!x.protectedRelocation&&!moving.has(x.sourcePath)).length : 0;
       const mode=el('label','ovn-folder-cleanup-select-label');
       const toggle=document.createElement('input');
       toggle.type='checkbox';toggle.checked=m.relocateUsed;toggle.disabled=this.confirming;
@@ -8188,8 +8214,8 @@ class FolderCleanupModal extends Modal {
       mode.append(toggle,el('span','',uiText('folderCleanup.relocateUsed')));
       this.contentEl.append(mode);
       showFolderProtectionExclusions(this.contentEl,m.scan.excludedFolders);
-      this.contentEl.append(el('p','ovn-asset-summary',
-        uiText('folderCleanup.actions',{moving:moving.size,trash:cand.length})));
+      if(m.relocateUsed)this.contentEl.append(el('p','ovn-asset-summary',
+        uiText('folderCleanup.plannedMoveCount',{count:moving.size})));
       if(m.relocateUsed&&correctlyPlaced)this.contentEl.append(el('p','ovn-asset-hint',
         uiText('folderCleanup.alreadyPlaced',{count:correctlyPlaced})));
       if(m.blockers.length){
@@ -8230,22 +8256,6 @@ class FolderCleanupModal extends Modal {
         }
         fold.append(list);this.contentEl.append(fold);
       }
-      if(cand.length){
-        const heading=el('details','ovn-folder-scan-section');heading.append(el('summary','',uiText("ui.view-files-before-deletion")));
-        const list=el('div','ovn-folder-cleanup-select-list');
-        for(const row of cand){
-          const line=el('div','ovn-folder-cleanup-select-row');
-          const label=el('label','ovn-folder-cleanup-select-label');
-          const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.checked=this.selected.has(row.sourcePath);
-          checkbox.disabled=this.confirming;
-          checkbox.addEventListener('change',()=>{if(checkbox.checked)this.selected.add(row.sourcePath);else this.selected.delete(row.sourcePath);this.updateCount();});
-          label.append(checkbox,el('span','ovn-asset-path',row.sourcePath));line.append(label);
-          const preview=folderInspectionPreviewButton(this.app,this.plugin,row.sourcePath);
-          if(preview)line.append(preview);
-          list.append(line);
-        }
-        heading.append(list);this.contentEl.append(heading);
-      }
       if(retained.length){
         const fold=el('details','ovn-folder-scan-section');
         fold.append(el('summary','',uiText('folderCleanup.retainedList',{count:retained.length})));
@@ -8253,7 +8263,6 @@ class FolderCleanupModal extends Modal {
         for(const row of retained){
           const item=el('div','ovn-asset-row');
           item.append(el('div','ovn-asset-path',row.sourcePath));
-          if(!row.eligible)item.append(el('p','ovn-asset-hint',uiText('folderCleanup.unsupportedType',{type:row.extension?`.${row.extension}`:uiText('folderCleanup.noExtension')})));
           if(row.canvasUsed)item.append(el('p','ovn-asset-hint',uiText('folderCleanup.canvasUsage')));
           if(row.status==='uncertain')item.append(el('p','ovn-asset-hint',row.possibleUnresolvedCount
             ? uiText('folderCleanup.possibleLink',{count:row.possibleUnresolvedCount})
