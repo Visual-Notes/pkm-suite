@@ -35,6 +35,8 @@ module.exports = {
   "overview.inspectFolderAttachments": "Ordner prüfen – Anhänge",
   "attachmentScan.previewNamed": "Ansehen: {name}",
   "attachmentScan.previewFile": "Ansehen",
+  "folderCleanup.relocateUsed": "Verwendete Anhänge zusätzlich in Obsidians festgelegten Anhangsordner bringen",
+  "folderCleanup.openNote": "Notiz öffnen ({path})",
   "folderCleanup.skippedAttachments": "Übersprungene Anhänge ({count})",
   "folderProtection.skipped": "Geschützte Ordner übersprungen ({count})",
   "folderProtection.changed": "Der Ordnerschutz hat sich seit der Vorschau geändert. Bitte erneut prüfen.",

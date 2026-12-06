@@ -8,7 +8,7 @@ const test=require('node:test');
 const endpoint=process.env.OBSIDIAN_TEST_CDP;
 const vault=process.env.PKM_CLEANUP_TEST_VAULT;
 
-test('Folder cleanup isolates an attachment with an unverifiable link', {skip:!endpoint||!vault}, async()=>{
+test('Folder cleanup relocates covers and attachments from properties and the note body', {skip:!endpoint||!vault}, async()=>{
   assert((await stat(join(vault,'.synthetic-test-vault'))).isFile());
   const {chromium}=require('playwright');
   const browser=await chromium.connectOverCDP(endpoint);
@@ -27,10 +27,12 @@ test('Folder cleanup isolates an attachment with an unverifiable link', {skip:!e
       await app.vault.createFolder(folder);
       await app.vault.createFolder(folder+'/Loose');
       const bytes=new TextEncoder().encode('%PDF-1.0').buffer;
-      for(const name of ['unsafe.pdf','safe.pdf','second.pdf','orphan.pdf']){
+      for(const name of ['property.pdf','safe.pdf','second.pdf','orphan.pdf']){
         await app.vault.createBinary(folder+'/Loose/'+name,bytes);
       }
-      await app.vault.create(folder+'/Mixed.md',`---\nimported: "[[${folder}/Loose/unsafe.pdf]]"\n---\n\n![[${folder}/Loose/safe.pdf]]\n`);
+      const png=Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0uUAAAAASUVORK5CYII='),c=>c.charCodeAt(0));
+      await app.vault.createBinary(folder+'/Loose/cover.png',png.buffer);
+      await app.vault.create(folder+'/Mixed.md',`---\ncover: "[[${folder}/Loose/cover.png]]"\nimported: "[[${folder}/Loose/property.pdf]]"\n---\n\n![[${folder}/Loose/safe.pdf]]\n`);
       await app.vault.create(folder+'/Second.md',`![[${folder}/Loose/second.pdf]]\n`);
       return last;
     },folder);
@@ -49,23 +51,29 @@ test('Folder cleanup isolates an attachment with an unverifiable link', {skip:!e
       const proceed=dialog.getByRole('button',{name:'Weiter zur Bestätigung …'});
       await proceed.waitFor();
       assert(await proceed.isEnabled());
-      await dialog.getByText('Übersprungene Anhänge (1)',{exact:true}).click();
-      assert(await dialog.getByText(folder+'/Loose/unsafe.pdf',{exact:false}).first().isVisible());
+      const mode=dialog.getByRole('checkbox',{name:/Verwendete Anhänge zusätzlich/});
+      await mode.uncheck();
+      await mode.waitFor();
+      assert.equal(await mode.isChecked(),false);
+      await mode.check();
+      await proceed.waitFor();
       await proceed.click();
       await dialog.getByRole('button',{name:'Bereinigung jetzt ausführen',exact:true}).click();
       await dialog.getByText('Bereinigung abgeschlossen',{exact:true}).waitFor();
       const files=await page.evaluate(async folder=>{
         const note=await app.vault.read(app.vault.getFileByPath(folder+'/Mixed.md'));
         const other=await app.vault.read(app.vault.getFileByPath(folder+'/Second.md'));
-        return {note,other,unsafe:!!app.vault.getFileByPath(folder+'/Loose/unsafe.pdf'),
+        return {note,other,coverCopy:!!app.vault.getFileByPath(folder+'/Linked media/cover.png'),
+          propertyCopy:!!app.vault.getFileByPath(folder+'/Linked media/property.pdf'),
           safeCopy:!!app.vault.getFileByPath(folder+'/Linked media/safe.pdf'),
           secondCopy:!!app.vault.getFileByPath(folder+'/Linked media/second.pdf'),
-          remaining:['safe.pdf','second.pdf','orphan.pdf'].filter(name=>app.vault.getFileByPath(folder+'/Loose/'+name))};
+          remaining:['cover.png','property.pdf','safe.pdf','second.pdf','orphan.pdf'].filter(name=>app.vault.getFileByPath(folder+'/Loose/'+name))};
       },folder);
-      assert(files.note.includes(folder+'/Loose/unsafe.pdf'));
+      assert(files.note.includes(`cover: "[[${folder}/Linked media/cover.png]]"`));
+      assert(files.note.includes(`imported: "[[${folder}/Linked media/property.pdf]]"`));
       assert(files.note.includes(folder+'/Linked media/safe.pdf'));
       assert(files.other.includes(folder+'/Linked media/second.pdf'));
-      assert(files.unsafe&&files.safeCopy&&files.secondCopy);
+      assert(files.coverCopy&&files.propertyCopy&&files.safeCopy&&files.secondCopy);
       assert.deepEqual(files.remaining,[]);
       await dialog.getByRole('button',{name:'Schließen',exact:true}).click();
     }finally{

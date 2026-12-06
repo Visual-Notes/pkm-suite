@@ -1,4 +1,5 @@
 'use strict';
+const {parseDocument, isMap, isScalar, isSeq} = require('yaml');
 const {addWeblinkDisplay} = require('../weblink-display.cjs');
 const { descriptionKey, weblinkNoteMarkdown } = require('../weblink-markdown.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
@@ -6354,7 +6355,7 @@ function positionedCoverEntry(text) {
     if(line[3]!==cover.value)continue;
     const start=bodyOffset+line.index+line[1].length+line[2].length;
     if(found)return null; // duplicate/ambiguous mapping
-    found={link:noteCoverLink(cover.value),position:{start:{offset:start},end:{offset:start+line[3].length}}};
+    found={link:noteCoverLink(cover.value),coverProperty:cover.name,position:{start:{offset:start},end:{offset:start+line[3].length}}};
   }
   return found;
 }
@@ -6371,8 +6372,7 @@ function cacheWithCoverEntry(cache,text) {
   const frontmatterLinks=Array.isArray(cache.frontmatterLinks)
     ? cache.frontmatterLinks.filter(entry => String(entry?.key||'').toLocaleLowerCase()!=='cover')
     : cache.frontmatterLinks;
-  const links=previous.some(x=>x.position?.start?.offset===cover.position.start.offset)
-    ? previous : [...previous,cover];
+  const links=[...previous.filter(x=>x.position?.start?.offset!==cover.position.start.offset),cover];
   return {...cache,links,frontmatterLinks};
 }
 function movedAssetEntryKey(type,entry) {
@@ -6741,6 +6741,43 @@ function parsePositionedAssetLink(source, entry, notePath, targetPath) {
   if(decoded.includes('\\'))return null;
   return {start,end,old:token,new:replacement,resolution:decoded};
 }
+// Frontmatter cache offsets can be relative to a property rather than the note.
+function positionedPropertyAssetEdit(text, document, entry, notePath, targetPath) {
+  if (!document || typeof entry.key !== 'string') return null;
+  let value = document.root.get(entry.key, true);
+  if (!value) {
+    const indexed = /^(.*)\.(\d+)$/.exec(entry.key);
+    if (!indexed) return null;
+    const sequence = document.root.get(indexed[1], true);
+    if (!isSeq(sequence)) return null;
+    value = sequence.items[Number(indexed[2])];
+  }
+  const matches = [];
+  for (const scalar of isSeq(value) ? value.items : [value]) {
+    if (!isScalar(scalar) || typeof scalar.value !== 'string' || !scalar.range) continue;
+    if (scalar.type !== 'QUOTE_SINGLE' && scalar.type !== 'QUOTE_DOUBLE') continue;
+    if (!/^\[\[[^\]\r\n]+\]\]$/.test(scalar.value)) continue;
+    const position = {start:{offset:0},end:{offset:scalar.value.length}};
+    const edit = parsePositionedAssetLink(scalar.value, {position}, notePath, targetPath);
+    if (!edit || edit.resolution !== folderScanLinkTarget(entry.link)) continue;
+    const start = document.offset + scalar.range[0], end = document.offset + scalar.range[1];
+    const replacement = scalar.type === 'QUOTE_SINGLE'
+      ? "'" + edit.new.replace(/'/g, "''") + "'"
+      : JSON.stringify(edit.new);
+    matches.push({start,end,old:text.slice(start,end),new:replacement,resolution:edit.resolution});
+  }
+  return matches.length === 1 ? matches[0] : null;
+}
+
+function assetPropertyDocument(text) {
+  const match = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
+  if (!match) return null;
+  const parsed = parseDocument(match[1]);
+  return !parsed.errors.length && isMap(parsed.contents)
+    ? {root:parsed.contents,offset:match[0].indexOf('\n')+1}
+    : null;
+}
+
 function resolvedByRecovery(edit,entry,type,recovery,dest) {
   const known=recovery?.entries.get(movedAssetEntryKey(type,entry));
   return !!known&&known.file===dest &&
@@ -6751,7 +6788,9 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
   const destinations=new Map(assetRows.map(row=>[row.sourcePath,row.targetPath]));
   const seen=new Map();
   const counts=new Map(assetRows.map(row=>[row.sourcePath,0]));
-  const problems=[];
+  const problems=new Set(), rejected=new Set();
+  const properties=(cache?.frontmatterLinks?.length||cache?.links?.some(entry=>entry.coverProperty))
+    ? assetPropertyDocument(text) : null;
   for(const type of ['embeds','links','frontmatterLinks']) {
     for(const entry of movedAssetEntries(cache,type,recovery)) {
       const raw=typeof entry?.link==='string'?entry.link.trim():'';
@@ -6763,16 +6802,23 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
       const dest=resolved.file;
       if(!(dest instanceof TFile)||!destinations.has(dest.path))continue;
       const target=destinations.get(dest.path);
-      let edit=parsePositionedAssetLink(text,entry,noteFile.path,target);
+      const propertyKey=type==='frontmatterLinks' ? entry.key : entry.coverProperty;
+      let edit=propertyKey
+        ? positionedPropertyAssetEdit(text,properties,{...entry,key:propertyKey},noteFile.path,target)
+        : type==='frontmatterLinks' ? null : parsePositionedAssetLink(text,entry,noteFile.path,target);
       if(edit) {
         let resolved=null;
         try {resolved=app.metadataCache.getFirstLinkpathDest(edit.resolution,noteFile.path);}catch(_){}
         if(resolved!==dest && !resolvedByRecovery(edit,entry,type,recovery,dest))edit=null;
       }
-      if(!edit || edit.old === edit.new){problems.push(uiText("ui.linksyntax-or-source-position-not-secure", [dest.path]));continue;}
+      if(!edit || edit.old === edit.new){
+        rejected.add(dest.path);
+        problems.add(uiText("ui.linksyntax-or-source-position-not-secure", [dest.path]));
+        continue;
+      }
       const key=`${edit.start}:${edit.end}`;
       if(seen.has(key)) {
-        if(seen.get(key).new!==edit.new)problems.push(uiText("ui.contradictory-link", [dest.path]));
+        if(seen.get(key).new!==edit.new)problems.add(uiText("ui.contradictory-link", [dest.path]));
         continue;
       }
       edit.sourcePath=dest.path;
@@ -6780,10 +6826,10 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
       counts.set(dest.path,counts.get(dest.path)+1);
     }
   }
-  for(const row of assetRows)if(!counts.get(row.sourcePath))problems.push(uiText("ui.no-verifiable-link-position", [row.sourcePath]));
+  for(const row of assetRows)if(!counts.get(row.sourcePath)&&!rejected.has(row.sourcePath))problems.add(uiText("ui.no-verifiable-link-position", [row.sourcePath]));
   const edits=[...seen.values()].sort((a,b)=>b.start-a.start);
-  for(let i=1;i<edits.length;i++)if(edits[i].end>edits[i-1].start)problems.push(uiText("ui.overlapping-links"));
-  return {edits,counts,problems};
+  for(let i=1;i<edits.length;i++)if(edits[i].end>edits[i-1].start)problems.add(uiText("ui.overlapping-links"));
+  return {edits,counts,problems:[...problems]};
 }
 function applyAssetLinkEdits(text,edits) {
   let output=text;
@@ -7747,7 +7793,7 @@ class FolderAttachmentsResultsModal extends Modal {
 // The operation is deliberately fail-closed: originals are only sent to trash
 // after verifiable copies, link rewrites and a fresh reference scan.
 function folderCleanupPreviewSignature(model) {
-  return JSON.stringify({folderPath:model.folderPath,recursive:model.recursive,
+  return JSON.stringify({folderPath:model.folderPath,recursive:model.recursive,relocateUsed:model.relocateUsed,
     files:model.files.map(x=>[x.sourcePath,x.status,x.noteCount,x.referencedBy,x.possibleUnresolvedCount,x.snapshot,x.canvasUsed,x.eligible,x.protectedRelocation,x.relocationIssue,x.originalAssigned]),
     copies:model.copies.map(x=>[x.sourcePath,x.targetPath]),
     notes:model.notes.map(x=>[x.path,x.text,x.edits]),
@@ -7805,7 +7851,7 @@ async function folderCleanupDirtyEditors(app, equal=(a,b)=>a===b) {
   }
   return warnings;
 }
-async function prepareFolderCleanup(app,folderPath,recursive=false) {
+async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=true) {
   const scan=await scanFolderAttachments(app,folderPath,recursive);
   const files=scan.attachments.map(item=>({...item,snapshot:null,canvasUsed:false,eligible:folderCleanupIsAttachment(item)}));
   const fileObjects=new Map();
@@ -7814,7 +7860,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
   if(!scan.scanCoverage.metadataComplete || scan.scanCoverage.unclassifiableLinkCount)
     blockers.push(uiText("ui.note-references-cannot-be-fully-verified"));
   if(typeof app.vault.trash!=='function')blockers.push(uiText("ui.the-recoverable-trash-function-is-not-available"));
-  if(typeof app.vault.process!=='function')blockers.push(uiText("ui.the-secure-write-function-for-closed-notes-is-not"));
+  if(relocateUsed && typeof app.vault.process!=='function')blockers.push(uiText("ui.the-secure-write-function-for-closed-notes-is-not"));
   blockers.push(...await folderCleanupDirtyEditors(app));
   const canvas=await folderCleanupCanvasUsage(app,files);
   blockers.push(...canvas.errors);
@@ -7841,7 +7887,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
     }
     return noteSnapshots.get(notePath);
   };
-  for(const row of files.filter(item=>item.noteCount>0&&item.eligible)){
+  for(const row of files.filter(item=>relocateUsed&&item.noteCount>0&&item.eligible)){
     try{
       const destinations=row.referencedBy.map(notePath=>({notePath,dir:folderCleanupTargetFolder(app,notePath)}));
       row.protectedRelocation=destinations.some(({notePath,dir})=>protection?.covers(notePath)||protection?.covers(dir));
@@ -7876,7 +7922,10 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
           sourceCopies.push(copy);
           sourceEdits.push({path:notePath,file:note.file,text:note.text,view:note.view,edits:linked.edits});
           sourceTargets.add(key);
-        }catch(error){throw new Error(`${notePath}: ${error.message||error}`);}
+        }catch(error){
+          row.relocationNotePath=notePath;
+          throw error;
+        }
       }
       if(!sourceCopies.length)continue;
       if(typeof app.vault.createBinary!=='function')throw new Error(uiText("ui.copying-attachments-is-not-supported"));
@@ -7903,7 +7952,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false) {
   const notes=[...plannedNotes.values()];
   for(const note of notes)note.edits.sort((a,b)=>b.start-a.start);
   // A preview never creates a folder and never changes a note.
-  const model={folderPath,recursive,scan,files,copies,notes,fingerprints,originals,fileObjects,blockers};
+  const model={folderPath,recursive,relocateUsed,scan,files,copies,notes,fingerprints,originals,fileObjects,blockers};
   model.signature=folderCleanupPreviewSignature(model);
   return model;
 }
@@ -7934,7 +7983,7 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
   if([...selected].some(x=>!preview.files.some(row=>row.sourcePath===x&&row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible)))
     return {...result,errors:[uiText("ui.invalid-file-selection-nothing-has-been-changed")]};
   try {
-    const fresh=await prepareFolderCleanup(app,preview.folderPath,preview.recursive);
+    const fresh=await prepareFolderCleanup(app,preview.folderPath,preview.recursive,preview.relocateUsed);
     if(preview.signature!==fresh.signature || fresh.blockers.length)
       throw new Error(uiText("ui.since-the-preview-the-audit-has-changed-or-a"));
     if(!fresh.copies.length && !selected.size)return {...result,success:true};
@@ -8028,19 +8077,20 @@ class FolderCleanupModal extends Modal {
   constructor(app,plugin,folderPath,recursive){
     super(app);this.plugin=plugin;this.folderPath=folderPath;this.recursive=recursive;
     this.preview=null;this.selected=new Set();this.confirming=false;this.running=false;this.preparing=false;this.result=null;this.closed=false;
+    this.relocateUsed=true;
   }
   onOpen(){this.modalEl.classList.add('ovn-modal','ovn-folder-scan-results','ovn-folder-cleanup-modal');void this.prepare();}
   onClose(){this.closed=true;}
   close(){if(this.running)return;super.close();}
-  async prepare(){
+  async prepare(keepSelection=false){
     if(this.running||this.preparing)return;
     this.preparing=true;this.confirming=false;this.preview=null;this.result=null;
     this.render();
     try{
-      const model=await prepareFolderCleanup(this.app,this.folderPath,this.recursive);
+      const model=await prepareFolderCleanup(this.app,this.folderPath,this.recursive,this.relocateUsed);
       if(this.closed)return;
       this.preview=model;
-      this.selected=new Set(model.files.filter(row=>row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible).map(row=>row.sourcePath));
+      this.selected=new Set(model.files.filter(row=>row.status==='no-known-reference'&&!row.canvasUsed&&row.eligible&&(!keepSelection||this.selected.has(row.sourcePath))).map(row=>row.sourcePath));
     }catch(e){if(!this.closed)this.result={success:false,errors:[e?.message||String(e)],copied:[],notesChanged:[],trashed:[],retained:[]};}
     this.preparing=false;if(!this.closed)this.render();
   }
@@ -8065,6 +8115,15 @@ class FolderCleanupModal extends Modal {
       const m=this.preview,used=m.files.filter(x=>x.noteCount&&x.eligible),cand=m.files.filter(x=>x.status==='no-known-reference'&&!x.canvasUsed&&x.eligible);
       const skipped=m.files.filter(x=>x.relocationIssue);
       const uncertain=m.files.filter(x=>!x.relocationIssue&&(x.status==='uncertain'||x.canvasUsed||!x.eligible||x.protectedRelocation));
+      const mode=el('label','ovn-folder-cleanup-select-label');
+      const toggle=document.createElement('input');
+      toggle.type='checkbox';toggle.checked=m.relocateUsed;toggle.disabled=this.confirming;
+      toggle.addEventListener('change',()=>{
+        this.relocateUsed=toggle.checked;
+        void this.prepare(true);
+      });
+      mode.append(toggle,el('span','',uiText('folderCleanup.relocateUsed')));
+      this.contentEl.append(mode);
       showFolderProtectionExclusions(this.contentEl,m.scan.excludedFolders);
       this.contentEl.append(el('p','ovn-asset-summary',
         uiText("ui.files-are-used-by-notes-files-are", {0: (used.length), 1: (cand.length)})+
@@ -8079,10 +8138,20 @@ class FolderCleanupModal extends Modal {
         const list=el('div','ovn-folder-scan-section-body');
         for(const row of skipped){
           list.append(el('div','ovn-asset-path',row.sourcePath),el('p','ovn-asset-hint',row.relocationIssue));
+          const note=row.relocationNotePath && this.app.vault.getAbstractFileByPath(row.relocationNotePath);
+          if(note instanceof TFile) {
+            const open=el('button','',uiText('folderCleanup.openNote',{path:note.path}));
+            open.type='button';
+            open.addEventListener('click',async()=>{
+              await this.app.workspace.getLeaf('tab').openFile(note);
+              this.close();
+            });
+            list.append(open);
+          }
         }
         details.append(list);this.contentEl.append(details);
       }
-      if(m.copies.length||!skipped.length)this.contentEl.append(el('p','ovn-asset-hint',
+      if(m.relocateUsed&&(m.copies.length||!skipped.length))this.contentEl.append(el('p','ovn-asset-hint',
         m.copies.length?uiText("ui.copies-are-made-in-accordance-with-obsidian", {0: (m.copies.length)}):
           uiText("ui.no-relocation-is-required-for-used-files")));
       if(m.copies.length){

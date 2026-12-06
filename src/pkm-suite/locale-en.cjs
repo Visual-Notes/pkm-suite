@@ -35,6 +35,8 @@ module.exports = {
   "overview.inspectFolderAttachments": "Check folder – attachments",
   "attachmentScan.previewNamed": "Preview: {name}",
   "attachmentScan.previewFile": "Preview",
+  "folderCleanup.relocateUsed": "Also relocate used attachments to the folder configured in Obsidian",
+  "folderCleanup.openNote": "Open note ({path})",
   "folderCleanup.skippedAttachments": "Skipped attachments ({count})",
   "folderProtection.skipped": "Protected folders skipped ({count})",
   "folderProtection.changed": "Folder protection changed after the preview. Check the folder again.",
