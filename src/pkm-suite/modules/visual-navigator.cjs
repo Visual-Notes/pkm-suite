@@ -6711,12 +6711,12 @@ function assetEncodeMarkdownPath(path) {
 }
 // Return the exact source span to replace, preserving prefixes, aliases,
 // fragments, Markdown alt text, optional title, and surrounding markup.
-function parsePositionedAssetLink(source, entry, notePath, targetPath) {
+function parsePositionedAssetLink(source, entry, notePath, targetPath, explicitRelative=false) {
   const pos=entry?.position;
   const start=pos?.start?.offset, end=pos?.end?.offset;
   if(!Number.isInteger(start)||!Number.isInteger(end)||start<0||end>source.length||end<=start) return null;
   const token=source.slice(start,end);
-  let match, oldPath, replacement;
+  let match, oldPath, replacement, verifyLink;
   if((match=/^(!?\[\[)([^\]\r\n]+)(\]\])$/.exec(token))) {
     const inner=match[2];
     const divider=inner.search(/[|#]/);
@@ -6730,7 +6730,10 @@ function parsePositionedAssetLink(source, entry, notePath, targetPath) {
     oldPath=hash<0?link:link.slice(0,hash);
     if(!oldPath)return null;
     const relative=assetEncodeMarkdownPath(assetRelativePath(notePath,targetPath));
-    const destination=relative+(hash<0?'':link.slice(hash));
+    // When Obsidian finds an import via fallback, the newly generated path
+    // can look identical. Make the intended note-relative location explicit.
+    if(explicitRelative&&oldPath===relative)verifyLink='./'+assetRelativePath(notePath,targetPath);
+    const destination=(verifyLink?'./'+relative:relative)+(hash<0?'':link.slice(hash));
     replacement=match[1]+(isAngle?`<${destination}>`:destination)+(match[3]||'')+match[4];
   } else return null;
   if(!oldPath||/^(?:https?:|data:|file:|obsidian:|mailto:|\/\/)/i.test(oldPath))return null;
@@ -6739,7 +6742,7 @@ function parsePositionedAssetLink(source, entry, notePath, targetPath) {
   // This is intentionally a strict subset; escaped paths and nested links are
   // not rewritten automatically until tested independently.
   if(decoded.includes('\\'))return null;
-  return {start,end,old:token,new:replacement,resolution:decoded};
+  return {start,end,old:token,new:replacement,resolution:decoded,verifyLink};
 }
 // Frontmatter cache offsets can be relative to a property rather than the note.
 function positionedPropertyAssetEdit(text, document, entry, notePath, targetPath) {
@@ -6803,7 +6806,7 @@ function currentAssetLinkPosition(text,entry) {
   return {start:{offset:from},end:{offset:to}};
 }
 
-function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
+function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null,explicitRelative=false) {
   cache=cacheWithCoverEntry(cache,text);
   const destinations=new Map(assetRows.map(row=>[row.sourcePath,row.targetPath]));
   const seen=new Map();
@@ -6827,7 +6830,7 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
       const position=isProperty ? null : recovery ? entry.position : currentAssetLinkPosition(text,entry);
       const edit=isProperty
         ? positionedPropertyAssetEdit(text,properties,{...entry,key:propertyKey},noteFile.path,target)
-        : parsePositionedAssetLink(text,position ? {position} : entry,noteFile.path,target);
+        : parsePositionedAssetLink(text,position ? {position} : entry,noteFile.path,target,explicitRelative);
       let reason=null;
       if(!edit) {
         reason=isProperty
@@ -6857,6 +6860,7 @@ function buildAssetLinkEdits(app,noteFile,text,cache,assetRows,recovery=null) {
         continue;
       }
       edit.sourcePath=dest.path;
+      if(edit.verifyLink)edit.verifyTarget=target;
       seen.set(key,edit);
       counts.set(dest.path,counts.get(dest.path)+1);
     }
@@ -7948,7 +7952,7 @@ async function prepareFolderCleanup(app,folderPath,recursive=false,relocateUsed=
           row.relocationTargetPath=target;
           const note=await readNote(notePath);
           const copy={sourcePath:row.sourcePath,targetPath:target,folder:dir,notePath};
-          const linked=buildAssetLinkEdits(app,note.file,note.text,note.cache,[copy]);
+          const linked=buildAssetLinkEdits(app,note.file,note.text,note.cache,[copy],null,true);
           if(linked.problems.length)throw new Error(linked.problems.join(' '));
           const accepted=plannedNotes.get(notePath)?.edits||[];
           if(linked.edits.some(edit=>accepted.some(previous=>edit.start<previous.end&&edit.end>previous.start)))
@@ -8041,6 +8045,12 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       if(!(created instanceof TFile)||created.path!==row.targetPath || await assetSHA256(await app.vault.readBinary(created))!==expected.split('/').pop())
         throw new Error(uiText("ui.the-copy-could-not-be-verified", [row.targetPath]));
     }
+    const destinationLinks=new Map();
+    for(const n of fresh.notes)for(const edit of n.edits){
+      if(!edit.verifyTarget)continue;
+      if(!destinationLinks.has(edit.sourcePath))destinationLinks.set(edit.sourcePath,[]);
+      destinationLinks.get(edit.sourcePath).push({notePath:n.path,path:edit.verifyLink,destination:edit.verifyTarget});
+    }
     for(const n of fresh.notes){
       const note=app.vault.getAbstractFileByPath(n.path);
       if(note!==n.file||await app.vault.read(note)!==n.text)throw new Error(uiText("ui.note-modified", [n.path]));
@@ -8116,6 +8126,15 @@ async function applyFolderCleanup(app,preview,selectedPaths) {
       }
       if(protection?.covers(file.path)){
         retain(uiText('folderCleanup.protectedOriginal'));continue;
+      }
+      // Keep the original unless Obsidian resolves the explicit relative
+      // links to the verified copies.
+      const unresolved=(destinationLinks.get(row.sourcePath)||[]).find(link=>{
+        const target=app.metadataCache.getFirstLinkpathDest(link.path,link.notePath);
+        return !(target instanceof TFile)||target.path!==link.destination;
+      });
+      if(unresolved){
+        retain(uiText('folderCleanup.targetStillUnresolved',{path:unresolved.destination}));continue;
       }
       await folderCleanupTrash(app,file);
       result.trashed.push(row.sourcePath);
