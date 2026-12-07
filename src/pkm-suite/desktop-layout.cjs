@@ -8,16 +8,18 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 const type=leaf=>leaf?.getViewState?.()?.type||leaf?.view?.getViewType?.();
 function leaves(node){return Array.isArray(node?.children)?node.children.flatMap(leaves):node?[node]:[];}
 function column(root,leaf){const seen=new Set();for(let n=leaf;n&&!seen.has(n);n=n.parent){if(n.parent===root)return n;seen.add(n);}return null;}
-function plan(width,{files=true,mode='auto',filesWidth=250,navWidth=340,editor=false}={}){
+function plan(width,{files=true,mode='auto',filesWidth=250,navWidth=340,editor=false,minFilesWidth=0}={}){
  const w=Math.max(0,Number(width)||0);
  // Both columns grow over the same interval of available workspace widths.
  const progress=clamp((w-1500)/(1920-1500),0,1);
- let f=files?(mode==='manual'?clamp(filesWidth,160,500):250+(350-250)*progress):0;
+ const filesFloor=files?minFilesWidth:0;
+ let f=files?Math.max(filesFloor,mode==='manual'?clamp(filesWidth,160,500):250+(350-250)*progress):0;
  let n=mode==='manual'?clamp(navWidth,220,540):340+(430-340)*progress;
  // Reserve real content space; requested widths yield gracefully in narrow
  // windows and return when the same window grows again.
  const reserve=Math.min(editor?580:320,w*.46),budget=Math.max(0,w-reserve-1);
  if(f+n>budget){const ratio=budget/Math.max(1,f+n);f*=ratio;n*=ratio;}
+ if(f<filesFloor){f=filesFloor;n=Math.max(0,budget-f);}
  return{files:Math.round(f),collections:Math.round(n)};
 }
 class DesktopLayout{
@@ -88,7 +90,8 @@ class DesktopLayout{
   // Native sidebar dragging is authoritative and switches to the same manual
   // mode as our own divider. Programmatic writes and resizes cannot do this.
   if(!this.preview&&hosted&&this.last?.hosted&&this.last.mode===mode&&Math.abs(this.last.available-available)<2&&Math.abs(this.last.files-dockWidth)>4){void this.manual({filesWidth:clamp(Math.round(dockWidth),160,500),navWidth:clamp(Math.round(view.navPane.getBoundingClientRect().width),220,540)}).catch(error=>console.warn('[PKM Suite] Spaltenbreite nicht gespeichert:',error));return;}
-  const p=plan(available,{files:hosted,mode:this.preview?'manual':mode,filesWidth:this.preview?.filesWidth??this.manualWidths.filesWidth,navWidth:this.preview?.navWidth??this.manualWidths.navWidth,editor:!!right&&!hide});
+  const minFilesWidth=hosted?parseFloat(doc.defaultView.getComputedStyle(dockEl).minWidth)||0:0;
+  const p=plan(available,{files:hosted,mode:this.preview?'manual':mode,filesWidth:this.preview?.filesWidth??this.manualWidths.filesWidth,navWidth:this.preview?.navWidth??this.manualWidths.navWidth,editor:!!right&&!hide,minFilesWidth});
   this.applying=true;try{
    const live=new Set([view.navPane,view.cardPane]);
    if(group?.containerEl)live.add(group.containerEl);if(right?.containerEl)live.add(right.containerEl);

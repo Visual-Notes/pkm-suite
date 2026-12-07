@@ -596,7 +596,7 @@ module.exports = {
   "ui.automatically-apply-the-default-ranges-immediately-manually": "Automatic mode updates column widths as you resize the window. Manual mode uses your shared target widths.",
   "ui.automatically-assign-attachments-recommended": "Automatically assign attachments (recommended)",
   "ui.automatically-assignable": " automatically assignable · ",
-  "ui.automatically-the-columns-grow-fluently-with-the": "Automatically, the columns grow fluently with the available window width: overview from 250 to 350 px maximum, collections from 340 to 430 px maximum. On medium window widths, the values are in between.",
+  "ui.automatically-the-columns-grow-fluently-with-the": "The columns adapt to the window width. Overview ranges from its toolbar's minimum width to 350 px, and Collections ranges from 340 to 430 px. Note preview cards use the remaining space.",
   "ui.automatically-track-from-notes": "Automatically track from notes: ",
   "ui.available-preview-width-in-css-pixels-304": "Available preview width in CSS pixels (304–480, default 304). This uses the card area width. Enable two preview columns first.",
   "ui.available-properties": "Available properties",

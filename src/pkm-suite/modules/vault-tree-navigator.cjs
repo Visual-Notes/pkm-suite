@@ -4262,6 +4262,17 @@ class VaultTreeView extends ItemView {
       });
       titleButtons.append(collectionsButton);
     }
+    if (typeof this.plugin.suiteCalendar === 'function') {
+      const calendarButton = node('button', 'vtn-new-folder-icon vtn-open-calendar');
+      calendarButton.type = 'button';
+      setIcon(calendarButton, 'calendar-days');
+      addAccessibleName(calendarButton, uiText("calendar.open"));
+      calendarButton.addEventListener('click', () => void this.plugin.suiteCalendar()?.openCalendar());
+      const refresh = () => { calendarButton.hidden = !this.plugin.suiteCalendar(); };
+      this.registerEvent(this.app.workspace.on('pkm-suite:calendar-entry-changed', refresh));
+      refresh();
+      titleButtons.append(calendarButton);
+    }
     titleButtons.append(categoryButton, createButton);
     // Top-level header matches both VN panes: heading/info in row one,
     // the + action and optional catalog access in row two. The folder-tree toggle lives on
@@ -4346,21 +4357,6 @@ class VaultTreeView extends ItemView {
     const searchBody = node('div','vtn-search-body');
     searchBody.append(searchBox,this.searchScroll);
     this.rootEl.insertBefore(searchBody,this.pinnedSection);
-
-    if(typeof this.plugin.suiteCalendar==='function'){
-      const section=node('section','vtn-calendar-section');
-      const bar=node('div','vtn-section-header');
-      const open=node('button','vtn-section-toggle');
-      open.type='button';
-      open.append(node('strong','vtn-section-title',this.plugin.suiteCalendarLabel??uiText("calendar.name")));
-      open.onclick=()=>void this.plugin.suiteCalendar()?.openCalendar();
-      const refresh=()=>{section.hidden=!this.plugin.suiteCalendar();};
-      bar.append(open);
-      section.append(bar);
-      this.rootEl.append(section);
-      this.registerEvent(this.app.workspace.on('pkm-suite:calendar-entry-changed',refresh));
-      refresh();
-    }
 
     // Obsidian's native vault bar stays outside this view.
     this.setupTrashSection();

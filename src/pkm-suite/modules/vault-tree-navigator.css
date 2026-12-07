@@ -353,7 +353,13 @@ button.vn-vtn-section-info-close:where(:hover,:active,:focus-visible) {
 }
 
 /* Shared framed toolbar buttons for Overview and the desktop note and calendar windows. */
-.vtn-title-buttons { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+body:not(.is-mobile) {
+  --vtn-toolbar-inset: 22px;
+  --vtn-toolbar-gap: 5px;
+}
+body:not(.is-mobile) .workspace-split.mod-left-split:not(.is-sidedock-collapsed):has(.workspace-tab-header.is-active[data-type="vault-tree-navigator-view"]) {
+  min-width: calc(5 * var(--pkm-window-button-size, 42px) + 4 * var(--vtn-toolbar-gap) + 2 * var(--vtn-toolbar-inset));
+}
 :is(.vtn-root button.vtn-new-folder-icon, :where(body:not(.is-mobile)) .lms-modal-editor-actions button, :where(body:not(.is-mobile)) .ec-calendar-modal .tk-window-controls button.tk-button) {
   box-sizing: border-box;
   display: inline-flex;
@@ -387,6 +393,7 @@ button.vn-vtn-section-info-close:where(:hover,:active,:focus-visible) {
 .vtn-open-collections-icon { display: inline-flex; flex-shrink: 0; }
 .vtn-open-collections-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vtn-open-collections-label[hidden] { display: none; }
+.vtn-root .vtn-title-buttons > .vtn-open-calendar[hidden] { display: none; }
 .vtn-new-folder-location { color: var(--text-muted); overflow-wrap: anywhere; }
 .vtn-new-folder-form { display: flex; flex-direction: column; gap: 10px; }
 .vtn-new-note-name-field { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
@@ -948,7 +955,7 @@ body.is-mobile .vtn-root .vtn-pinned-list > button.vtn-add-command { min-height:
   justify-content: flex-start;
   gap: 6px;
   min-height: 104px;
-  padding: 9px 10px 9px 22px;
+  padding: 9px var(--vtn-toolbar-inset, 22px);
 }
 .vtn-root .vtn-title-row > .vn-vtn-section-info-title-group {
   flex: 0 0 auto;
@@ -963,9 +970,10 @@ body.is-mobile .vtn-root .vtn-pinned-list > button.vtn-add-command { min-height:
 .vtn-root .vtn-title-row > .vtn-title-buttons {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 5px;
+  gap: var(--vtn-toolbar-gap, 5px);
   width: 100%;
   max-width: 100%;
   margin-left: 0;
@@ -1025,12 +1033,6 @@ body.is-mobile .vtn-root .vtn-pinned-list > button.vtn-add-command { min-height:
 
 .vtn-create-note-dialog .vnt-note-title-input { box-sizing: border-box; width: 100%; min-height: 36px; font-family: inherit; font-size: var(--font-ui-small); }
 
-/* VTN 0.1.101: Match the horizontal right inset of the search field and
-   the title-row add button to the already accepted 15px left search inset.
-   No other layout, width, or interaction rules are changed. */
-.vtn-root .vtn-title-row {
-  padding-inline-end: 15px;
-}
 .vtn-root .vtn-search-wrap {
   margin-inline-start: 15px;
   margin-inline-end: 15px;
@@ -1174,7 +1176,12 @@ body.is-mobile .vtn-mobile-vault-modal {width:min(420px,calc(100vw - 32px));max-
 body.is-mobile .modal.vtn-mobile-vault-modal {border-radius:16px;}
 
 /* Match the mobile collection heading and button spacing. */
-body.is-mobile .vtn-root .vtn-title-row .vtn-heading {font-size:22px;}
+body.is-mobile .vtn-root .vtn-title-row .vtn-heading {
+  font-size: 22px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 body.is-mobile .vtn-root .vtn-title-row > .vtn-title-buttons {gap:6px;}
 
 /* Mobile folder names grow with the selected interface text size. */
@@ -1240,7 +1247,7 @@ body.is-mobile .vtn-root .vtn-trash-title {font-size:var(--vtn-mobile-subheading
 
 /* File sections, each with its own content. The viewport alone limits
    content height; collapsed bars never surrender their space to a long list. */
-.vtn-root > :is(.vtn-folder-section,.vtn-calendar-section) {
+.vtn-root > .vtn-folder-section {
  display:flex;flex-direction:column;min-height:53px;min-width:0;overflow:hidden;
  border-top:1px solid var(--background-modifier-border);
 }
@@ -1285,10 +1292,6 @@ body.is-mobile .vtn-root button.vtn-section-toggle[aria-expanded="false"]:is(:ho
 .vtn-trash-folder-label{display:inline-flex;align-items:center;gap:8px;vertical-align:middle;max-width:100%;}
 .vtn-trash-folder-restore{display:block;margin:8px 0 0 auto;min-height:36px;}
 .vtn-trash-folder-contents{padding:0 6px 6px 14px;}
-
-
-.vtn-root > .vtn-calendar-section { flex: 0 0 53px; }
-.vtn-root > .vtn-calendar-section[hidden] { display: none; }
 
 
 @media (orientation: landscape) {

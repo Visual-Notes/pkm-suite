@@ -596,7 +596,7 @@ module.exports = {
   "ui.automatically-apply-the-default-ranges-immediately-manually": "Automatisch passt die Breiten beim Ändern der Fenstergröße laufend an. Manuell verwendet deine gemeinsamen Zielbreiten.",
   "ui.automatically-assign-attachments-recommended": "Anhänge automatisch zuordnen (empfohlen)",
   "ui.automatically-assignable": " automatisch zuordenbar · ",
-  "ui.automatically-the-columns-grow-fluently-with-the": "Automatisch wachsen die Spalten fließend mit der verfügbaren Fensterbreite: Übersicht von 250 bis höchstens 350 px, Sammlungen von 340 bis höchstens 430 px. Auf mittleren Fensterbreiten liegen die Werte dazwischen. Vorschaukarten für Notizen nutzen den übrigen Platz.",
+  "ui.automatically-the-columns-grow-fluently-with-the": "Die Spalten passen sich der Fensterbreite an. Die Übersicht reicht von der Mindestbreite ihrer Werkzeugleiste bis 350 px, die Spalte Sammlungen von 340 bis 430 px. Vorschaukarten für Notizen nutzen den übrigen Platz.",
   "ui.automatically-track-from-notes": "Automatisch aus Notizen nachführen: ",
   "ui.available-preview-width-in-css-pixels-304": "Verfügbare Innenbreite der Vorschau in CSS-Pixeln (304–480). Standard 304. Die verfügbare Kartenbreite zählt, nicht die Pixelauflösung des Displays. Die Option „zwei Vorschauspalten“ muss eingeschaltet sein.",
   "ui.available-properties": "Verfügbare Eigenschaften",

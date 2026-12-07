@@ -552,7 +552,6 @@ class PkmSuitePlugin extends Plugin{
     .filter(leaf=>leaf.view.containerEl?.ownerDocument===doc);
    module.suiteCollectionsOpen=doc=>collectionLeaves(doc).length>0;
    module.suiteCollectionsIntroduced=()=>this.collectionsIntroduced();
-   module.suiteCalendarLabel=this.t('calendar.name');
    module.suiteCalendar=()=>this.storage?.data?.preferences.calendarEnabled?this.getModule('event-calendar'):null;
    module.suiteToggleCollections=async doc=>{
     const leaves=collectionLeaves(doc);
