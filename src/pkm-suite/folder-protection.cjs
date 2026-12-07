@@ -318,7 +318,10 @@ class FolderProtection {
     const subscription = this.app.workspace.on('pkm-suite:folder-protection-changed', update);
     dialog.onClose = () => {
       this.app.workspace.offref(subscription);
-      if (this.dialog === dialog) this.dialog = null;
+      if (this.dialog === dialog) {
+        this.dialog = null;
+        this.selectedPath = '';
+      }
     };
     dialog.open();
   }

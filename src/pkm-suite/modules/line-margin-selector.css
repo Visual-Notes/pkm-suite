@@ -1069,6 +1069,9 @@
   overflow: hidden;
 }
 .callout[data-callout="lms-web"][data-callout-metadata="pkm-weblink"] { cursor: pointer; }
+.markdown-source-view.mod-cm6 .cm-embed-block.cm-callout:has(> .markdown-rendered > .callout[data-callout="lms-web"]) {
+  --embed-block-shadow-hover: none;
+}
 .callout[data-callout="lms-web"] > .callout-title { display: none; }
 .callout[data-callout="lms-web"] > .callout-content {
   display: grid;

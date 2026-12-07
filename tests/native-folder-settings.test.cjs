@@ -179,7 +179,24 @@ test('Folder settings reuse protection and move the restore folder field', { ski
     await dialog.getByRole('button', {name:'Schutz aufheben · ' + folder,exact:true}).click();
     await folderGroup.waitFor({state:'detached'});
     assert.equal(await modalPicker.inputValue(),'');
-    await page.evaluate(()=>app.plugins.plugins['pkm-suite'].folderProtection.dialog.close());
+    await modalPicker.selectOption(child);
+    await dialogPending.waitFor();
+    await dialog.locator('.pkm-dialog-close').click();
+    await page.getByRole('button', { name: 'Weitere Aktionen der Übersicht' }).click();
+    await page.getByText('Ordnerschutz …', { exact: true }).click();
+    assert.equal(await modalPicker.inputValue(),'');
+    assert.equal(await dialogPending.getByRole('radio').count(),0);
+    assert.equal(await page.evaluate(path=>app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path), child),undefined);
+    await dialog.locator('.pkm-dialog-close').click();
+
+    await search.fill(folder);
+    await childResult.click({button:'right'});
+    await menu.getByRole('menuitem',{name:'Ordner löschen',exact:true}).click();
+    const deletion = page.locator('.modal').filter({hasText:'Ordner löschen?'});
+    await deletion.getByText('PKM Suite entfernt Verknüpfungen in anderen Notizen nicht automatisch.',{exact:true}).waitFor();
+    await deletion.getByRole('button',{name:'Abbrechen',exact:true}).click();
+    await search.press('Escape');
+
     await page.evaluate(()=>{
       app.setting.open();
       app.setting.openTabById('pkm-suite');

@@ -5057,7 +5057,7 @@ class VaultTreeView extends ItemView {
 
   moveDropProblem(targetPath) {
     if (this.disposed || !this.moveDragPath || this.plugin.moveInProgress)
-      return 'Kein aktiver VTN-Verschiebevorgang.';
+      return 'Kein aktiver Verschiebevorgang.';
     const source = this.app.vault.getAbstractFileByPath(this.moveDragPath);
     const target = targetPath ? this.app.vault.getAbstractFileByPath(targetPath) : this.app.vault.getRoot();
     return vtnMoveDestinationProblem(this.app, source, target);

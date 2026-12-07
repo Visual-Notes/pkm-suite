@@ -19362,7 +19362,7 @@ class LmsYoutubeSizingController {
     if (source) return 'Live Preview';
     if (frame.closest('.markdown-reading-view, .markdown-preview-view'))
       return 'Leseansicht';
-    if (frame.closest('.modal .cm-editor')) return 'VN-Modal-Editor';
+    if (frame.closest('.modal .cm-editor')) return 'Notizfenster';
     if (frame.closest('.cm-editor .cm-content') &&
         frame.closest('.cm-embed-block, .markdown-rendered'))
       return 'CodeMirror-Einbettung';
@@ -19371,7 +19371,7 @@ class LmsYoutubeSizingController {
     return 'Kein erkannter Notizkontext';
   }
   static renderedIframe(frame) {
-    return ['Live Preview','Leseansicht','VN-Modal-Editor','CodeMirror-Einbettung',
+    return ['Live Preview','Leseansicht','Notizfenster','CodeMirror-Einbettung',
       'Modal-Vorschau'].includes(LmsYoutubeSizingController.frameScope(frame));
   }
   static viewport(frame) {
@@ -19567,7 +19567,7 @@ class LmsYoutubeSizingController {
     const best = scored[0];
     const setting = this.getSettings();
     const lines = [
-      'LMS YouTube-Liveaufnahme 0.19.178 – bei geöffnetem Notizmodal erfasst',
+      'PKM Suite · YouTube-Aufnahme im Notizfenster',
       `Zeitpunkt: ${new Date().toLocaleString('de-AT')}`,
       `Modus: ${lmsYoutubeSizingMode(setting.youtubeWidthMode)}, feste Breite: ${lmsYoutubeSizingWidth(setting.youtubeFixedWidth)} px`,
       `Größensteuerung aktiv: ${this.active}`,
@@ -19625,7 +19625,7 @@ class LmsYoutubeSizingController {
       return el.tagName.toLowerCase() + (classes.length ? '.' + classes.join('.') : '');
     };
     const lines = [
-      'LMS YouTube-Diagnose 0.19.178',
+      'PKM Suite · YouTube-Diagnose',
       `Modus: ${lmsYoutubeSizingMode(settings.youtubeWidthMode)}, feste Breite: ${lmsYoutubeSizingWidth(settings.youtubeFixedWidth)} px`,
       `Root-Klassen: fluid=${document.documentElement.classList.contains('lms-youtube-size-fluid')}, fixed=${document.documentElement.classList.contains('lms-youtube-size-fixed')}`,
       `Sizing-Controller aktiv: ${this.active}, erkannte/angepasste Frames: ${this.frames.size}`,
@@ -19652,7 +19652,7 @@ class LmsYoutubeSizingController {
       lines.push('Keine YouTube-iframe-Elemente im aktuellen DOM gefunden.');
     lines.push('\n--- AUFNAHME WÄHREND GEÖFFNETEM NOTIZMODAL ---');
     lines.push(this.lastModalCapture?.text ||
-      'Noch keine Aufnahme. Notiz mit Video im VN-Modal öffnen und wieder schließen; danach Diagnose anzeigen.');
+      'Noch keine Aufnahme. Notiz mit Video im Notizfenster öffnen und wieder schließen; danach Diagnose anzeigen.');
     return lines.join('\n');
   }
   destroy() {this.stop();this.resizeObserver?.disconnect();this.resizeObserver=null;}
