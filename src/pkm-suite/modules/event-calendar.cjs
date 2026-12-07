@@ -21918,6 +21918,7 @@ class CalendarPanel {
       header.replaceChildren(primary,controls,left);
     }
     const status=create('div','tk-status',root);this.statusEl=status;
+    this.eventStatusReady=false;
     // Keep a separate miniature month navigation; week numbers (KW) belong
     // here instead of distracting black tooltips in the full-size grid.
     const layout=create('div','tk-calendar-layout',root);
@@ -22104,6 +22105,7 @@ class CalendarPanel {
       leaf.classList.toggle('tk-month-calendar-view', this.calendar.view.type === 'dayGridMonth');
     }
     this.titleEl.textContent=formatPeriod(this.calendar,this.plugin.suiteLocale);
+    this.updateEventCount();
     this.renderMiniMonth();
     for(const el of switcher.querySelectorAll('button'))el.classList.toggle('is-active',el.dataset.view===this.calendar.view.type);
     if(this.plugin.settings.initialView!==this.calendar.view.type){
@@ -22228,6 +22230,16 @@ class CalendarPanel {
   applyMonthEventColor(){
     this.calendarHost?.style.setProperty('--tk-month-event-custom',monthEventColor(this.plugin.settings.monthEventColor));
   }
+  updateEventCount(){
+    if(!this.calendar||!this.eventStatusReady)return;
+    const {currentStart,currentEnd}=this.calendar.view;
+    // The month grid can also display days outside its actual month.
+    // Count each event once if it overlaps the requested calendar period.
+    const count=isMobileCalendar()?this.miniEvents.length:this.calendar.getEvents().filter(({start,end})=>
+      start && start<currentEnd && (end?end>currentStart:start>=currentStart)).length;
+    this.statusEl.textContent=this.plugin.text(count===1?'calendar.countOne':'calendar.countMany',{count})+
+      (this.miniEvents.calendarProblems?this.plugin.text('calendar.parseWarning'):'');
+  }
   async reloadEvents(){
     if(!this.calendar)return;
     this.applyMonthEventColor();
@@ -22261,9 +22273,14 @@ class CalendarPanel {
       this.miniEvents=events;
       this.renderMiniMonth();
       this.scheduleWeekGutter();
-      this.statusEl.textContent=this.plugin.text(events.length===1?'calendar.countOne':'calendar.countMany',{count:events.length})+
-        (events.calendarProblems?this.plugin.text('calendar.parseWarning'):'');
-    }catch(e){if(gen===this.epoch)this.statusEl.textContent=this.plugin.text('calendar.error',{error:this.plugin.errorText(e)});}
+      this.eventStatusReady=true;
+      this.updateEventCount();
+    }catch(e){
+      if(gen===this.epoch){
+        this.eventStatusReady=false;
+        this.statusEl.textContent=this.plugin.text('calendar.error',{error:this.plugin.errorText(e)});
+      }
+    }
   }
   async saveMove(info){
     if(this.dragCancelled){this.dragCancelled=false;info.revert();return;}
