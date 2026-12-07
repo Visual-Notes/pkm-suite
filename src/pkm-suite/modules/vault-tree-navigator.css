@@ -283,15 +283,10 @@ button.vn-vtn-section-info-close:where(:hover,:active,:focus-visible) {
 .vtn-result-name { font-size: var(--font-ui-medium); font-weight: 550; overflow-wrap: anywhere; }
 .vtn-result-path { font-size: var(--font-ui-smaller); color: var(--text-muted); overflow-wrap: anywhere; }
 
-.vtn-footer {
-  flex: 0 0 auto;
-  padding: 9px 14px 10px;
+.vn-vtn-section-info-popup .vtn-overview-info-divider {
+  margin: 11px 0;
+  border: 0;
   border-top: 1px solid var(--background-modifier-border);
-  background: var(--background-primary);
-  font-size: var(--font-ui-smaller);
-  color: var(--text-muted);
-  font-weight: 450;
-  text-align: left;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1126,7 +1121,6 @@ body.is-mobile .vtn-root .vtn-folder-section-label,
 body.is-mobile .vtn-root button.vtn-folder-section-toggle,
 body.is-mobile .vtn-root button.vtn-pinned-toggle,
 body.is-mobile .vtn-root button.vtn-trash-toggle { min-height: 44px; }
-body.is-mobile .vtn-root .vtn-footer { padding: 4px 8px; font-size: var(--font-ui-smaller, 12px); }
 body.is-mobile .vtn-root button.vtn-row { min-height: 44px; }
 body.is-mobile .vtn-root .vtn-pinned-header { flex: 0 0 auto; }
 body.is-mobile .vtn-root .vtn-pinned-list { min-height: 0; overflow-y: auto; }
@@ -1152,7 +1146,6 @@ body.is-mobile .vtn-root :is(.vtn-pinned-title,.vtn-folder-section-title) {font-
 /* 0.1.127: one local mobile footer; native controls stay intact as fallbacks. */
 .vtn-mobile-footer,.vtn-mobile-views-button {display:none;}
 body.is-mobile .vtn-root {position:relative;}
-body.is-mobile .vtn-root.vtn-has-mobile-footer > .vtn-footer {display:none;}
 body.is-mobile .vtn-mobile-footer {display:flex;flex:0 0 48px;min-height:48px;max-height:48px;align-items:center;gap:4px;padding:2px 8px;box-sizing:border-box;border-top:1px solid var(--background-modifier-border);background:var(--background-primary);}
 body.is-mobile .vtn-mobile-footer button {display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;min-height:44px;padding:6px 8px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:var(--text-muted);font-size:16px;cursor:pointer;}
 body.is-mobile .vtn-mobile-footer button:hover {background:var(--background-modifier-hover);color:var(--text-normal);}
@@ -1238,8 +1231,8 @@ body.is-mobile .vtn-has-mobile-footer .vtn-trash-section {
 body.is-mobile .vtn-has-mobile-footer .vtn-trash-header {display:flex;}
 .vtn-root .vtn-trash-body {flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;}
 body.is-mobile .vtn-root .vtn-trash-title {font-size:var(--vtn-mobile-subheading-size,20px);line-height:1.25;}
-/* Collapsed accordions compact at the top; the vault/status footer stays down. */
-.vtn-root > :is(.vtn-footer,.vtn-mobile-footer) {margin-top:auto;flex-shrink:0;}
+/* Keep the mobile vault controls at the bottom. */
+.vtn-root > .vtn-mobile-footer {margin-top:auto;flex-shrink:0;}
 
 /* Natural section content first, then the folder viewport gets the rest.
    Only the available host height limits lists; reserve every section bar. */
@@ -1324,9 +1317,13 @@ body.is-mobile .vtn-root button.vtn-section-toggle[aria-expanded="false"]:is(:ho
 .vtn-root > .vtn-search-body {flex:0 1 auto;min-height:max-content;}
 .vtn-root > .vtn-search-body .vtn-search-scroll {max-height:24vh;overflow:auto;}
 .vtn-root .vtn-search-scroll[hidden] {display:none;}
+.vtn-root.is-searching > .vtn-search-body {flex:1 1 0;min-height:0;}
+.vtn-root.is-searching > .vtn-search-body .vtn-search-scroll {max-height:none;}
 
 @media (orientation: landscape) {
   body.is-mobile .vtn-root > .vtn-search-body {
     position:sticky;top:0;z-index:2;flex-shrink:0;background:var(--background-primary);
   }
+  body.is-mobile .vtn-root.is-searching > .vtn-search-body {flex-basis:auto;}
+  body.is-mobile .vtn-root.is-searching > .vtn-search-body .vtn-search-scroll {max-height:24vh;}
 }

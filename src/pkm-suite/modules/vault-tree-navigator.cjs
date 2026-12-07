@@ -852,7 +852,7 @@ function makeSectionInfoButton(section, showInfo) {
   return button;
 }
 
-function openSectionInfoPopover(trigger, heading, paragraphs) {
+function openSectionInfoPopover(trigger, heading, paragraphs, summary) {
   const doc = trigger.ownerDocument;
   const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
   const popup = doc.createElement('div');
@@ -882,6 +882,11 @@ function openSectionInfoPopover(trigger, heading, paragraphs) {
     line.textContent = paragraph;
     popup.appendChild(line);
   }
+  const divider = doc.createElement('hr');
+  divider.className = 'vtn-overview-info-divider';
+  const totals = doc.createElement('p');
+  totals.textContent = summary;
+  popup.append(divider, totals);
   let closed = false;
   let onClose = () => {};
   const close = (restoreFocus = false) => {
@@ -4193,11 +4198,7 @@ class VaultTreeView extends ItemView {
     const heading = node('strong', 'vtn-heading', uiText("tab.vault-tree-navigator"));
     heading.id = `vtn-heading-${++accessibleId}`;
     const headingGroup = node('div', 'vn-vtn-section-info-title-group');
-    this.fileInfoButton = makeSectionInfoButton(uiText("tab.vault-tree-navigator"), (button) => this.showSectionInfo(button, uiText("tab.vault-tree-navigator"), [
-      uiText("ui.overview-brings-together-pinned-notes-folders-and"),
-      uiText("ui.pinned-items-are-shortcuts-renaming-moving-and"),
-      ...(this.rootEl.ownerDocument.body.classList.contains('is-mobile') ? [this.footer?.textContent||'',this.mobileNativeHeader()?.querySelector('.workspace-drawer-header-info')?.textContent||''].filter(Boolean) : [])
-    ]));
+    this.fileInfoButton = makeSectionInfoButton(uiText("tab.vault-tree-navigator"), button => this.showOverviewInfo(button));
     headingGroup.append(heading);
     if (!this.rootEl.ownerDocument.body.classList.contains('is-mobile')) headingGroup.append(this.fileInfoButton);
     const titleButtons = node('div', 'vtn-title-buttons');
@@ -4311,7 +4312,7 @@ class VaultTreeView extends ItemView {
     this.folderToggleButton.type = 'button';
     this.folderToggleButton.append(vtnSectionChevron(), folderTitle);
     this.folderToggleButton.addEventListener('click', () => {
-      this.setFolderSectionExpanded(!this.folderSectionExpanded);
+      this.setFolderSectionExpanded(this.folderToggleButton.getAttribute('aria-expanded') !== 'true');
     });
     folderHeadingGroup.appendChild(this.folderToggleButton);
     this.attachMoveDropTarget(folderHeadingGroup, '');
@@ -4361,11 +4362,8 @@ class VaultTreeView extends ItemView {
       refresh();
     }
 
-    // Below the physical tree: trash accordion followed by vault statistics.
     // Obsidian's native vault bar stays outside this view.
     this.setupTrashSection();
-    this.footer = node('div', 'vtn-footer');
-    this.rootEl.appendChild(this.footer);
     this.setupMobileFooter(titleButtons);
     this.rebuild();
     // At view creation, highlight the current file without opening its parents.
@@ -4397,11 +4395,7 @@ class VaultTreeView extends ItemView {
       if (this.plugin.suiteOpenFolderProtection) actions.push({
         title:uiText("folderProtection.action"),icon:'shield',run:()=>this.plugin.suiteOpenFolderProtection()
       });
-      actions.push({title:uiText("ui.about-overview"),icon:'info',run:()=>this.showSectionInfo(this.mobileViewsButton,uiText("tab.vault-tree-navigator"),[
-        uiText("ui.overview-brings-together-pinned-notes-folders-and"),
-        uiText("ui.pinned-items-are-shortcuts-renaming-moving-and"),
-        ...[this.footer?.textContent,this.mobileNativeHeader()?.querySelector('.workspace-drawer-header-info')?.textContent].filter(Boolean)
-      ])});
+      actions.push({title:uiText("ui.about-overview"),icon:'info',run:()=>this.showOverviewInfo(this.mobileViewsButton)});
       this.showActionMenu(event,this.mobileViewsButton,actions,true);
     });
     titleButtons.append(this.mobileViewsButton);
@@ -4450,8 +4444,9 @@ class VaultTreeView extends ItemView {
   syncMobileTrashButton() {
     if(!this.mobileTrashButton)return;
     this.mobileTrashButton.hidden=!vtnUsesLocalTrash(this.app);
-    this.mobileTrashButton.setAttribute('aria-label',this.trashExpanded?uiText("ui.closing-the-trash"):uiText("ui.opening-the-trash"));
-    this.mobileTrashButton.setAttribute('aria-expanded',String(this.trashExpanded));
+    const expanded=this.trashExpanded&&!this.searchQuery;
+    this.mobileTrashButton.setAttribute('aria-label',expanded?uiText("ui.closing-the-trash"):uiText("ui.opening-the-trash"));
+    this.mobileTrashButton.setAttribute('aria-expanded',String(expanded));
   }
 
   setupPinnedSection() {
@@ -4479,7 +4474,7 @@ class VaultTreeView extends ItemView {
     this.clearPinDrag();
     const pins = this.plugin.settings.pinnedPaths.filter(key=>vtnPinAvailableOnDevice(this.app,key));
     this.pinnedCount.textContent = pins.length ? String(pins.length) : '';
-    const expanded = this.pinnedSectionExpanded ?? this.plugin.settings.pinnedExpanded;
+    const expanded = !this.searchQuery && (this.pinnedSectionExpanded ?? this.plugin.settings.pinnedExpanded);
     this.pinnedToggle.setAttribute('aria-expanded',String(expanded));
     this.pinnedList.hidden = !expanded;
     this.pinnedSection.classList.toggle('is-collapsed', !expanded);
@@ -4672,7 +4667,7 @@ class VaultTreeView extends ItemView {
     this.trashBody.id = this.trashToggle.getAttribute('aria-controls');
     this.trashToggle.addEventListener('click', () => {
       if (!vtnUsesLocalTrash(this.app)) { this.updateTrashVisibility(); return; }
-      this.setSectionExpanded('trash', !this.trashExpanded);
+      this.setSectionExpanded('trash', this.trashToggle.getAttribute('aria-expanded') !== 'true');
     });
     // Opening the accordion and completing restore/delete operations refresh
     // its contents automatically. Close/reopen also refreshes changes made
@@ -4812,6 +4807,10 @@ class VaultTreeView extends ItemView {
     settings.sectionExpanded=next;
     if(expanded)settings.sectionActive=section;
     settings.pinnedExpanded=next.pinned; // legacy local alias
+    if(expanded&&this.searchInput?.value){
+      this.searchInput.value='';
+      this.onSearchChanged(true);
+    }
     const views=new Set([this]);
     this.plugin.forEachView?.(view=>{if(!view.disposed)views.add(view)});
     for(const view of views)view.applySectionStates();
@@ -4841,9 +4840,10 @@ class VaultTreeView extends ItemView {
     if(this.trashToggle){
       const wasOpen=this.trashExpanded;
       this.trashExpanded=state.trash&&vtnUsesLocalTrash(this.app);
-      this.trashToggle.setAttribute('aria-expanded',String(this.trashExpanded));
-      this.trashBody.hidden=!this.trashExpanded;
-      this.trashSection.classList.toggle('is-collapsed',!this.trashExpanded);
+      const expanded=this.trashExpanded&&!this.searchQuery;
+      this.trashToggle.setAttribute('aria-expanded',String(expanded));
+      this.trashBody.hidden=!expanded;
+      this.trashSection.classList.toggle('is-collapsed',!expanded);
       this.syncMobileTrashButton();
       if(this.trashExpanded&&!wasOpen)void this.refreshTrash();
     }
@@ -4851,7 +4851,7 @@ class VaultTreeView extends ItemView {
 
   refreshFoldToggleButton() {
     if (!this.folderToggleButton) return;
-    const expanded = this.folderSectionExpanded !== false;
+    const expanded = !this.searchQuery && this.folderSectionExpanded !== false;
     this.folderToggleButton.setAttribute('aria-expanded', String(expanded));
     this.folderToggleButton.removeAttribute('aria-label');
     this.folderToggleButton.removeAttribute('title');
@@ -4865,14 +4865,19 @@ class VaultTreeView extends ItemView {
     this.sectionInfoPopover = null;
   }
 
-  showSectionInfo(button, heading, paragraphs) {
+  showOverviewInfo(button) {
     if (this.sectionInfoPopover?.trigger === button) {
       this.closeSectionInfo();
       return;
     }
     this.closeSectionInfo();
     this.openContextMenu?.close();
-    const popup = openSectionInfoPopover(button, heading, paragraphs);
+    const heading=uiText("tab.vault-tree-navigator");
+    const paragraphs=[
+      uiText("ui.overview-brings-together-pinned-notes-folders-and"),
+      uiText("ui.pinned-items-are-shortcuts-renaming-moving-and")
+    ];
+    const popup = openSectionInfoPopover(button, heading, paragraphs, this.vaultSummary());
     this.sectionInfoPopover = popup;
     popup.setOnClose(() => { if (this.sectionInfoPopover === popup) this.sectionInfoPopover = null; });
   }
@@ -4933,7 +4938,6 @@ class VaultTreeView extends ItemView {
     if (entries.length === 0) {
       this.treeWrap.appendChild(node('div', 'vtn-empty', uiText("ui.there-are-no-folders-or-files-yet")));
     }
-    this.updateCounts();
     this.refreshHighlights();
     this.refreshFoldToggleButton();
     if (this.searchQuery) this.renderSearchResults();
@@ -5728,9 +5732,14 @@ class VaultTreeView extends ItemView {
     if (this.searchDebounce != null) clearTimeout(this.searchDebounce);
     const apply = () => {
       if (this.disposed) return;
+      const wasSearching=Boolean(this.searchQuery);
       this.searchQuery = normalizeSearch(this.searchInput.value);
-      // Search has its own viewport; it never replaces the folder tree.
-      this.searchResults.hidden = this.searchScroll.hidden = !this.searchQuery;
+      const searching=Boolean(this.searchQuery);
+      this.searchResults.hidden = this.searchScroll.hidden = !searching;
+      if(searching!==wasSearching){
+        this.rootEl.classList.toggle('is-searching',searching);
+        this.applySectionStates();
+      }
       if (this.searchQuery) this.renderSearchResults();
       else {
         this.searchResults.replaceChildren();
@@ -5825,12 +5834,12 @@ class VaultTreeView extends ItemView {
     });
   }
 
-  updateCounts() {
+  vaultSummary() {
     const files = this.app.vault.getAllLoadedFiles();
     const folderCount = files.filter((f) => f instanceof TFolder && f.path).length;
     const noteCount = files.filter(isMarkdownFile).length;
     const attachmentCount = files.filter((f) => isVaultFile(f) && !isMarkdownFile(f)).length;
-    this.footer.textContent = uiText("ui.folders-notes-attachments", {0: (folderCount), 1: (noteCount), 2: (attachmentCount)});
+    return uiText("ui.folders-notes-attachments", {0: (folderCount), 1: (noteCount), 2: (attachmentCount)});
   }
 }
 

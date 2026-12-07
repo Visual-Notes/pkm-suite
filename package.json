@@ -1,6 +1,6 @@
 {
   "name": "pkm-suite",
-  "version": "1.0.20",
+  "version": "1.0.21",
   "private": true,
   "scripts": {
     "build": "node tools/build-pkm-suite.cjs",
