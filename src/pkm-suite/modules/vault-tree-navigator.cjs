@@ -4276,7 +4276,7 @@ class VaultTreeView extends ItemView {
     titleButtons.append(categoryButton, createButton);
     // Top-level header matches both VN panes: heading/info in row one,
     // the + action and optional catalog access in row two. The folder-tree toggle lives on
-    // "Ordnerstruktur" itself, matching the pinned-section interaction.
+    // the Files section itself, matching the pinned-section interaction.
     titleRow.append(headingGroup, titleButtons);
     // Preserve the original Vault-root drop target at the top-level heading.
     this.attachMoveDropTarget(headingGroup, '');
