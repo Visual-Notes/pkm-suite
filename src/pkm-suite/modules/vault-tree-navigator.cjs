@@ -553,12 +553,6 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
     throw new Error(uiText("ui.invalid-file-name-in-the-trash"));
   const destination = `${targetFolder}/${filename}`;
   assertOrdinaryFileTarget(app,destination);
-  const protection = protectionFor(app);
-  const approvedProtection = protection?.affects(destination);
-  if (approvedProtection) {
-    const message = uiText("folderProtection.move", {path:approvedProtection});
-    if (protection.settings.mode !== 'confirm' || !await protection.confirm(message)) throw new Error(message);
-  }
   if (await adapter.exists(destination) || app.vault.getAbstractFileByPath(destination))
     throw new Error(uiText("ui.at-the-restore-site-there-is-already-a-file"));
   if (!(await vtnTrashRestoreSourceMatches(adapter,source,expected)))
@@ -591,9 +585,6 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
     throw new Error(uiText("ui.the-target-file-has-since-been-created-restore-cancelled"));
   if (!(await vtnTrashRestoreSourceMatches(adapter,source,expected)))
     throw new Error(uiText("ui.the-source-has-been-changed-restoration-canceled"));
-  const currentProtection = protection?.affects(destination);
-  if (currentProtection && (currentProtection !== approvedProtection || protection.settings.mode !== 'confirm'))
-    throw new Error(uiText("folderProtection.move", {path:currentProtection}));
   assertOrdinaryFileTarget(app,destination);
   await adapter.rename(source, destination); // Move, not copy+delete; preserves file bytes.
   if (!(await adapter.exists(destination)) || await adapter.exists(source))
@@ -957,64 +948,101 @@ function vtnContextMenu(doc, trigger, point, actions) {
     if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     onClose();
   };
-  for (const action of actions) {
-    if (action.separator) {
-      const separator = node('div', 'vtn-context-separator');
-      separator.setAttribute('role', 'separator');
-      popup.appendChild(separator);
-      continue;
+  let parentAction = null;
+  const place = () => {
+    const bounds = menuBounds(popup);
+    const yPreferred = point.y + 4;
+    const y = yPreferred + bounds.height <= bounds.bottom ? yPreferred : point.y - bounds.height - 4;
+    bounds.place(point.x, y);
+  };
+  const render = (items, focusAction) => {
+    popup.replaceChildren();
+    enabled.length = 0;
+    for (const action of items) {
+      if (action.separator) {
+        const separator = node('div', 'vtn-context-separator');
+        separator.setAttribute('role', 'separator');
+        popup.appendChild(separator);
+        continue;
+      }
+      const item = node('button', 'vtn-context-item');
+      item.type = 'button';
+      item.setAttribute('role', typeof action.checked === 'boolean' ? 'menuitemcheckbox' : 'menuitem');
+      if (typeof action.checked === 'boolean') item.setAttribute('aria-checked', String(action.checked));
+      if (action.disabled) { item.disabled = true; item.setAttribute('aria-disabled', 'true'); }
+      if (action.icon) {
+        const glyph = node('span', 'vtn-context-icon');
+        setIcon(glyph, action.icon);
+        glyph.setAttribute('aria-hidden', 'true');
+        item.appendChild(glyph);
+      }
+      item.appendChild(node('span', 'vtn-context-label', action.title));
+      if (action.submenu) {
+        item.setAttribute('aria-haspopup', 'menu');
+        const arrow = node('span', 'vtn-context-icon');
+        arrow.setAttribute('aria-hidden', 'true');
+        setIcon(arrow, 'chevron-right');
+        item.append(arrow);
+      }
+      if (action.checked) {
+        const check = node('span', 'vtn-context-icon');
+        check.setAttribute('aria-hidden', 'true');
+        setIcon(check, 'check');
+        item.append(check);
+      }
+      item.addEventListener('click', (event) => {
+        event.preventDefault(); event.stopPropagation();
+        if (action.disabled) return;
+        if (action.submenu) {
+          parentAction = action;
+          popup.setAttribute('aria-label', action.title);
+          render([{title:uiText("calendar.back"), icon:'chevron-left', back:true}, ...action.submenu]);
+        } else if (action.back) back();
+        else {
+          dismiss(Boolean(parentAction));
+          action.run();
+        }
+      });
+      popup.appendChild(item);
+      if (!action.disabled) enabled.push({item, action});
     }
-    const item = node('button', 'vtn-context-item');
-    item.type = 'button';
-    item.setAttribute('role', typeof action.checked === 'boolean' ? 'menuitemcheckbox' : 'menuitem');
-    if (typeof action.checked === 'boolean') item.setAttribute('aria-checked', String(action.checked));
-    if (action.disabled) { item.disabled = true; item.setAttribute('aria-disabled', 'true'); }
-    if (action.icon) {
-      const glyph = node('span', 'vtn-context-icon');
-      setIcon(glyph, action.icon);
-      glyph.setAttribute('aria-hidden', 'true');
-      item.appendChild(glyph);
-    }
-    item.appendChild(node('span', 'vtn-context-label', action.title));
-    if (action.checked) {
-      const check = node('span', 'vtn-context-icon');
-      check.setAttribute('aria-hidden', 'true');
-      setIcon(check, 'check');
-      item.append(check);
-    }
-    item.addEventListener('click', (event) => {
-      event.preventDefault(); event.stopPropagation();
-      if (action.disabled) return;
-      dismiss();
-      action.run();
-    });
-    popup.appendChild(item);
-    if (!action.disabled) enabled.push(item);
-  }
+    place();
+    (enabled.find(entry => entry.action === focusAction) || enabled[0])?.item.focus({preventScroll:true});
+  };
+  const back = () => {
+    const action = parentAction;
+    parentAction = null;
+    popup.removeAttribute('aria-label');
+    render(actions, action);
+  };
   const onResize = () => dismiss();
   const onOutside = (event) => {
     if (popup.contains(event.target) || trigger.contains(event.target)) return;
     dismiss();
   };
   const onKeyDown = (event) => {
+    const index = enabled.findIndex(entry => entry.item === doc.activeElement);
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
-      dismiss(true);
+      if (parentAction) back();
+      else dismiss(true);
     } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && enabled.length) {
       event.preventDefault();
-      const index = enabled.indexOf(doc.activeElement);
-      enabled[(index + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) % enabled.length].focus();
+      const direction = event.key === 'ArrowDown' ? 1 : -1;
+      enabled[(index + direction + enabled.length) % enabled.length].item.focus();
+    } else if (event.key === 'ArrowRight' && enabled[index]?.action.submenu) {
+      event.preventDefault();
+      enabled[index].item.click();
+    } else if (event.key === 'ArrowLeft' && parentAction) {
+      event.preventDefault();
+      back();
     } else if (event.key === 'Tab') dismiss();
   };
   doc.body.appendChild(popup);
-  const bounds = menuBounds(popup);
-  const yPreferred = point.y + 4;
-  const y = yPreferred + bounds.height <= bounds.bottom ? yPreferred : point.y - bounds.height - 4;
-  bounds.place(point.x, y);
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
   mobileWindow?.addEventListener('resize', onResize);
-  enabled[0]?.focus({ preventScroll: true });
+  render(actions);
   return { close: dismiss, setOnClose(fn) { onClose = fn; } };
 }
 
@@ -2968,7 +2996,7 @@ async function vtnCleanupOriginals(app, preview, copiedDigests) {
       // DMG, JPL and other explicitly linked binary packages. Protect actual
       // native documents/system files and all non-owned paths instead.
       if (['md','base','canvas'].includes(extension) || path.split('/').includes('.obsidian') ||
-          path.split('/').includes('.trash')) {
+          path.split('/').includes('.trash') || protectionFor(app)?.covers(path)) {
         retain(uiText("ui.file-type-or-protected-path-is-not-automatically-cleaned"));continue;
       }
       try {
@@ -3102,26 +3130,25 @@ class VaultTreeMoveModal extends Modal {
     }
     const isFolder = snapshot.isFolder;
     this.contentEl.replaceChildren();
-    this.contentEl.classList.add('vtn-move-dialog');
+    this.contentEl.classList.add('vtn-move-dialog', 'vtn-move-entry-dialog');
     this.contentEl.appendChild(node('h3', 'vtn-new-folder-title', isFolder ? uiText("ui.move-the-folder") : uiText("ui.move-the-file")));
-    this.contentEl.appendChild(node('p', 'vtn-new-folder-location', uiText("ui.source", {0: (snapshot.path)})));
-    if (isFolder) {
-      this.contentEl.appendChild(node('p', 'vtn-trash-summary',
-        uiText("ui.includes-subfolders-notes-additional-files", {0: (snapshot.folders - 1), 1: (snapshot.notes), 2: (snapshot.attachments)})));
-    }
-    const info = this.references.available && this.references.sources.length
-      ? uiText("ui.note-s-refer-to-affected-files-according", {0: (this.references.sources.length)})
-      : this.references.available ? uiText("ui.no-incoming-references-detected-in-the-current")
-        : uiText("ui.the-obsidian-link-index-is-not-available-2");
-    this.contentEl.appendChild(node('p', 'vtn-move-info', info));
-    this.contentEl.appendChild(node('p', 'vtn-trash-caution',
-      uiText("ui.obsidian-updates-internal-links-according-to-its")));
+    const paths = node('div', 'vtn-move-paths');
+    paths.append(node('p', 'vtn-new-folder-location', uiText("ui.source", {0:snapshot.path})));
+    this.selectedLabel = node('p', 'vtn-move-selected');
+    this.selectedLabel.setAttribute('role', 'status');
+    paths.append(this.selectedLabel);
+    this.contentEl.append(paths);
+    this.refreshDestination();
+
     if (isMarkdownFile(source)) {
-      this.contentEl.appendChild(node('p','vtn-move-info',
+      this.contentEl.append(node('p', 'vtn-move-info',
         uiText("ui.when-moved-the-attachments-are-automatically-transferred")));
+    } else if (isFolder || this.references.sources.length || !this.references.available) {
+      this.contentEl.append(node('p', 'vtn-move-info', uiText("move.checkLinks")));
     }
 
-    const label = node('label', 'vtn-new-folder-label', uiText("ui.select-the-destination-folder"));
+    const label = node('label', 'vtn-new-folder-label', this.initialTargetPath === null
+      ? uiText("ui.select-the-destination-folder") : uiText("move.chooseAnother"));
     this.searchInput = node('input', 'vtn-new-folder-input vtn-move-search');
     this.searchInput.type = 'search';
     this.searchInput.placeholder = uiText("ui.search-folder-names-or-paths");
@@ -3135,11 +3162,6 @@ class VaultTreeMoveModal extends Modal {
     this.targetList.setAttribute('aria-label', uiText("ui.destination-folder"));
     this.contentEl.appendChild(this.targetList);
     this.searchInput.addEventListener('input', () => { this.searchCollapsedFolders.clear(); this.renderTargets(); });
-    this.selectedLabel = node('p', 'vtn-move-selected', this.selectedFolder
-      ? uiText("ui.destination-confirm-the-move", {0: (vtnFolderPath(this.selectedFolder) || uiText("ui.root-vault-location"))})
-      : uiText("ui.no-destination-folder-selected"));
-    this.selectedLabel.setAttribute('role', 'status');
-    this.contentEl.appendChild(this.selectedLabel);
     if (isFolder) {
       this.auditStatusEl = node('p', 'vtn-trash-caution', uiText("ui.check-the-source-folder-for-hidden-files"));
       this.contentEl.appendChild(this.auditStatusEl);
@@ -3156,6 +3178,9 @@ class VaultTreeMoveModal extends Modal {
     this.errorEl.setAttribute('role', 'alert');
     this.errorEl.hidden = true;
     this.contentEl.appendChild(this.errorEl);
+    const footer = node('div', 'vtn-move-footer');
+    this.confirmPrompt = node('p', 'vtn-move-confirm', uiText("move.confirm"));
+    footer.append(this.confirmPrompt);
     const actions = node('div', 'vtn-new-folder-actions');
     const cancel = node('button', 'vtn-new-folder-cancel', uiText("calendar.cancel"));
     cancel.type = 'button';
@@ -3165,7 +3190,8 @@ class VaultTreeMoveModal extends Modal {
     this.moveButton.disabled = true;
     this.moveButton.addEventListener('click', () => { void this.moveTarget(); });
     actions.append(cancel, this.moveButton);
-    this.contentEl.appendChild(actions);
+    footer.append(actions);
+    this.contentEl.append(footer);
     this.renderTargets();
     if (isFolder) void this.prepareDiskAudit();
     else { this.diskReady = true; this.refreshButton(); }
@@ -3245,7 +3271,7 @@ class VaultTreeMoveModal extends Modal {
         const scrollTop = this.targetList.scrollTop;
         if (!problem) {
           this.selectedFolder = folder;
-          this.selectedLabel.textContent = uiText("ui.destination", {0: (path || uiText("ui.root-vault-location"))});
+          this.refreshDestination();
           this.errorEl.hidden = true;
         } else if (problem === uiText("attachments.ordinaryFileTarget")) {
           this.showError(problem);
@@ -3292,9 +3318,17 @@ class VaultTreeMoveModal extends Modal {
     }
   }
 
+  refreshDestination() {
+    this.selectedLabel.textContent = uiText("ui.destination", {0:this.selectedFolder
+      ? vtnFolderPath(this.selectedFolder) || uiText("ui.root-vault-location")
+      : '—'});
+  }
+
   refreshButton() {
-    if (this.moveButton) this.moveButton.disabled = this.working || this.invalidated || !this.diskReady ||
+    if (!this.moveButton) return;
+    this.moveButton.disabled = this.working || this.invalidated || !this.diskReady ||
       !this.selectedFolder || Boolean(this.acknowledge && !this.acknowledge.checked);
+    this.confirmPrompt.hidden = !this.selectedFolder || this.working || this.invalidated;
   }
 
   showError(message, blocking = false) {
@@ -4361,6 +4395,9 @@ class VaultTreeView extends ItemView {
     // Obsidian's native vault bar stays outside this view.
     this.setupTrashSection();
     this.setupMobileFooter(titleButtons);
+    this.registerEvent(this.app.workspace.on('pkm-suite:folder-protection-changed', () => {
+      for (const row of this.rootEl.querySelectorAll('[data-folder-path]')) this.updateFolderProtectionBadge(row);
+    }));
     this.rebuild();
     // At view creation, highlight the current file without opening its parents.
     this.syncActive(this.app.workspace.getActiveFile(), false);
@@ -4450,8 +4487,7 @@ class VaultTreeView extends ItemView {
     this.pinnedHeader = node('div','vtn-pinned-header vtn-section-header');
     this.pinnedToggle = node('button','vtn-pinned-toggle vtn-section-toggle');
     this.pinnedToggle.type = 'button';
-    this.pinnedCount = node('span','vtn-pinned-count');
-    this.pinnedToggle.append(vtnSectionChevron(),node('span','vtn-pinned-title vtn-section-title',uiText("ui.pinned")),this.pinnedCount);
+    this.pinnedToggle.append(vtnSectionChevron(),node('span','vtn-pinned-title vtn-section-title',uiText("ui.pinned")));
     this.pinnedToggle.addEventListener('click', () => {
       this.setSectionExpanded('pinned', this.pinnedToggle.getAttribute('aria-expanded') !== 'true');
     });
@@ -4469,7 +4505,6 @@ class VaultTreeView extends ItemView {
     if (!this.pinnedList || this.disposed) return;
     this.clearPinDrag();
     const pins = this.plugin.settings.pinnedPaths.filter(key=>vtnPinAvailableOnDevice(this.app,key));
-    this.pinnedCount.textContent = pins.length ? String(pins.length) : '';
     const expanded = !this.searchQuery && (this.pinnedSectionExpanded ?? this.plugin.settings.pinnedExpanded);
     this.pinnedToggle.setAttribute('aria-expanded',String(expanded));
     this.pinnedList.hidden = !expanded;
@@ -4505,6 +4540,10 @@ class VaultTreeView extends ItemView {
       const label = node('span','vtn-pin-label',valid ? (isFolder ? entry.name : entry.basename) : path.split('/').pop());
       const state = valid ? '' : node('span','vtn-pin-unavailable',uiText("ui.not-available"));
       row.append(glyph,label);
+      if (valid && isFolder) {
+        row.dataset.folderPath = path;
+        this.updateFolderProtectionBadge(row);
+      }
       if (state) row.appendChild(state);
       row.addEventListener('click',evt => {
         if (this.pinSuppressClick === key) {
@@ -4575,6 +4614,7 @@ class VaultTreeView extends ItemView {
         run:()=>this.plugin.reorderPin(path,paths[index+1],true)},
       {separator:true},
       {title:uiText("ui.unpin"),icon:'pin-off',run:()=>this.plugin.unpinFile(path)},
+      ...(vtnIsFolderPin(path) ? this.folderProtectionActions(vtnPinTargetPath(path)) : []),
       ...(!vtnIsCommandPin(path) && isMarkdownFile(this.app.vault.getAbstractFileByPath(path)) ? [
         {separator:true},
         {title:uiText("ui.edit-categories-cat-sub"),icon:'tags',run:()=>this.openCategoriesForNote(path)},
@@ -5177,6 +5217,7 @@ class VaultTreeView extends ItemView {
     setIcon(chevron, 'chevron-right');
     row.appendChild(chevron);
     row.appendChild(node('span', 'vtn-name', folder.name));
+    this.updateFolderProtectionBadge(row);
     const total = this.folderFileCounts.get(folder.path) || 0;
     if (total > 0) {
       const countEl = node('span', 'vtn-folder-count', String(total));
@@ -5253,6 +5294,36 @@ class VaultTreeView extends ItemView {
     });
   }
 
+  updateFolderProtectionBadge(row) {
+    const rule = protectionFor(this.app)?.covering(row.dataset.folderPath);
+    row.querySelector(':scope > .vtn-folder-protection-badge')?.remove();
+    if (!rule) return;
+    const label = uiText('folderProtection.' + rule.mode);
+    const badge = node('span', 'vtn-folder-protection-badge');
+    badge.dataset.mode = rule.mode;
+    badge.title = rule.path === row.dataset.folderPath ? label
+      : uiText("folderProtection.inherited", {mode:label, path:rule.path});
+    setIcon(badge, rule.mode === 'block' ? 'lock' : 'shield-alert');
+    badge.querySelector('svg')?.setAttribute('aria-hidden', 'true');
+    badge.append(node('span', 'vtn-sr-only', badge.title));
+    row.insertBefore(badge, row.querySelector(':scope > .vtn-folder-count'));
+  }
+
+  folderProtectionActions(path) {
+    const protection = protectionFor(this.app);
+    if (!protection || !(this.app.vault.getAbstractFileByPath(path) instanceof TFolder)) return [];
+    const stored = protection.modeFor(path);
+    const save = mode => void protection.setMode(path, mode).catch(error => new Notice(error.message));
+    return [{
+      title:uiText("folderProtection.add"), icon:'shield',
+      submenu:[
+        {title:uiText("folderProtection.warn"), icon:'shield-alert', checked:stored === 'warn', run:() => save('warn')},
+        {title:uiText("folderProtection.block"), icon:'lock', checked:stored === 'block', run:() => save('block')},
+        {title:uiText("folderProtection.removeMenu"), icon:'shield-off', disabled:!stored, run:() => save(null)}
+      ]
+    }];
+  }
+
   showFolderMenu(evt, path, trigger = evt.currentTarget) {
     if (!(this.app.vault.getAbstractFileByPath(path) instanceof TFolder)) return;
     const pinKey = VTN_FOLDER_PIN_PREFIX + path;
@@ -5269,6 +5340,7 @@ class VaultTreeView extends ItemView {
       { title: uiText("ui.rename-2"), icon: 'pencil', run: () => new VaultTreeRenameModal(this.app, path).open() },
       { title: uiText("ui.move-to"), icon: 'folder-input', run: () => new VaultTreeMoveModal(this.app, this.plugin, path, this).open() },
       { separator: true },
+      ...this.folderProtectionActions(path),
       { title: uiText("ui.delete-folder"), icon: 'trash-2', run: () => new VaultTreeTrashModal(this.app, path).open() },
     ]);
   }
@@ -5778,6 +5850,8 @@ class VaultTreeView extends ItemView {
       textEl.appendChild(node('span', 'vtn-result-path', match.entry.path));
       row.append(iconEl, textEl);
       if (folder) {
+        row.dataset.folderPath = match.entry.path;
+        this.updateFolderProtectionBadge(row);
         const total = this.folderFileCounts.get(match.entry.path) || 0;
         if (total > 0) {
           const countEl = node('span', 'vtn-folder-count', String(total));

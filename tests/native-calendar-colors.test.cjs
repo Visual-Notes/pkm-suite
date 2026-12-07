@@ -15,6 +15,7 @@ test('Month, week and day colors, calendar settings and event notes in Obsidian'
   try {
     const context = browser.contexts()[0];
     const page = context.pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({width:1280,height:900});
     page.setDefaultTimeout(7000);
     assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
     assert.match(await page.title(), /Obsidian 1\.15\.1/);
@@ -44,6 +45,7 @@ test('Month, week and day colors, calendar settings and event notes in Obsidian'
     }, { plain, green, suffix });
 
     const settings = context.pages().find(tab => tab !== page && tab.url() === 'about:blank') || page;
+    await settings.setViewportSize({width:1280,height:900});
     settings.setDefaultTimeout(7000);
     await settings.locator('.pkm-suite-settings-content').waitFor();
     await settings.getByRole('button', { name: 'Kalender', exact: true }).click();
@@ -203,19 +205,17 @@ test('Month, week and day colors, calendar settings and event notes in Obsidian'
     await removeCanvas();
 
     const protectedFolder=assetPaths.included.slice(0,assetPaths.included.lastIndexOf('/'));
-    await page.evaluate(path=>app.plugins.plugins['pkm-suite'].folderProtection.change(settings=>({
-      mode:'confirm',paths:[...settings.paths,path]
-    })),protectedFolder);
+    await page.evaluate(path=>app.plugins.plugins['pkm-suite'].folderProtection.setMode(path,'warn'),protectedFolder);
     await deleteEvent.click();
     await confirmTrash.click();
-    const guardDialog=page.locator('.modal').filter({hasText:'Diese Aktion betrifft den geschützten Ordner'});
+    const guardDialog=page.locator('.modal').filter({hasText:'Du löschst Inhalte aus dem geschützten Ordner'});
     await guardDialog.getByRole('button',{name:'Abbrechen',exact:true}).click();
     assert(await page.evaluate(title=>app.vault.getMarkdownFiles().some(file=>file.basename===title),created));
     await confirmation.getByRole('button',{name:'Schließen',exact:true}).click();
 
     await deleteEvent.click();
     await confirmTrash.click();
-    await guardDialog.getByRole('button',{name:'Trotzdem fortfahren',exact:true}).click();
+    await guardDialog.getByRole('button',{name:'Trotzdem löschen',exact:true}).click();
     await monthEvent(created).waitFor({state:'detached'});
     await page.waitForFunction(paths=>Object.values(paths).every(path=>!app.vault.getAbstractFileByPath(path)),assetPaths);
     const allInTrash=await page.evaluate(async paths=>{
@@ -223,9 +223,7 @@ test('Month, week and day colors, calendar settings and event notes in Obsidian'
       return Object.values(paths).every(path=>files.some(file=>file.endsWith('/'+path.split('/').pop())));
     },assetPaths);
     assert.equal(allInTrash,true);
-    await page.evaluate(path=>app.plugins.plugins['pkm-suite'].folderProtection.change(settings=>({
-      mode:'block',paths:settings.paths.filter(item=>item!==path)
-    })),protectedFolder);
+    await page.evaluate(path=>app.plugins.plugins['pkm-suite'].folderProtection.setMode(path,null),protectedFolder);
     await page.evaluate(() => {
       const suite = app.plugins.plugins['pkm-suite'];
       suite.getModule('event-calendar').calendarModal?.close();
@@ -235,6 +233,7 @@ test('Month, week and day colors, calendar settings and event notes in Obsidian'
       suite.settingPage.display();
     });
     const reopenedSettings = context.pages().find(tab => tab !== page && tab.url() === 'about:blank') || page;
+    await reopenedSettings.setViewportSize({width:1280,height:900});
     const reset = reopenedSettings.getByLabel('Grundfarbe für Termine', { exact: true });
     assert.equal(await reset.inputValue(), '#e5f3ff');
     await reopenedSettings.getByLabel('Automatische Terminfarbe wiederherstellen', { exact: true }).click();
