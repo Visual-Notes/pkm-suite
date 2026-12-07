@@ -60,11 +60,12 @@ test('Folder settings reuse protection and move the restore folder field', { ski
     assert(await root.getByRole('heading',{name:'Ordnerbaum',exact:true}).isVisible());
     for(const label of folderToggleLabels)assert(await root.getByText(label,{exact:true}).isVisible());
     const picker = root.getByRole('combobox', { name: 'Ordner wählen' });
+    const pending = root.locator('.pkm-folder-protection-pending');
     await picker.selectOption(folder);
-    await root.getByRole('radio', { name: 'Vor Löschen warnen' }).check();
+    await pending.getByRole('radio', { name: 'Vor Löschen warnen' }).check();
     await page.waitForFunction(path => app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path) === 'warn', folder);
     await picker.selectOption(child);
-    await root.getByRole('radio', { name: 'Löschen blockieren' }).check();
+    await pending.getByRole('radio', { name: 'Löschen blockieren' }).check();
     await page.waitForFunction(path => app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path) === 'block', child);
     assert.deepEqual(await page.evaluate(async ({folder,child}) => {
       const paths = [folder, child + '/Test.md'];
@@ -144,11 +145,40 @@ test('Folder settings reuse protection and move the restore folder field', { ski
     await page.getByRole('button', { name: 'Weitere Aktionen der Übersicht' }).click();
     await page.getByText('Ordnerschutz …', { exact: true }).click();
     const dialog = page.locator('.modal').filter({ hasText: 'Geschützte Ordner' });
-    assert(await dialog.locator('.setting-item-name').filter({hasText:folder}).isVisible());
-    await dialog.getByRole('combobox',{name:'Ordner wählen'}).selectOption(folder);
-    assert(await dialog.getByRole('radio',{name:'Vor Löschen warnen'}).isChecked());
-    await dialog.locator('.setting-item').filter({ hasText: folder }).getByRole('button', { name: 'Schutz aufheben' }).click();
-    await page.waitForFunction(folder => !app.plugins.plugins['pkm-suite'].folderProtection.settings.paths.includes(folder), folder);
+    const modalPicker = dialog.getByRole('combobox',{name:'Ordner wählen'});
+    const dialogPending = dialog.locator('.pkm-folder-protection-pending');
+    const folderGroup = dialog.getByRole('group',{name:folder,exact:true});
+    const childGroup = dialog.getByRole('group',{name:child,exact:true});
+    await modalPicker.selectOption(child);
+    await dialogPending.getByRole('radio',{name:'Löschen blockieren'}).check();
+    await dialogPending.waitFor({state:'hidden'});
+    assert(await childGroup.getByRole('radio',{name:'Löschen blockieren'}).isChecked());
+    await modalPicker.selectOption(folder);
+    assert.equal(await dialogPending.getByRole('radio').count(),0);
+    assert(await folderGroup.getByRole('radio',{name:'Vor Löschen warnen'}).isChecked());
+    assert.equal(await dialog.getByRole('button',{name:'Bearbeiten'}).count(),0);
+    await folderGroup.getByRole('radio',{name:'Löschen blockieren'}).check();
+    await page.waitForFunction(path => app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path) === 'block', folder);
+    await folderGroup.getByRole('radio',{name:'Vor Löschen warnen'}).check();
+    await page.waitForFunction(path => app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path) === 'warn', folder);
+    assert(await childGroup.getByRole('radio',{name:'Löschen blockieren'}).isChecked());
+    const parentLayout = await folderGroup.evaluate(group => {
+      const {x:choicesLeft} = group.getBoundingClientRect();
+      const labels = group.querySelectorAll('label');
+      return {
+        choicesLeft,
+        pathLeft:group.previousElementSibling.getBoundingClientRect().left,
+        removeLeft:group.nextElementSibling.getBoundingClientRect().left,
+        secondChoiceBelow:labels[1].getBoundingClientRect().top > labels[0].getBoundingClientRect().top
+      };
+    });
+    assert(parentLayout.pathLeft < parentLayout.choicesLeft && parentLayout.choicesLeft < parentLayout.removeLeft);
+    assert(parentLayout.secondChoiceBelow);
+    await dialog.getByRole('button', {name:'Schutz aufheben · ' + child,exact:true}).click();
+    await childGroup.waitFor({state:'detached'});
+    await dialog.getByRole('button', {name:'Schutz aufheben · ' + folder,exact:true}).click();
+    await folderGroup.waitFor({state:'detached'});
+    assert.equal(await modalPicker.inputValue(),'');
     await page.evaluate(()=>app.plugins.plugins['pkm-suite'].folderProtection.dialog.close());
     await page.evaluate(()=>{
       app.setting.open();

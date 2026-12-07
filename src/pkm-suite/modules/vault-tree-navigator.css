@@ -612,22 +612,51 @@ body:not(.is-mobile) .workspace-split.mod-left-split:not(.is-sidedock-collapsed)
   font-size: var(--font-ui-small);
 }
 
-.pkm-folder-protection-picker .setting-item-control { flex: 1 1 50%; min-width: 0; }
+.pkm-folder-protection { container: pkm-folder-protection / inline-size; }
+.pkm-folder-protection-picker .setting-item-control { flex: 0 1 40%; min-width: min(12rem, 100%); }
 .pkm-folder-protection-picker select { width: 100%; min-width: 0; }
-.pkm-folder-protection .setting-item-name { overflow-wrap: anywhere; }
-.pkm-folder-protection-options { margin-block: 12px 20px; }
-.pkm-folder-protection-options[hidden] { display: none; }
-.pkm-folder-protection-options fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 18px;
-  margin: 0 0 12px;
-  padding: 8px 12px 12px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-s);
+.pkm-folder-protection-pending:empty { display: none; }
+.pkm-folder-protection-pending { margin-block-start: 4px; background: var(--background-primary-alt); }
+.pkm-folder-protection h3 { margin-block: 22px 10px; }
+.pkm-folder-protection-list { position: relative; }
+.modal-content.pkm-folder-protection .pkm-folder-protection-list {
+  max-block-size: min(50vh, 30rem);
+  overflow: auto;
+  scrollbar-gutter: stable;
 }
-.pkm-folder-protection-options fieldset label { display: inline-flex; align-items: center; gap: 6px; }
-.pkm-folder-protection-options fieldset input { margin: 0; }
+.pkm-folder-protection-row {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 10px 1px;
+  border-block-start: 1px solid var(--background-modifier-border);
+}
+.pkm-folder-protection-pending .pkm-folder-protection-row { padding-inline: 8px; }
+.pkm-folder-protection-row.is-selected { background: var(--background-primary-alt); }
+.pkm-folder-protection-path { min-width: 0; overflow-wrap: anywhere; }
+.pkm-folder-protection-row fieldset {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.pkm-folder-protection-row fieldset label { display: flex; align-items: center; gap: 6px; }
+.pkm-folder-protection-row fieldset input { flex: 0 0 auto; margin: 0; }
+.pkm-folder-protection-row > button { justify-self: end; }
+
+@container pkm-folder-protection (max-width: 450px) {
+  .pkm-folder-protection-row { grid-template-columns: minmax(0, 1fr) max-content; }
+  .pkm-folder-protection-path { grid-column: 1 / -1; }
+  .pkm-folder-protection-picker .setting-item-control { flex-basis: 60%; min-width: 0; }
+}
+@container pkm-folder-protection (max-width: 260px) {
+  .pkm-folder-protection-row { grid-template-columns: minmax(0, 1fr); }
+  .pkm-folder-protection-row > button { justify-self: start; }
+}
 .vtn-trash-body { padding: 0 10px 8px; }
 .vtn-root input.vtn-trash-search { width: 100%; min-height: 32px; padding: 5px 9px; font: inherit;
   font-size: var(--font-ui-small); border: 1px solid var(--background-modifier-border); border-radius: 6px;

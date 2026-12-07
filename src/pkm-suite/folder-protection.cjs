@@ -232,89 +232,94 @@ class FolderProtection {
     for (const {path} of folders) picker.createEl('option', {text: path, value: path});
     const foldersByPath = new Set(folders.map(folder => folder.path));
     picker.value = foldersByPath.has(this.selectedPath) ? this.selectedPath : '';
-    const options = root.createDiv({cls:'pkm-folder-protection-options'});
+    const pending = root.createDiv({cls:'pkm-folder-protection-pending'});
     root.createEl('h3', {text:this.t('folderProtection.protectedList')});
-    const list = root.createDiv();
-    let listButtons = [];
+    const list = root.createDiv({cls:'pkm-folder-protection-list'});
+    const rows = new Map();
     let saving = false;
-    const radioGroup = 'pkm-folder-protection-mode-' + ++nextFieldsetId;
-    const group = options.createEl('fieldset');
-    group.createEl('legend', {text:this.t('folderProtection.mode')});
-    const inputs = new Map(modes.map(mode => {
-      const label = group.createEl('label');
-      const input = label.createEl('input', {type:'radio', attr:{name:radioGroup, value:mode}});
-      label.append(this.t('folderProtection.' + mode));
-      return [mode, input];
-    }));
-    const remove = options.createEl('button', {text:this.t('folderProtection.remove')});
-    const inheritance = options.createEl('p', {cls:'setting-item-description'});
 
-    const showSelection = () => {
-      const path = picker.value;
-      this.selectedPath = path;
-      options.hidden = !path;
-      const stored = this.modeFor(path);
-      for (const [mode, input] of inputs) input.checked = stored === mode;
-      remove.disabled = !stored;
-      const effective = this.covering(path);
-      inheritance.hidden = !effective || effective.path === path;
-      if (!inheritance.hidden) inheritance.textContent = this.t('folderProtection.inherited', {
-        path:effective.path, mode:this.t('folderProtection.' + effective.mode)
-      });
-    };
     const save = async (path, mode) => {
-      if (saving || !path) return;
+      if (saving) return;
       saving = true;
-      picker.disabled = true;
-      for (const button of [...listButtons, ...inputs.values(), remove]) button.disabled = true;
+      const adding = !rows.has(path);
+      for (const control of root.querySelectorAll('select, input, button')) control.disabled = true;
       try { await this.setMode(path, mode); }
       catch (error) { new Notice(error.message); }
-      saving = false;
+      finally { saving = false; }
       if (!root.isConnected) return;
+      if (mode === null && picker.value === path && !this.modeFor(path)) picker.value = '';
       picker.disabled = !folders.length;
-      for (const input of inputs.values()) input.disabled = false;
-      showSelection();
-      renderList();
-      if (picker.value === path) (inputs.get(mode) || picker).focus({preventScroll:true});
+      renderList(adding);
+      const row = rows.get(path);
+      (row?.querySelector(`input[value="${mode}"]`) || picker).focus({preventScroll:true});
     };
-    for (const [mode, input] of inputs) {
-      input.addEventListener('change', () => { if (input.checked) void save(picker.value, mode); });
-    }
-    remove.onclick = () => void save(picker.value, null);
-    const renderList = () => {
-      list.replaceChildren();
-      listButtons = [];
-      const {rules} = this.settings;
-      if (!rules.length) list.createEl('p', {text:this.t('folderProtection.emptyList')});
-      for (const {path, mode} of rules) {
-        const row = new Setting(list).setName(path).setDesc(this.t('folderProtection.' + mode));
-        if (foldersByPath.has(path)) {
-          row.addButton(button => {
-            button.setButtonText(this.t('folderProtection.edit')).onClick(() => {
-              picker.value = path;
-              showSelection();
-              picker.focus({preventScroll:true});
-            });
-            listButtons.push(button.buttonEl);
-          });
-        }
-        row.addButton(button => {
-          button.setButtonText(this.t('folderProtection.remove')).onClick(() => save(path, null));
-          listButtons.push(button.buttonEl);
-        });
+
+    const createRow = (container, path, mode) => {
+      const row = container.createDiv({cls:'pkm-folder-protection-row'});
+      const groupName = 'pkm-folder-protection-mode-' + ++nextFieldsetId;
+      const titleId = groupName + '-folder';
+      const detail = row.createDiv({cls:'pkm-folder-protection-path'});
+      detail.createDiv({text:path, attr:{id:titleId}});
+      const effective = this.covering(path);
+      if (effective && effective.path !== path) {
+        detail.createDiv({cls:'setting-item-description', text:
+          this.t('folderProtection.inherited', {path:effective.path, mode:this.t('folderProtection.' + effective.mode)})});
+      }
+      const group = row.createEl('fieldset', {attr:{'aria-labelledby':titleId}});
+      for (const choice of modes) {
+        const label = group.createEl('label');
+        const input = label.createEl('input', {type:'radio', attr:{name:groupName, value:choice}});
+        input.checked = mode === choice;
+        input.addEventListener('change', () => { if (input.checked) void save(path, choice); });
+        label.append(this.t('folderProtection.' + choice));
+      }
+      if (mode) {
+        const removeLabel = this.t('folderProtection.remove');
+        const remove = row.createEl('button', {text:removeLabel, attr:{type:'button', 'aria-label':removeLabel + ' · ' + path}});
+        remove.onclick = () => void save(path, null);
+      }
+      return row;
+    };
+
+    const showSelection = (reveal = false) => {
+      const path = picker.value;
+      this.selectedPath = path;
+      const selectedRow = rows.get(path);
+      for (const row of rows.values()) row.classList.toggle('is-selected', row === selectedRow);
+      pending.replaceChildren();
+      if (path && !selectedRow) createRow(pending, path, null);
+      if (reveal && selectedRow && selectedRow.getBoundingClientRect().height > 0) {
+        const top = selectedRow.offsetTop;
+        const bottom = top + selectedRow.offsetHeight;
+        if (top < list.scrollTop) list.scrollTop = top;
+        else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight;
       }
     };
-    picker.onchange = showSelection;
-    showSelection();
+    const renderList = (reveal = false) => {
+      const scrollTop = list.scrollTop;
+      rows.clear();
+      list.replaceChildren();
+      const {rules} = this.settings;
+      if (!rules.length) list.createEl('p', {text:this.t('folderProtection.emptyList')});
+      for (const {path, mode} of rules) rows.set(path, createRow(list, path, mode));
+      list.scrollTop = scrollTop;
+      showSelection(reveal);
+    };
+    picker.onchange = () => showSelection(true);
     renderList();
+    return () => { if (root.isConnected && !saving) renderList(); };
   }
 
   open(dialog) {
     this.dialog?.close();
     this.dialog = dialog;
     dialog.setTitle(this.t('folderProtection.title'));
-    dialog.onClose = () => {if (this.dialog === dialog) this.dialog = null;};
-    this.render(dialog.contentEl);
+    const update = this.render(dialog.contentEl);
+    const subscription = this.app.workspace.on('pkm-suite:folder-protection-changed', update);
+    dialog.onClose = () => {
+      this.app.workspace.offref(subscription);
+      if (this.dialog === dialog) this.dialog = null;
+    };
     dialog.open();
   }
 
