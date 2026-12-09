@@ -265,3 +265,59 @@ test('The editor context menu formats selected text in place', {
     await browser.close();
   }
 });
+
+test('Two Enter presses end a list before a new list or a plain paragraph', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    const cases = [
+      { first: '1. Erster Punkt', next: '1. Neue Liste', tag: 'ol' },
+      { first: '1. Erster Punkt', paragraph: true, next: '1. Neue Liste', tag: 'ol' },
+      { first: '- Erster Punkt', next: '- Neue Liste', tag: 'ul' },
+      { first: '- [x] Erste Aufgabe', next: '- [ ] Neue Aufgabe', tag: 'ul' },
+      { first: '1. Erster Punkt', paragraph: true, next: 'Freier Text', tag: 'ol' }
+    ];
+    for (const { first, paragraph, next, tag } of cases) {
+      await page.evaluate(async content => {
+        const file = await app.vault.create('Synthetic list finish ' + Date.now() + '.md', content + '\n');
+        const leaf = app.workspace.getLeaf(true);
+        await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source', source: false }, active: true });
+        leaf.view.editor.setCursor({ line: 0, ch: content.length });
+      }, first);
+      const editor = page.locator('.workspace-leaf.mod-active .cm-content').first();
+      if (paragraph) {
+        await editor.press('Shift+Enter');
+        await page.keyboard.type('Zugehöriger Absatz.');
+      }
+      await editor.press('Enter');
+      await editor.press('Enter');
+      await page.keyboard.type(next);
+      const source = await page.evaluate(() => app.workspace.activeLeaf.view.editor.getValue());
+      assert.equal(source, `${first}${paragraph ? '\n\n   Zugehöriger Absatz.' : ''}\n\n<!-- -->\n${next}\n`);
+      const separator = editor.locator('.lms-list-separator');
+      assert.equal(await separator.evaluate(node => getComputedStyle(node).visibility), 'hidden');
+
+      await page.evaluate(async () => {
+        const leaf = app.workspace.activeLeaf;
+        await leaf.view.save();
+        const state = leaf.getViewState();
+        await leaf.setViewState({ ...state, state: { ...state.state, mode: 'preview' } });
+      });
+      const lists = page.locator(`.markdown-preview-view:visible .el-${tag} > ${tag}`);
+      const startsNewList = next !== 'Freier Text';
+      await lists.nth(startsNewList ? 1 : 0).waitFor();
+      assert.equal(await lists.count(), startsNewList ? 2 : 1);
+      if (tag === 'ol' && startsNewList) assert.equal(await lists.nth(1).evaluate(list => list.start), 1);
+      if (!startsNewList) await page.locator('.markdown-preview-view:visible .el-p > p').getByText(next, { exact: true }).waitFor();
+    }
+  } finally {
+    await browser.close();
+  }
+});

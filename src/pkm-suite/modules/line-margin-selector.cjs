@@ -5458,7 +5458,7 @@ function lmsMoveChangesRespectFrontmatter(doc, changes) {
 // In 0.14.1 werden neben normalen Einzelzeilen erstmals Fenced Code Blocks
 // als EIN verschiebbarer Block behandelt. Die Erkennung arbeitet ausschließlich
 // auf dem vorhandenen Markdown und schreibt keinerlei Metadaten in die Datei.
-// Native list syntax only; never introduce HTML or proprietary markers.
+// Match native Markdown list markers.
 // `kind` is used both for the Blocktyp status and atomic Markdown changes.
 function lmsListItemParts(text) {
   const match = /^([ \t]{0,3})([-+*]|\d{1,9}[.)])[ \t]+(?:\[([ xX])\](?:[ \t]+|$))?(.*)$/.exec(String(text ?? ''));
@@ -5476,6 +5476,7 @@ function lmsListItemParts(text) {
 // Root items own their indented descendants and continuation paragraphs.
 // Ambiguous special content is protected rather than partially selected.
 const lmsListTreeCache = new WeakMap();
+const LMS_LIST_SEPARATOR = '<!-- -->';
 function lmsListIndentColumns(text) {
   let column = 0;
   for (const ch of String(text || '')) {
@@ -5499,11 +5500,11 @@ function lmsListMarkerAny(text) {
     indent:match[1], marker:match[2], spacing:match[3], content:match[6] };
 }
 function lmsListTree(doc) {
-  if (!doc) return {roots:[], owner:[], groups:[], fenced:new Set()};
+  if (!doc) return {roots:[], owner:[], groups:[], fenced:new Set(), separators:[]};
   const cached = lmsListTreeCache.get(doc);
   if (cached) return cached;
   const owner = new Array(doc.lines + 1);
-  const roots = [], groups = [];
+  const roots = [], groups = [], separators = [];
   const frontmatter = lmsProtectedFrontmatter(doc);
   let fence = null;
   const fenced = new Set();
@@ -5515,6 +5516,8 @@ function lmsListTree(doc) {
     } else if (fenceInfo(t)) {
       fence = fenceInfo(t);
       fenced.add(n);
+    } else if (t === LMS_LIST_SEPARATOR && n > 1 && !doc.line(n - 1).text.trim()) {
+      separators.push(doc.line(n).from);
     }
   }
   for (let n = frontmatter ? frontmatter.lastLine + 1 : 1; n <= doc.lines; n++) {
@@ -5581,7 +5584,7 @@ function lmsListTree(doc) {
     for(let k=i;k<j;k++) roots[k].group=group;
     i=j;
   }
-  const result={roots,owner,groups,fenced};
+  const result={roots,owner,groups,fenced,separators};
   lmsListTreeCache.set(doc,result);
   return result;
 }
@@ -5769,13 +5772,46 @@ function lmsListParagraphSplit(state, line, cursor) {
   return { from: line.from + before.length, to: line.to - rest.length };
 }
 
-function lmsContinueListAfterParagraph(view) {
+function lmsFinishListOnEmptyItem(view, line, marker, cursor) {
+  if (marker.content.trim() || cursor < line.from + marker.prefixLength) return false;
+  const { doc } = view.state;
+  let previous = line.number - 1;
+  while (previous > 0 && !doc.line(previous).text.trim()) previous--;
+  const root = lmsListRootAtLine(view, previous);
+  if (!root) return false;
+  const item = lmsListContinuationMarker(doc, root, previous);
+  if (marker.indentColumn !== item.indentColumn || marker.kind !== item.kind ||
+      marker.marker.replace(/^\d+/, '') !== item.marker.replace(/^\d+/, '')) return false;
+
+  let following = line.number + 1;
+  while (following <= doc.lines && !doc.line(following).text.trim()) following++;
+  // An empty marker can have children, or sit before more of the enclosing
+  // item. Leave native outdenting in charge while there is content below it.
+  if (following <= doc.lines && lmsListIndentColumns(doc.line(following).text) >= root.bodyColumn) return false;
+
+  // Obsidian parses two same-type Markdown lists as one even across repeated
+  // blanks. An unindented HTML comment with a blank before it splits them.
+  const leadingBlank = previous === line.number - 1 ? '\n' : '';
+  const insert = leadingBlank + LMS_LIST_SEPARATOR + '\n';
+  const trailingBlank = following === line.number + 1 ? '\n' : '';
+  view.dispatch({
+    changes: { from: line.from, to: line.to, insert: insert + trailingBlank },
+    selection: EditorSelection.cursor(line.from + insert.length),
+    scrollIntoView: true,
+    userEvent: 'input.finish-list'
+  });
+  return true;
+}
+
+function lmsHandleListEnter(view) {
   const state = view.state;
   const { doc, selection, readOnly } = state;
   if (readOnly || selection.ranges.length !== 1 || !selection.main.empty) return false;
   const cursor = selection.main.head;
   const line = doc.lineAt(cursor);
-  if (lmsListMarkerAny(line.text) || lmsListParagraphBoundary(line.text)) return false;
+  const marker = lmsListMarkerAny(line.text);
+  if (marker) return lmsFinishListOnEmptyItem(view, line, marker, cursor);
+  if (lmsListParagraphBoundary(line.text)) return false;
   const context = lmsListParagraphContext(view, line);
   if (!context || line.number === context.entry.first) return false;
   const { entry, contextLine } = context;
@@ -5808,7 +5844,7 @@ function lmsContinueListAfterParagraph(view) {
 
 const lmsListParagraphKeymap = Prec.highest(keymap.of([
   { key:'Shift-Enter', run:lmsApplyListBreak },
-  { key:'Enter', run:lmsContinueListAfterParagraph }
+  { key:'Enter', run:lmsHandleListEnter }
 ]));
 
 function lmsListLineElement(view, position) {
@@ -11211,7 +11247,9 @@ function lmsRequiredOuterSeparatorDecorations(doc) {
   const positions = lmsRequiredOuterSeparatorPositions(doc);
   const compact = Decoration.line({ attributes: { class: "lms-required-separator-compact" } });
   const metadata = Decoration.line({ attributes: { class: "lms-table-format-metadata-line" } });
+  const listSeparator = Decoration.line({ attributes: { class: 'lms-list-separator' } });
   const ranges = positions.map(pos => compact.range(pos));
+  for (const pos of lmsListTree(doc).separators) ranges.push(listSeparator.range(pos));
   for (const first of lmsStandaloneTableSeparatorBoundaries(doc).starts) {
     const fmt = lmsTableFormat(doc, {first});
     if (fmt.metaLine != null) ranges.push(metadata.range(doc.line(fmt.metaLine).from));

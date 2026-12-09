@@ -1905,3 +1905,10 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
   padding-inline-start: var(--lms-list-padding) !important;
   text-indent: var(--lms-list-indent) !important;
 }
+
+.markdown-source-view.is-live-preview .cm-line.lms-list-separator:not(.cm-active) {
+  visibility: hidden;
+}
+html.lms-compact-blank-lines-enabled .markdown-source-view.is-live-preview .cm-line.lms-list-separator:not(.cm-active) {
+  line-height: 0.8em !important;
+}
