@@ -166,7 +166,9 @@
   margin: 0;
 }
 .ovn-root .ovn-container-branch.is-expanded {
-  padding: 0 0 5px;
+  /* The 7px child inset and the 3px added by the open frame and header
+     (including this padding) fit one 10px row gap. */
+  padding: 0 0 2px;
   /* Slightly darker than ordinary card borders, including against hover-gray. */
   border: 1px solid #999;
   border-radius: var(--radius-m);
@@ -2876,6 +2878,7 @@ body.is-mobile .ovn-root .ovn-container {min-height:44px;padding:6px 8px;}
    The transparent button border reserves the same space; the branch still
    draws the visible outer frame. Let enlarged text grow both rows equally. */
 body.is-mobile .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container {min-height:44px;padding:6px 8px;border:1px solid transparent;}
+body.is-mobile .ovn-root .ovn-container-branch.is-expanded {padding-bottom:1px;}
 body.is-mobile .ovn-root .ovn-cards-scroll {padding:6px 8px;}
 body.is-mobile .ovn-root .ovn-grid {gap:8px;}
 @media(max-height:500px){body.is-mobile .ovn-root .ovn-nav-pane {min-height:88px;flex-basis:32%;max-height:36%;}}

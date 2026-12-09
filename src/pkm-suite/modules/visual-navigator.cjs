@@ -1,7 +1,7 @@
 'use strict';
 const {parseDocument, isMap, isScalar, isSeq} = require('yaml');
 const {addWeblinkDisplay} = require('../weblink-display.cjs');
-const { descriptionKey, weblinkNoteMarkdown } = require('../weblink-markdown.cjs');
+const { descriptionKey, weblinkNoteMarkdown, editWeblinkMarkdown } = require('../weblink-markdown.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
 const { attachmentFolder: vnVtnAssetFolder, isNoteLocalAttachment: vnVtnOwnedMoveSource, attachmentFolderOrNull, attachmentFolder: folderCleanupTargetFolder, assertOrdinaryFileTarget } = require('../attachment-location.cjs');
 const {nativeDeletion,deleteFile:deleteUserFile}=require('../native-delete.cjs');
@@ -6177,18 +6177,23 @@ class InsertWeblinkPicker extends Modal {
 }
 
 class NewWeblinkModal extends NewNoteModal {
-  constructor(app, plugin, collectionId, onCreated = null) {
-    super(app, plugin, collectionId, suiteDefault(plugin,'weblinkFolder') ?? null);
+  constructor(app, plugin, collectionId, onCreated = null, existing = null) {
+    const defaultFolder = suiteDefault(plugin,'weblinkFolder') ?? null;
+    const parent = existing?.file.parent;
+    super(app, plugin, collectionId, parent ? (parent === app.vault.getRoot() ? '' : parent.path) : defaultFolder);
+    this.defaultFolder = normalizeNewNoteDefaultFolder(defaultFolder);
     this.onCreated = onCreated;
+    this.existing = existing;
   }
   onOpen() {
     super.onOpen();
     this.modalEl.classList.add('ovn-create-weblink-modal');
-    this.contentEl.querySelector('h3').textContent = uiText("ui.create-web-link");
+    const heading = this.contentEl.querySelector('h3');
+    heading.textContent = uiText(this.existing ? 'weblink.edit' : 'ui.create-web-link');
     const label = this.contentEl.querySelector('.ovn-field-label');
     if (label) label.firstChild.textContent = uiText("ui.web-link-title");
     this.nameInput.placeholder = uiText("ui.web-link-title");
-    this.createButton.textContent = uiText("ui.create-web-link");
+    this.createButton.textContent = uiText(this.existing ? 'calendar.save' : 'ui.create-web-link');
     const urlLabel = el('label','ovn-field-label',uiText("ui.web-address-2"));
     this.urlInput = el('input','ovn-text-input');
     this.urlInput.type = 'text';
@@ -6206,6 +6211,13 @@ class NewWeblinkModal extends NewNoteModal {
     descriptionLabel.append(this.descriptionInput);
     for (const field of [urlLabel, descriptionLabel])
       this.contentEl.insertBefore(field, folderHeading || null);
+    if (this.existing) {
+      this.nameInput.value = this.existing.file.basename;
+      this.urlInput.value = this.existing.info.url;
+      this.descriptionInput.value = this.existing.info.description ?? '';
+      this.saveDefaultButton.parentElement.remove();
+      this.nameInput.select();
+    }
     this.urlInput.addEventListener('keydown', event => {
       if (event.key === 'Enter') { event.preventDefault(); void this.createNote(); }
     });
@@ -6231,8 +6243,13 @@ class NewWeblinkModal extends NewNoteModal {
     if (this.selectedFolder === null) {
       this.errorEl.textContent = uiText("ui.choose-a-location-first"); return;
     }
+    const existingFile = this.existing?.file;
     let path;
-    try { path = newNotePath(this.selectedFolder,this.nameInput.value); }
+    try {
+      path = existingFile && this.nameInput.value === existingFile.basename
+        ? [this.selectedFolder, existingFile.name].filter(Boolean).join('/')
+        : newNotePath(this.selectedFolder,this.nameInput.value);
+    }
     catch (error) { this.errorEl.textContent = error.message; return; }
     const address = vnNormalizeWeblinkUrl(this.urlInput?.value);
     if (!address) { this.errorEl.textContent = uiText("ui.enter-a-valid-web-address"); return; }
@@ -6243,20 +6260,28 @@ class NewWeblinkModal extends NewNoteModal {
     if (this.selectedFolder && !(this.app.vault.getAbstractFileByPath(this.selectedFolder) instanceof TFolder)) {
       this.errorEl.textContent = uiText("ui.the-destination-folder-no-longer-exists"); return;
     }
-    if (this.app.vault.getAbstractFileByPath(path)) {
+    const occupied = this.app.vault.getAbstractFileByPath(path);
+    if (occupied && occupied !== existingFile) {
       this.errorEl.textContent = uiText("ui.a-file-with-this-name-already-exists"); return;
     }
     const folder = this.selectedFolder === '' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(this.selectedFolder);
     if (folder instanceof TFolder && (folder.children || []).some(child =>
-      child.name.toLocaleLowerCase() === path.split('/').pop().toLocaleLowerCase())) {
+      child !== existingFile && child.name.toLocaleLowerCase() === path.split('/').pop().toLocaleLowerCase())) {
       this.errorEl.textContent = uiText("ui.a-file-with-this-name-already-exists"); return;
     }
     this.saving = true;
     this.createButton.disabled = true;
     this.errorEl.textContent = '';
     try {
-      assertOrdinaryFileTarget(this.app,path);
+      assertOrdinaryFileTarget(this.app,path,this.existing?.path);
       const description = this.descriptionInput.value.trim();
+      if (this.existing) {
+        await this.saveWeblink(path, address, description);
+        this.saving = false;
+        this.close();
+        new Notice(uiText('weblink.saved'));
+        return;
+      }
       const file = await this.app.vault.create(path, weblinkNoteMarkdown(address, description));
       if (collection && this.plugin.store.addNote(collection.id,file.path)) this.plugin.commit();
       this.close();
@@ -6270,10 +6295,63 @@ class NewWeblinkModal extends NewNoteModal {
           })) new Notice(uiText("ui.the-new-web-link-is-outside-the"),6000);
       this.onCreated?.(file, {url: address, description});
     } catch(error) {
-      console.error('[Visual Navigator] Weblink konnte nicht erstellt werden:',error);
-      this.errorEl.textContent = uiText("ui.could-not-create-the-web-link-check");
+      console.error('[PKM Suite] Weblink:',error);
+      this.errorEl.textContent = this.existing ? error.message || uiText('weblink.saveFailed')
+        : uiText("ui.could-not-create-the-web-link-check");
       this.saving = false;
       this.createButton.disabled = false;
+    }
+  }
+
+  close() {
+    if (!this.existing || !this.saving) super.close();
+  }
+
+  async saveWeblink(destination, address, description) {
+    const {file, path, markdown, info} = this.existing;
+    let updated;
+    try { updated = editWeblinkMarkdown(markdown,info,address,description); }
+    catch (_) { throw Error(uiText('weblink.invalidProperties')); }
+    const write = async (before, after) => {
+      const {vault} = this.app;
+      const checkSnapshot = text => {
+        if (file.path !== path || vault.getAbstractFileByPath(path) !== file || text !== before)
+          throw Error(uiText('weblink.changed'));
+      };
+      checkSnapshot(await vault.read(file));
+      const {view, issue} = assetEditorGuard(this.app,path,before);
+      if (issue) throw Error(issue);
+      if (before === after) return;
+      if (view) {
+        const editor = view.editor;
+        editor.replaceRange(after,editor.offsetToPos(0),editor.offsetToPos(before.length));
+        await view.save();
+        if (!sameCoverEditorContent(await vault.read(file),after))
+          throw Error(uiText('weblink.changed'));
+      } else {
+        await vault.process(file,current => {
+          checkSnapshot(current);
+          if (assetOpenEditors(this.app,path).length) throw Error(uiText('weblink.changed'));
+          return after;
+        });
+      }
+    };
+    await write(markdown,updated);
+    if (destination === path) return;
+    try {
+      const occupant = this.app.vault.getAbstractFileByPath(destination);
+      if (occupant && occupant !== file) throw Error(uiText("ui.a-file-with-this-name-already-exists"));
+      if (file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file)
+        throw Error(uiText('weblink.changed'));
+      await this.app.fileManager.renameFile(file,destination);
+      if (this.app.vault.getAbstractFileByPath(destination) !== file)
+        throw Error(uiText('weblink.saveFailed'));
+    } catch (error) {
+      if (updated !== markdown) {
+        try { await write(updated,markdown); }
+        catch (_) { throw Error(uiText('weblink.partialSave')); }
+      }
+      throw error;
     }
   }
 }
@@ -10063,7 +10141,7 @@ class NoteCoverModal extends Modal {
 // Managed Weblinks are real Markdown files with an explicit two-line definition.
 // The definition may coexist with YAML Properties and user notes; legacy HTML
 // comment markers remain supported. Ignore examples inside fenced code blocks.
-function vnParseWeblink(markdown, diagnostics = false) {
+function vnParseWeblink(markdown, diagnostics = false, captureAddress = false) {
   if (typeof markdown !== 'string') return null;
   const lines = markdown.replace(/^\uFEFF/, '').split(/\r?\n/);
   let start = 0;
@@ -10104,6 +10182,7 @@ function vnParseWeblink(markdown, diagnostics = false) {
       if (!['http:', 'https:'].includes(url.protocol) || !url.hostname ||
           url.username || url.password) return diagnostics ? {invalid: true} : null;
       result = { url: url.href, domain: url.hostname };
+      if (captureAddress) Object.assign(result, {line:next, rawAddress:match[1]});
     } catch (_) { return diagnostics ? {invalid: true} : null; }
     i = next;
   }
@@ -11644,6 +11723,8 @@ class VisualNavigatorView extends ItemView {
     if(this.selectedWeblinksOnly()) {
       const paths=this.selectedPathsInView();
       this.showActionMenu(event,[
+        ...(paths.length === 1 ? [{title:uiText('weblink.edit'),icon:'pencil',
+          run:()=>this.plugin.editWeblink(this.app.vault.getAbstractFileByPath(paths[0]))}] : []),
         {title:paths.length===1?uiText("ui.edit-properties"):uiText("ui.working-on-properties-together"),icon:'list-checks',
           run:()=>this.editSelectedProperties()},
         {title:paths.length===1?uiText("ui.move-web-link-to-trash"):uiText("ui.move-web-links-to-the-trash"),icon:'trash-2',
@@ -11904,6 +11985,7 @@ class VisualNavigatorView extends ItemView {
         run:() => this.plugin.openWeblink(file,info,'modal')},
         {title:uiText("ui.open-website-in-tab"),icon:'external-link',
         run:() => this.plugin.openWeblink(file,info,'tab')}] : []),
+      {title:uiText('weblink.edit'),icon:'pencil',run:() => this.plugin.editWeblink(file)},
       {title:uiText("ui.edit-web-link-file"),icon:'file-edit',run:() => this.plugin.openNote(file)},
       {title:uiText("ui.edit-properties"),icon:'list-checks',run:() => this.editCardProperties(file.path)},
       {title:uiText("ui.move-web-link-to-trash"),icon:'trash-2',
@@ -15322,6 +15404,20 @@ class VisualNavigatorPlugin extends Plugin {
       new Notice(uiText("ui.the-web-link-file-is-no-longer")); return;
     }
     this.openWeblinkAddress(info.url,mode);
+  }
+
+  async editWeblink(file) {
+    try {
+      if (!vnIsMarkdownFile(file)) throw Error(uiText('weblink.unavailable'));
+      const path = file.path;
+      const markdown = await this.app.vault.read(file);
+      const info = vnParseWeblink(markdown,false,true);
+      if (!info || file.path !== path || this.app.vault.getAbstractFileByPath(path) !== file)
+        throw Error(uiText('weblink.unavailable'));
+      new NewWeblinkModal(this.app,this,null,null,{file,path,markdown,info}).open();
+    } catch (error) {
+      new Notice(error.message || uiText('weblink.unavailable'));
+    }
   }
 
   async chooseWeblinkForNote(source, onSelect) {
