@@ -149,8 +149,79 @@ test('Shift+Enter aligns the first and wrapped rows of paragraphs in tabs and no
         });
         return starts.every(rows => rows.length > 1 && rows.every(x => Math.abs(x - starts[0][0]) < 0.8));
       }, ['Erster Listenpunkt.', 'Weiterer Absatz.', 'Nach zwei Leerzeilen.'], { timeout: 4000 });
+      await editor.press('Enter');
+      await page.keyboard.insertText('Eingefügter Listenpunkt.');
+      const continued = await page.evaluate(() => window.listAlignmentLeaf.view.editor.getValue());
+      assert.equal(continued, actual.replace('2. Zweiter Listenpunkt.',
+        '2. Eingefügter Listenpunkt.\n3. Zweiter Listenpunkt.'));
       if (modal) await page.evaluate(() => app.plugins.plugins['pkm-suite'].getModule('visual-navigator').nativeEditorModal.close());
     }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Enter continues bullets, nested tasks and numbered items with wider markers', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    const fixtures = [
+      ['* Text\n\n  Absatz\n', '* Text\n\n  Absatz\n* Neu\n'],
+      ['- Liste\n  - [x] Aufgabe\n\n    Absatz\n- Außen\n', '- Liste\n  - [x] Aufgabe\n\n    Absatz\n  - [ ] Neu\n- Außen\n'],
+      ['8. Text\n\n   Absatz\n9. Folgepunkt\n\n   Folgeabsatz\n10. Schluss\n',
+       '8. Text\n\n   Absatz\n9. Neu\n10. Folgepunkt\n\n    Folgeabsatz\n11. Schluss\n']
+    ];
+    for (const [source, expected] of fixtures) {
+      await page.evaluate(async content => {
+        const file = await app.vault.create('Synthetic Enter continuation ' + Date.now() + '.md', content);
+        const leaf = app.workspace.getLeaf(true);
+        await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source', source: false }, active: true });
+        leaf.view.editor.setCursor(leaf.view.editor.offsetToPos(content.indexOf('Absatz') + 'Absatz'.length));
+      }, source);
+      await page.locator('.workspace-leaf.mod-active .cm-content').first().press('Enter');
+      await page.keyboard.insertText('Neu');
+      assert.equal(await page.evaluate(() => app.workspace.activeLeaf.view.editor.getValue()), expected);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
+test('The editor context menu formats selected text in place', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    await page.evaluate(async () => {
+      const note = await app.vault.create('Synthetic list menu ' + Date.now() + '.md',
+        'Vorspann\n\nMarkierter Text mit **Fett**.\nZweite Zeile\n\nNachspann\n');
+      const leaf = app.workspace.getLeaf(true);
+      await leaf.setViewState({ type: 'markdown', state: { file: note.path, mode: 'source', source: false }, active: true });
+      const editor = leaf.view.editor;
+      editor.focus();
+      editor.setSelection({ line: 2, ch: 0 }, { line: 4, ch: 0 });
+    });
+    const row = page.locator('.workspace-leaf.mod-active .cm-line').filter({ hasText: 'Markierter Text' });
+    await row.click({ button: 'right', position: { x: 60, y: 8 } });
+    const menu = page.locator('.menu:visible');
+    await menu.getByText('Als Aufzählung formatieren', { exact: true }).waitFor({ timeout: 4000 });
+    await menu.getByText('Als Aufgabenliste formatieren', { exact: true }).waitFor({ timeout: 4000 });
+    await menu.getByText('Als nummerierte Liste formatieren', { exact: true }).click();
+    assert.equal(await page.evaluate(() => app.workspace.activeLeaf.view.editor.getValue()),
+      'Vorspann\n\n1. Markierter Text mit **Fett**.\n2. Zweite Zeile\n\nNachspann\n');
   } finally {
     await browser.close();
   }

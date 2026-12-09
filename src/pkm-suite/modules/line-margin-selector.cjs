@@ -5493,13 +5493,10 @@ function lmsListMarkerAny(text) {
   // indented code rather than a list marker.
   if (lmsListIndentColumns(match[3]) > 4) return null;
   const prefixLength = match[0].length - match[6].length;
-  const bodyPrefixLength = match[1].length + match[2].length + match[3].length;
-  let bodyColumn = 0;
-  for (const char of match[0].slice(0, bodyPrefixLength))
-    bodyColumn += char === '\t' ? 4 - bodyColumn % 4 : 1;
+  const bodyColumn = lmsListIndentColumns(match[1] + ' '.repeat(match[2].length) + match[3]);
   const kind = match[4] !== undefined ? 'task' : /^\d/.test(match[2]) ? 'numbered' : 'bullet';
   return { indentColumn:column, bodyColumn, prefixLength, kind,
-    marker:match[2], content:match[6] };
+    indent:match[1], marker:match[2], spacing:match[3], content:match[6] };
 }
 function lmsListTree(doc) {
   if (!doc) return {roots:[], owner:[], groups:[], fenced:new Set()};
@@ -5700,8 +5697,75 @@ function lmsApplyListBreak(view, checking = false) {
   });
   return true;
 }
+
+function lmsRenumberFollowingItems(doc, lineNumber, item, digits, delimiter, newMarker) {
+  const changes = [];
+  let number = Number(digits);
+  let bodyColumn = item.bodyColumn;
+  // When an ordinal gets wider, keep any following paragraphs and nested
+  // items at the same indentation relative to their own marker.
+  let indentDelta = lmsListIndentColumns(item.indent + ' '.repeat(newMarker.length) + item.spacing) - bodyColumn;
+  let afterBlank = false;
+  for (let n = lineNumber + 1; n <= doc.lines; n++) {
+    const line = doc.line(n);
+    if (!line.text.trim()) {
+      afterBlank = true;
+      continue;
+    }
+    const marker = lmsListMarkerAny(line.text);
+    const indent = lmsListIndentColumns(line.text);
+    if (marker && indent === item.indentColumn) {
+      const expected = String(number + 1).padStart(digits.length, '0') + delimiter;
+      if (marker.marker !== expected) break;
+      number++;
+      const next = String(number + 1).padStart(digits.length, '0') + delimiter;
+      if (next.length > 10) break;
+      const start = line.from + marker.indent.length;
+      changes.push({ from: start, to: start + expected.length, insert: next });
+      bodyColumn = marker.bodyColumn;
+      indentDelta = lmsListIndentColumns(marker.indent + ' '.repeat(next.length) + marker.spacing) - bodyColumn;
+    } else if (indent >= bodyColumn) {
+      if (indentDelta) {
+        const leading = line.text.match(/^[ \t]*/)[0];
+        changes.push({ from: line.from, to: line.from + leading.length, insert: ' '.repeat(indent + indentDelta) });
+      }
+    } else if (afterBlank || marker || lmsListParagraphBoundary(line.text)) {
+      break;
+    }
+    afterBlank = false;
+  }
+  return changes;
+}
+
+function lmsContinueListAfterParagraph(view) {
+  const { doc, selection, readOnly } = view.state;
+  if (readOnly || selection.ranges.length !== 1 || !selection.main.empty) return false;
+  const line = doc.lineAt(selection.main.head);
+  if (line.to !== selection.main.head || !line.text.trim() ||
+      lmsListMarkerAny(line.text) || lmsListParagraphBoundary(line.text)) return false;
+  const entry = lmsListRootAtLine(view, line.number);
+  if (!entry || line.number === entry.first) return false;
+  const item = lmsListContinuationMarker(doc, entry, line.number);
+  const indent = lmsListIndentColumns(line.text);
+  if (indent < item.bodyColumn || indent >= item.bodyColumn + 4) return false;
+  const ordered = /^(\d+)([.)])$/.exec(item.marker);
+  let prefix = item.marker;
+  if (ordered) {
+    const next = String(Number(ordered[1]) + 1).padStart(ordered[1].length, '0');
+    if (next.length > 9) return false;
+    prefix = next + ordered[2];
+  }
+  const insert = '\n' + item.indent + prefix + item.spacing + (item.kind === 'task' ? '[ ] ' : '');
+  const changes = [{ from: line.to, insert }];
+  if (ordered) changes.push(...lmsRenumberFollowingItems(doc, line.number, item, ordered[1], ordered[2], prefix));
+  view.dispatch({ changes, selection: EditorSelection.cursor(line.to + insert.length),
+    scrollIntoView: true, userEvent: 'input.continue-list' });
+  return true;
+}
+
 const lmsListParagraphKeymap = Prec.highest(keymap.of([
-  { key:'Shift-Enter', run:lmsApplyListBreak }
+  { key:'Shift-Enter', run:lmsApplyListBreak },
+  { key:'Enter', run:lmsContinueListAfterParagraph }
 ]));
 
 function lmsListLineElement(view, position) {
@@ -10574,6 +10638,30 @@ function lmsBlockStyleChanges(view, lineRanges, style) {
   return changes.length ? changes : null;
 }
 
+const LMS_LIST_FORMATS = [
+  ['bullet', 'ui.bullet-list', 'list', 'editor.formatAsBulletList'],
+  ['numbered', 'ui.numbered-list', 'list-ordered', 'editor.formatAsNumberedList'],
+  ['task', 'ui.task-list', 'list-checks', 'editor.formatAsTaskList']
+];
+
+function lmsAddEditorListMenu(menu, editor) {
+  const view = editor?.cm;
+  if (!view?.state || view.state.readOnly) return;
+  const doc = view.state.doc;
+  const ranges = selectionLineRanges(view);
+  const lines = lmsBlockTypeFormattingLines(view, ranges);
+  if (!lines || lines.some(n => markdownBlockRange(view, n)?.callout)) return;
+  for (const [style, , icon, label] of LMS_LIST_FORMATS) {
+    menu.addItem(item => item.setTitle(uiText(label))
+      .setIcon(icon).setSection('pkm-list-format').onClick(() => {
+        if (view.state.doc !== doc || view.state.readOnly) return;
+        const changes = lmsBlockStyleChanges(view, ranges, style);
+        if (changes?.length) view.dispatch({ changes, userEvent: 'input.format-list' });
+        view.focus();
+      }));
+  }
+}
+
 // Insert a new, editable native Markdown list row at an empty block or below
 // the hovered COMPLETE LMS block. Callout descendants and unrecognized list
 // structures remain untouched. A separator protects following prose.
@@ -15096,14 +15184,12 @@ const editorExtension = [
     // Lists are separate Blocktyp choices so they work on one selected
     // paragraph or on complete multi-block LMS selections. Existing simple
     // list items can be converted between list types or back to paragraphs.
-    if (blockTypeMenu && canChangeListType) {
+    if (blockTypeMenu && canChangeListType && !hasLmsSelection) {
       blockTypeMenu.addSeparator();
-      blockTypeMenu.addItem(item => item.setTitle(uiText("ui.bullet-list"))
-        .setIcon('list').onClick(() => applyBlockStyle('bullet')));
-      blockTypeMenu.addItem(item => item.setTitle(uiText("ui.numbered-list"))
-        .setIcon('list-ordered').onClick(() => applyBlockStyle('numbered')));
-      blockTypeMenu.addItem(item => item.setTitle(uiText("ui.task-list"))
-        .setIcon('list-checks').onClick(() => applyBlockStyle('task')));
+      for (const [style, label, icon] of LMS_LIST_FORMATS) {
+        blockTypeMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
+          .onClick(() => applyBlockStyle(style)));
+      }
     }
 
     // Native Markdown quote: ordinary `>` syntax, NOT an Obsidian Callout.
@@ -16148,25 +16234,29 @@ const editorExtension = [
     const canInsertList = !selectionContainsCallout &&
       !isHorizontalRuleInsertionInsideCallout(this.view, targetLine, targetBlock) &&
       (Boolean(targetBlock && targetBlock.kind !== 'inline') || this.view.state.doc.length === 0);
+    const canFormatSelectionAsList = hasLmsSelection && canChangeListType;
+    if (canFormatSelectionAsList) {
+      const formatListMenu = lmsCreateSubmenu(uiText('editor.formatSelectionAsList'), 'list');
+      for (const [style, label, icon] of LMS_LIST_FORMATS) {
+        formatListMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
+          .onClick(() => applyBlockStyle(style)));
+      }
+    }
     if (canInsertList) {
       const newListMenu = lmsCreateSubmenu(uiText("ui.insert-list"), 'list-plus');
-      for (const [label, kind, icon] of [
-        [uiText("ui.bullet-list"), 'bullet', 'list'],
-        [uiText('ui.numbered-list'), 'numbered', 'list-ordered'],
-        [uiText('ui.task-list'), 'task', 'list-checks']
-      ]) newListMenu.addItem(item => item.setTitle(label).setIcon(icon)
+      for (const [kind, label, icon] of LMS_LIST_FORMATS) newListMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
         .onClick(() => {
           if (menuSourceUnchanged()) this.insertListAfter(targetLine, targetBlock, kind);
         }));
-      menu.addSeparator();
     }
+    if (canFormatSelectionAsList || canInsertList) menu.addSeparator();
 
     const selectedCodeblock = selectedCalloutRanges.length
       ? lmsSelectedCodeblockForLanguageChange(this.view,selectedCalloutRanges) : null;
     const canInsertCodeblock = !selectionContainsCallout &&
       !isHorizontalRuleInsertionInsideCallout(this.view, targetLine, targetBlock) &&
       (Boolean(targetBlock && targetBlock.kind !== 'inline') || this.view.state.doc.length === 0);
-    if ((canInsertCodeblock || selectedCodeblock) && !canInsertList) menu.addSeparator();
+    if ((canInsertCodeblock || selectedCodeblock) && !canInsertList && !canFormatSelectionAsList) menu.addSeparator();
     const codeblockMenu = canInsertCodeblock || selectedCodeblock
       ? lmsCreateSubmenu(uiText("ui.code-block"), 'code-2') : null;
     if (canInsertCodeblock) codeblockMenu.addItem(item => {
@@ -19919,6 +20009,7 @@ class LineMarginSelector extends Plugin {
     });
     lmsPluginApp = this.app;
     this.registerEditorExtension([lmsListParagraphKeymap, lmsListParagraphAlignment, ...editorExtension, lmsVtnWeblinkLiveExtension]);
+    this.registerEvent(this.app.workspace.on('editor-menu', lmsAddEditorListMenu));
     this.registerEvent(this.app.workspace.on('editor-drop', (event,editor,info)=>
       lmsHandleExternalFileDrop(this.app,event,editor,info)));
     this.registerDomEvent(window,'pointerdown',lmsRenderedCalloutOrRuleClickGuard,true);
