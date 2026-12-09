@@ -12882,173 +12882,6 @@ function vnModalLeafIsPresent(workspace, leaf) {
   return Boolean(leaf && workspace.getLeavesOfType(VN_MODAL_NATIVE_VIEW_TYPE).includes(leaf));
 }
 
-// VN 0.1.223 – Live Preview list-continuation alignment in the native modal.
-// Calibrate from the ACTUAL CodeMirror text positions rather than guessed
-// hard-coded pixels. Applies only to live-preview continuation lines within
-// this modal; it never touches Markdown or the underlying CM key bindings.
-function vnListMarkerInfo(text) {
-  const m = /^([ \t]*)(?:[-+*]|[0-9]{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?/.exec(text);
-  if (!m) return null;
-  const columns = value => {
-    let count = 0;
-    for (const c of value) {
-      if (c === ' ') count++;
-      else if (c === '\t') count += 4 - (count % 4);
-      else break;
-    }
-    return count;
-  };
-  return { chars: m[0].length, contentColumns: columns(m[0]), baseColumns: columns(m[1]) };
-}
-function vnListIndentColumns(text) {
-  let n = 0;
-  for (const c of text) {
-    if (c === ' ') n++;
-    else if (c === '\t') n += 4 - (n % 4);
-    else break;
-  }
-  return n;
-}
-function vnModalCodeMirrorLine(cm, offset) {
-  try {
-    const node = cm.domAtPos(offset, 1)?.node;
-    return (node?.nodeType === 1 ? node : node?.parentElement)?.closest?.('.cm-line') || null;
-  } catch (_) { return null; }
-}
-function vnModalListPairs(cm, maxPairs = 32) {
-  const doc = cm?.state?.doc;
-  if (!doc) return [];
-  const from = Math.max(1, doc.lineAt(cm.viewport?.from || 0).number);
-  const to = Math.min(doc.lines, doc.lineAt(cm.viewport?.to ?? doc.length).number);
-  const result = [];
-  for (let index = from; index <= to && result.length < maxPairs; index++) {
-    const line = doc.line(index);
-    const trimmed = line.text.trim();
-    if (!trimmed || vnListMarkerInfo(line.text)) continue;
-    if (/^\s*(?:>|```|~~~)/.test(line.text)) continue;
-    const indent = vnListIndentColumns(line.text);
-    if (!indent) continue;
-    const currentOffset = Math.min(line.to, line.from + line.text.length - line.text.trimStart().length);
-    const el = vnModalCodeMirrorLine(cm, currentOffset);
-    if (!el?.classList.contains('HyperMD-list-line-nobullet') ||
-        el.classList.contains('HyperMD-codeblock') || el.classList.contains('HyperMD-frontmatter')) continue;
-    let owner = null, interveningBlank = 0;
-    for (let prev = index - 1; prev >= Math.max(1, index - 64); prev--) {
-      const p = doc.line(prev);
-      if (!p.text.trim()) { if (++interveningBlank > 1) break; continue; }
-      const marker = vnListMarkerInfo(p.text);
-      if (marker) {
-        if (marker.contentColumns <= indent && marker.baseColumns < indent) owner = p;
-        break; // nearest list item defines this continuation
-      }
-      if (/^\s*(?:>|```|~~~|#{1,6}\s)/.test(p.text)) break;
-      if (vnListIndentColumns(p.text) < indent) break;
-    }
-    if (!owner) continue;
-    const parentTextOffset = Math.min(owner.to, owner.from + vnListMarkerInfo(owner.text).chars);
-    const parentEl = vnModalCodeMirrorLine(cm, parentTextOffset);
-    if (!parentEl?.classList.contains('HyperMD-list-line')) continue;
-    result.push({parentTextOffset, currentOffset, el});
-  }
-  return result;
-}
-class VnModalListAlignment {
-  constructor(cm, root) {
-    this.cm = cm; this.root = root; this.frame = null; this.validationFrame = null;
-    this.disposed = false; this.adjustments = new Map();
-    this.content = cm.dom.querySelector('.cm-content');
-    this.onChange = () => this.schedule();
-    this.observer = null;
-    if (this.content && typeof MutationObserver === 'function') {
-      this.observer = new MutationObserver(this.onChange);
-      // Only changed/recreated CodeMirror lines; style writes are not observed.
-      this.observer.observe(this.content, {subtree:true,childList:true});
-    }
-    cm.scrollDOM?.addEventListener('scroll', this.onChange, {passive:true});
-    this.schedule();
-  }
-  schedule() {
-    if (this.disposed || this.frame !== null) return;
-    this.frame = requestAnimationFrame(() => { this.frame=null; this.update(); });
-  }
-  update() {
-    if (this.disposed || !this.cm?.dom?.isConnected || !this.root?.isConnected) return;
-    if (!this.root.querySelector('.markdown-source-view.mod-cm6.is-live-preview')) return;
-    const pairs = vnModalListPairs(this.cm);
-    const writes=[];
-    for (const pair of pairs) {
-      const el = pair.el;
-      if (!el.isConnected || this.adjustments.has(el)) continue;
-      let left, right;
-      try {
-        left = this.cm.coordsAtPos(pair.parentTextOffset)?.left;
-        right = this.cm.coordsAtPos(pair.currentOffset)?.left;
-      } catch (_) { continue; }
-      if (!Number.isFinite(left) || !Number.isFinite(right)) continue;
-      const delta = left-right;
-      if (Math.abs(delta) <= 1.5 || Math.abs(delta) > 70) continue;
-      const original = el.style.getPropertyValue('text-indent');
-      const priority = el.style.getPropertyPriority('text-indent');
-      const base = parseFloat(getComputedStyle(el).textIndent);
-      if (!Number.isFinite(base)) continue;
-      writes.push({el, pair, delta, original, priority, base, height:el.getBoundingClientRect().height});
-    }
-    // Batch reads first, then writes. No layout thrashing from per-line edits.
-    for (const w of writes) {
-      w.el.style.setProperty('text-indent', `${w.base + w.delta}px`, 'important');
-      this.adjustments.set(w.el, w);
-    }
-    if (writes.length && this.validationFrame===null) {
-      this.validationFrame=requestAnimationFrame(() => {
-        this.validationFrame=null;
-        if (this.disposed) return;
-        for (const w of writes) {
-          if (!w.el.isConnected) {this.adjustments.delete(w.el);continue;}
-          let after;
-          try {
-            after=this.cm.coordsAtPos(w.pair.currentOffset)?.left;
-          } catch (_) {}
-          const expected = (()=>{ try{return this.cm.coordsAtPos(w.pair.parentTextOffset)?.left;}catch(_){return null;} })();
-          const newError=(Number.isFinite(after)&&Number.isFinite(expected))?Math.abs(expected-after):Infinity;
-          // Fail closed: revert if computed alignment did not actually improve,
-          // or if the line height changes (wrapping/selection safety).
-          if (newError > 2.5 || newError >= Math.abs(w.delta)-0.5 ||
-              Math.abs(w.el.getBoundingClientRect().height-w.height)>1.5) {
-            if (w.original) w.el.style.setProperty('text-indent',w.original,w.priority);
-            else w.el.style.removeProperty('text-indent');
-            this.adjustments.delete(w.el);
-          }
-        }
-      });
-    }
-    for (const [el] of this.adjustments) if (!el.isConnected) this.adjustments.delete(el);
-  }
-  refresh() {
-    if (this.disposed) return;
-    for (const [el,w] of this.adjustments) {
-      if (!el.isConnected) continue;
-      if (w.original) el.style.setProperty('text-indent',w.original,w.priority);
-      else el.style.removeProperty('text-indent');
-    }
-    this.adjustments.clear();
-    this.schedule();
-  }
-  dispose() {
-    this.disposed=true;
-    if (this.frame!==null) cancelAnimationFrame(this.frame);
-    if (this.validationFrame!==null) cancelAnimationFrame(this.validationFrame);
-    this.observer?.disconnect();
-    this.cm.scrollDOM?.removeEventListener('scroll',this.onChange);
-    for (const [el,w] of this.adjustments) {
-      if (el.isConnected) {
-        if (w.original) el.style.setProperty('text-indent',w.original,w.priority);
-        else el.style.removeProperty('text-indent');
-      }
-    }
-    this.adjustments.clear();
-  }
-}
-
 // Preserve the visible card order when a note is opened from a collection.
 // A snapshot avoids rearranging the current session after autosave/mtime changes.
 // Every Markdown item in the snapshot is eligible, including Weblinks.
@@ -13600,7 +13433,6 @@ class VnNativeEditorModal extends Modal {
     this.editorResizeTask = null;
     this.nativeEditorReady = false;
     this.sizeObserver = null;
-    this.listAlignment = null;
   }
 
   onOpen() {
@@ -13814,8 +13646,6 @@ class VnNativeEditorModal extends Modal {
       const options = mobile || managedWeblink
         ? {active:!mobile,state:{mode:'preview',source:false}}
         : {active:true};
-      this.listAlignment?.dispose();
-      this.listAlignment = null;
       try {
         await leaf.openFile(file,options);
         if (this.closed) return;
@@ -13826,8 +13656,6 @@ class VnNativeEditorModal extends Modal {
         if (!this.closed && leaf.view?.file?.path !== originalFile.path) {
           try { await leaf.openFile(originalFile,{active:!mobile,state:originalState}); } catch (_) {}
         }
-        if (!this.closed && leaf.view?.editor?.cm?.dom?.isConnected)
-          this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
         if (!this.closed) new Notice(uiText("ui.could-not-open-the-next-note"));
         return;
       }
@@ -13840,8 +13668,6 @@ class VnNativeEditorModal extends Modal {
       this.updateTitleRenameAvailability();
       this.reconcileLmsOverlay();
       leaf.onResize?.();
-      if (leaf.view?.editor?.cm?.dom?.isConnected)
-        this.listAlignment = new VnModalListAlignment(leaf.view.editor.cm, this.modalEl);
       this.app.workspace.trigger('visual-navigator:modal-opened', file.path, managedWeblink);
       this.plugin.refreshActiveNoteCards();
       if (editingBeforeNavigation && !managedWeblink) leaf.view?.editor?.focus?.();
@@ -13872,7 +13698,6 @@ class VnNativeEditorModal extends Modal {
     const task = vnModalLayoutTask(this, () => {
       if (this.closed || this.leaf !== leaf || !this.nativeEditorReady) return false;
       if (typeof leaf.onResize === 'function') leaf.onResize();
-      this.listAlignment?.refresh();
       this.toc?.position();
       return true;
     });
@@ -14077,11 +13902,6 @@ class VnNativeEditorModal extends Modal {
       if (!sized) throw new Error(uiText("ui.the-editor-area-could-not-be-adjusted"));
       // Deferred LMS mounting is reconciled once after the settled viewport.
       this.reconcileLmsOverlay();
-      // Correct visual list continuation alignment only if runtime geometry
-      // confirms the correction. No changes to native Markdown transactions.
-      if (view.editor?.cm && view.editor.cm.dom?.isConnected) {
-        this.listAlignment = new VnModalListAlignment(view.editor.cm, this.modalEl);
-      }
       // Default to paging rather than cursor movement when opening a
       // collection modal; clicking into the editor restores native arrow keys.
       if (this.navigationRoot && !this.newNote) this.focusNavigation();
@@ -14234,8 +14054,6 @@ class VnNativeEditorModal extends Modal {
       this.clipboardKeyHandler = null;
       this.clipboardKeyTarget = null;
     }
-    this.listAlignment?.dispose();
-    this.listAlignment = null;
     this.overlayObserver?.disconnect();
     this.sizeObserver?.disconnect();
     this.sizeObserver = null;

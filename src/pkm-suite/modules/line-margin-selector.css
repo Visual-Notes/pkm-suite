@@ -1900,3 +1900,8 @@ body:not(.is-mobile) .pdf-embed[data-pkm-pdf-default-width="two-thirds"]:not([da
 .callout[data-callout="lms-web"][data-callout-metadata="pkm-weblink"] .lms-web-description {
   white-space: pre-line;
 }
+
+.markdown-source-view.is-live-preview .cm-line.lms-list-paragraph-aligned {
+  padding-inline-start: var(--lms-list-padding) !important;
+  text-indent: var(--lms-list-indent) !important;
+}

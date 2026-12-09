@@ -67,8 +67,8 @@ test('Obsidian keeps repaired and new paragraphs inside their list items', {
     assert.equal(await text(), expected.replace('   Already correct', '   Already correct\n\n   New paragraph'));
 
     await editor.press('Shift+Enter');
-    await page.keyboard.insertText('Soft break');
-    assert.match(await text(), /New paragraph {2}\n {3}Soft break/);
+    await page.keyboard.insertText('Keyboard paragraph');
+    assert.match(await text(), /New paragraph\n\n {3}Keyboard paragraph/);
 
     await page.evaluate(async () => {
       const leaf = app.workspace.activeLeaf;
@@ -77,13 +77,80 @@ test('Obsidian keeps repaired and new paragraphs inside their list items', {
       await leaf.setViewState({ ...state, state: { ...state.state, mode: 'preview' } });
     });
     const visibleNote = page.locator('.markdown-preview-view:visible');
-    for (const paragraph of ['Detached paragraph', 'Too little indentation', 'New paragraph', 'Another paragraph', 'Task paragraph']) {
+    for (const paragraph of ['Detached paragraph', 'Too little indentation', 'New paragraph', 'Keyboard paragraph', 'Another paragraph', 'Task paragraph']) {
       const element = visibleNote.locator('li > p').filter({ hasText: paragraph });
       await element.waitFor();
       assert.equal(await element.count(), 1);
     }
     await visibleNote.getByText('Ordinary conclusion', { exact: true }).waitFor();
     assert.equal(await visibleNote.locator('li').filter({ hasText: 'Ordinary conclusion' }).count(), 0);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('Shift+Enter aligns the first and wrapped rows of paragraphs in tabs and note dialogs', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 900, height: 1000 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    const prose = 'Dies ist ein längerer Testtext für den Zeilenumbruch in der Liste. '.repeat(3).trimEnd();
+    const first = 'Erster Listenpunkt. ' + prose;
+    const after = 'Weiterer Absatz. ' + prose;
+    const last = 'Nach zwei Leerzeilen. ' + prose;
+    for (const modal of [false, true]) {
+      await page.evaluate(async ({ first, modal }) => {
+        const suite = app.plugins.plugins['pkm-suite'];
+        await suite.collectionsStartup;
+        const file = await app.vault.create('Synthetic list alignment ' + Date.now() + '.md',
+          '1. ' + first + '\n2. Zweiter Listenpunkt.\n\nFreier Absatz.\n');
+        if (modal) {
+          const navigator = suite.getModule('visual-navigator');
+          if (!navigator.openNoteInModal(file)) throw new Error('Could not open note dialog');
+          await navigator.nativeEditorModal.mountTask;
+          window.listAlignmentLeaf = navigator.nativeEditorModal.leaf;
+        } else {
+          window.listAlignmentLeaf = app.workspace.getLeaf(true);
+        }
+        const leaf = window.listAlignmentLeaf;
+        await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source', source: false }, active: true });
+        leaf.view.editor.setCursor({ line: 0, ch: leaf.view.editor.getLine(0).length });
+      }, { first, modal });
+      const editor = page.locator(modal ? '.ovn-note-modal-container .cm-content:visible' : '.workspace-leaf.mod-active .cm-content').first();
+      await editor.focus();
+      await editor.press('Shift+Enter');
+      await page.keyboard.insertText(after);
+      await editor.press('Shift+Enter');
+      await editor.press('Shift+Enter');
+      await page.keyboard.insertText(last);
+
+      const actual = await page.evaluate(() => window.listAlignmentLeaf.view.editor.getValue());
+      assert.equal(actual, `1. ${first}\n\n   ${after}\n\n\n   ${last}\n2. Zweiter Listenpunkt.\n\nFreier Absatz.\n`);
+
+      await page.waitForFunction(texts => {
+        const cm = window.listAlignmentLeaf.view.editor.cm;
+        const starts = texts.map(text => {
+          const line = Array.from(cm.contentDOM.querySelectorAll('.cm-line')).find(row => row.textContent.includes(text));
+          if (!line) return [];
+          const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+          while (walker.nextNode()) {
+            if (!walker.currentNode.textContent.includes(text)) continue;
+            const range = document.createRange();
+            range.selectNodeContents(walker.currentNode);
+            return Array.from(range.getClientRects(), rect => rect.left);
+          }
+          return [];
+        });
+        return starts.every(rows => rows.length > 1 && rows.every(x => Math.abs(x - starts[0][0]) < 0.8));
+      }, ['Erster Listenpunkt.', 'Weiterer Absatz.', 'Nach zwei Leerzeilen.'], { timeout: 4000 });
+      if (modal) await page.evaluate(() => app.plugins.plugins['pkm-suite'].getModule('visual-navigator').nativeEditorModal.close());
+    }
   } finally {
     await browser.close();
   }
