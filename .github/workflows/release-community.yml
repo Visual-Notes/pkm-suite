@@ -1,0 +1,41 @@
+name: Publish PKM Suite 1.0.35
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Visual-Notes/pkm-suite' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    env:
+      APPROVED_SOURCE: b40c1a5f02f67e358a4e500c4a566ed76a8eb9bb
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Build and verify approved files
+        run: |
+          git merge-base --is-ancestor "$APPROVED_SOURCE" HEAD
+          git checkout --detach "$APPROVED_SOURCE"
+          npm ci
+          npm run build
+          curl --fail --silent --show-error --location \
+            --output dist/PKM-Suite-1.0.35.zip \
+            https://raw.githubusercontent.com/Visual-Notes/pkm-suite/db477a606aff085fe64b97ebd09fd3bef614e104/PKM-Suite-1.0.35.zip
+          sha256sum --check <<'CHECKSUMS'
+          2150ded026785a5e639afaddf5cebfdcae69d3970b0217d8e0107624d6f26144  dist/main.js
+          5a17a9a65438c1793bd95785ac9e4c21d286332a3b342192fd0ba4a0a3550a0d  dist/manifest.json
+          8a31858027fbdd7c7a48b9e2b74befce2fdb6f1daa9b761b24c586ac98523506  dist/styles.css
+          b7daa7b194746baed45741af675617d686a8e1142b05ab6e44b21c384b197e5e  dist/PKM-Suite-1.0.35.zip
+          CHECKSUMS
+      - name: Upload and publish the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view 1.0.35 --repo "$GITHUB_REPOSITORY" --json targetCommitish,isDraft,isPrerelease |
+            jq -e --arg approved "$APPROVED_SOURCE" '.isDraft and (.isPrerelease | not) and .targetCommitish == $approved'
+          gh release upload 1.0.35 dist/main.js dist/manifest.json dist/styles.css dist/PKM-Suite-1.0.35.zip --repo "$GITHUB_REPOSITORY"
+          gh release view 1.0.35 --repo "$GITHUB_REPOSITORY" --json assets |
+            jq -e '([.assets[] | select(.state == "uploaded") | .name] | sort) == ["PKM-Suite-1.0.35.zip","main.js","manifest.json","styles.css"]'
+          gh release edit 1.0.35 --repo "$GITHUB_REPOSITORY" --draft=false --latest
