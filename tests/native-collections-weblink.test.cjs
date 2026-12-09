@@ -61,6 +61,15 @@ test('Expanding a group uses the row grid and existing Weblinks open in the nati
       height+row.getBoundingClientRect().height+10,0));
     const after = await heightBetweenHeaders();
     assert(Math.abs(after-before-rowHeight)<0.5, JSON.stringify({after,before,rowHeight}));
+    const insets = await children.evaluate(group => {
+      const branch = group.parentElement;
+      const header = branch.firstElementChild.getBoundingClientRect();
+      return {
+        afterHeader: group.firstElementChild.getBoundingClientRect().top - header.bottom,
+        beforeFrame: branch.getBoundingClientRect().bottom - group.lastElementChild.getBoundingClientRect().bottom,
+      };
+    });
+    assert.deepEqual(insets, {afterHeader: 2, beforeFrame: 8});
 
     await tree.locator('.ovn-container').filter({hasText:prefix+' links'}).click();
     const card = page.locator('.ovn-weblink-card').filter({hasText:oldTitle});
