@@ -321,3 +321,67 @@ test('Two Enter presses end a list before a new list or a plain paragraph', {
     await browser.close();
   }
 });
+
+test('Live Preview hides and protects the list separator while source mode can edit it', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    const original = '1. Erste Liste\n\n<!-- -->\n1. Zweite Liste\n';
+    await page.evaluate(async content => {
+      const file = await app.vault.create('Synthetic list protection ' + Date.now() + '.md', content);
+      const leaf = app.workspace.getLeaf(true);
+      await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source', source: false }, active: true });
+      leaf.view.editor.focus();
+    }, original);
+
+    const editor = page.locator('.workspace-leaf.mod-active .cm-content').first();
+    const separator = editor.locator('.lms-list-separator');
+    const text = () => page.evaluate(() => app.workspace.activeLeaf.view.editor.getValue());
+    const cursor = (line, ch) => page.evaluate(pos => app.workspace.activeLeaf.view.editor.setCursor(pos), { line, ch });
+    await cursor(2, 4);
+    assert.equal(await separator.evaluate(node => getComputedStyle(node).visibility), 'hidden');
+    await page.keyboard.type('X');
+    await editor.press('Backspace');
+    assert.equal(await text(), original);
+
+    await cursor(3, 0);
+    await editor.press('ArrowLeft');
+    assert.notEqual(await page.evaluate(() => app.workspace.activeLeaf.view.editor.getCursor().line), 2);
+    await cursor(3, 0);
+    await editor.press('Backspace');
+    await cursor(1, 0);
+    await editor.press('Delete');
+    await editor.press('Backspace');
+    assert.equal(await text(), original);
+
+    await cursor(1, 0);
+    await page.keyboard.type('Zusatz');
+    const withText = original.replace('Erste Liste\n\n', 'Erste Liste\nZusatz\n\n');
+    assert.equal(await text(), withText);
+
+    await editor.press('Control+a');
+    await editor.press('Backspace');
+    assert.equal((await text()).trim(), '');
+    await editor.press('Control+z');
+    assert.equal(await text(), withText);
+
+    await page.evaluate(async () => {
+      const leaf = app.workspace.activeLeaf;
+      const state = leaf.getViewState();
+      await leaf.setViewState({ ...state, state: { ...state.state, source: true } });
+    });
+    await cursor(3, 4);
+    assert.equal(await separator.evaluate(node => getComputedStyle(node).visibility), 'visible');
+    await page.keyboard.type('X');
+    assert.equal(await text(), withText.replace('<!-- -->', '<!--X -->'));
+  } finally {
+    await browser.close();
+  }
+});

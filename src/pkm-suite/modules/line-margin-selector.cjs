@@ -11277,6 +11277,45 @@ function lmsMayNormalizeTransaction(tr) {
     ['input','delete','move'].some(event=>tr.isUserEvent(event));
 }
 
+const lmsListSeparatorAtom = Decoration.mark({});
+const lmsListSeparatorAtomicRanges = EditorView.atomicRanges.of(view => {
+  if (!lmsLivePreviewState(view.state)) return Decoration.none;
+  const { doc } = view.state;
+  const ranges = lmsListTree(doc).separators.map(pos =>
+    lmsListSeparatorAtom.range(pos - 1, Math.min(doc.length, doc.lineAt(pos).to + 1)));
+  return ranges.length ? Decoration.set(ranges) : Decoration.none;
+});
+
+function lmsProtectListSeparators(tr) {
+  if (!lmsMayNormalizeTransaction(tr) || !lmsLivePreviewState(tr.startState)) return tr;
+  const { doc } = tr.startState;
+  const separators = lmsListTree(doc).separators;
+  if (!separators.length) return tr;
+  const blanks = [];
+
+  for (const pos of separators) {
+    const mapped = tr.changes.mapPos(pos, 1);
+    const line = tr.newDoc.lineAt(mapped);
+    if (line.from !== mapped || line.text !== LMS_LIST_SEPARATOR) {
+      // Replacing surrounding note content can remove the boundary along
+      // with it. Editing the hidden comment by itself is never permitted.
+      const end = pos + LMS_LIST_SEPARATOR.length;
+      const selectedWithText = tr.startState.selection.ranges.some(({ from, to }) =>
+        from <= pos && to >= end && (doc.sliceString(from, pos).trim() || doc.sliceString(end, to).trim()));
+      if (!selectedWithText) return [];
+      continue;
+    }
+    if (line.number > 1 && !tr.newDoc.line(line.number - 1).text.trim()) continue;
+    // The blank above the comment is part of the Markdown list boundary.
+    // Preserve text typed there by restoring a blank after the new text.
+    if (!tr.isUserEvent('input')) return [];
+    blanks.push({ from: mapped, insert: '\n' });
+  }
+  if (!blanks.length) return tr;
+  const changes = ChangeSet.of(blanks, tr.newDoc.length);
+  return [tr, { changes, selection: tr.newSelection.map(changes, -1), sequential: true }];
+}
+
 // Limit cleanup to edited headings and use Obsidian's parser so examples,
 // comments and frontmatter retain literal Markdown markers.
 function lmsNormalizeHeadingBold(tr) {
@@ -11356,6 +11395,8 @@ const editorExtension = [
   Prec.highest(EditorState.transactionFilter.of(lmsRenderedMediaTransaction)),
   Prec.highest(EditorState.transactionFilter.of(lmsHeadingBackspaceTransaction)),
   Prec.highest(EditorState.transactionFilter.of(lmsRetainDashRuleSeparator)),
+  Prec.highest(EditorState.transactionFilter.of(lmsProtectListSeparators)),
+  lmsListSeparatorAtomicRanges,
   EditorState.transactionFilter.of(lmsNormalizeHeadingBold),
   lmsRequiredOuterSeparatorField,
   // Erlaubt mehrere voneinander getrennte Auswahlbereiche. Das ist die
