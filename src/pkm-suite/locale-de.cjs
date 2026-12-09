@@ -93,6 +93,8 @@ module.exports = {
   "grammar.pluralSuffix.e": "e",
   "grammar.pluralSuffix.n": "n",
   "editor.emptyCalloutPrompt": "Hier klicken und schreiben …",
+  "editor.indentListParagraphs": "Listenabsätze einrücken",
+  "editor.insertListParagraph": "Absatz im Listenpunkt einfügen",
   "editor.tagHierarchy": "Hierarchische Tags",
   "editor.expandTag": "{path} aufklappen",
   "editor.collapseTag": "{path} einklappen",

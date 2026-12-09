@@ -93,6 +93,8 @@ module.exports = {
   "grammar.pluralSuffix.e": "s",
   "grammar.pluralSuffix.n": "s",
   "editor.emptyCalloutPrompt": "Click here to start writing …",
+  "editor.indentListParagraphs": "Indent list paragraphs",
+  "editor.insertListParagraph": "Insert paragraph in list item",
   "editor.tagHierarchy": "Tag hierarchy",
   "editor.expandTag": "Expand {path}",
   "editor.collapseTag": "Collapse {path}",

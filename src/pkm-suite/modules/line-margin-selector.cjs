@@ -5493,15 +5493,19 @@ function lmsListMarkerAny(text) {
   // indented code rather than a list marker.
   if (lmsListIndentColumns(match[3]) > 4) return null;
   const prefixLength = match[0].length - match[6].length;
-  let contentColumn=0;
-  for (const ch of match[0].slice(0,prefixLength))
-    contentColumn += ch==='\t' ? 4-contentColumn%4 : 1;
+  const bodyPrefixLength = match[1].length + match[2].length + match[3].length;
+  let contentColumn = 0;
+  let bodyColumn = 0;
+  for (let index = 0; index < prefixLength; index++) {
+    contentColumn += match[0][index] === '\t' ? 4 - contentColumn % 4 : 1;
+    if (index + 1 === bodyPrefixLength) bodyColumn = contentColumn;
+  }
   const kind = match[4] !== undefined ? 'task' : /^\d/.test(match[2]) ? 'numbered' : 'bullet';
-  return { indentColumn:column, contentColumn, prefixLength, kind,
+  return { indentColumn:column, contentColumn, bodyColumn, prefixLength, kind,
     marker:match[2], content:match[6] };
 }
 function lmsListTree(doc) {
-  if (!doc) return {roots:[], owner:[], groups:[]};
+  if (!doc) return {roots:[], owner:[], groups:[], fenced:new Set()};
   const cached = lmsListTreeCache.get(doc);
   if (cached) return cached;
   const owner = new Array(doc.lines + 1);
@@ -5525,7 +5529,7 @@ function lmsListTree(doc) {
     const detail = marker && lmsListMarkerAny(doc.line(n).text);
     if (!detail || detail.indentColumn > 3) continue;
     const entry = {first:n,last:n,kind:detail.kind,indentColumn:detail.indentColumn,
-      contentColumn:detail.contentColumn,valid:true};
+      contentColumn:detail.contentColumn,bodyColumn:detail.bodyColumn,valid:true};
     let j = n + 1;
     while (j <= doc.lines) {
       const line = doc.line(j).text;
@@ -5542,17 +5546,17 @@ function lmsListTree(doc) {
         const aheadMarker = lmsListMarkerAny(ahead);
         // A blank before the next sibling is a list separator, not a child.
         if (aheadMarker && aheadMarker.indentColumn <= entry.indentColumn) break;
-        if (lmsListIndentColumns(ahead) < entry.contentColumn ||
+        if (lmsListIndentColumns(ahead) < entry.bodyColumn ||
             fenced.has(k) || /^\s*>/.test(ahead)) break;
         for (let b=j;b<k;b++) owner[b]=entry;
         entry.last=k-1;
         j=k;
         continue;
       }
-      if (nextMarker && nextMarker.indentColumn < entry.contentColumn) break;
+      if (nextMarker && nextMarker.indentColumn < entry.bodyColumn) break;
       // Lazy (unindented) continuation is valid only without a blank; do not
       // assimilate independently structured headings, rules and tables.
-      if (indent < entry.contentColumn &&
+      if (indent < entry.bodyColumn &&
           (/^\s{0,3}#{1,6}(?:\s|$)/.test(line) ||
            isForbiddenCalloutHorizontalRuleLine(line) || /^\s*\|/.test(line))) break;
       if (/^\s*(`{3,}|~{3,}|<!--|<\w+)/.test(line) ||
@@ -5584,7 +5588,7 @@ function lmsListTree(doc) {
     for(let k=i;k<j;k++) roots[k].group=group;
     i=j;
   }
-  const result={roots,owner,groups};
+  const result={roots,owner,groups,fenced};
   lmsListTreeCache.set(doc,result);
   return result;
 }
@@ -5598,8 +5602,8 @@ function lmsListGroupAtLine(view, n) {
 // Resolve the nearest active nested marker, not just the top-level item.
 // A continuation after a child must align with that child's text column;
 // after dedenting back to the parent it must align with the parent's text.
-function lmsListContinuationColumn(doc, entry, lineNumber) {
-  const levels=[{indentColumn:entry.indentColumn,contentColumn:entry.contentColumn}];
+function lmsListContinuationColumn(doc, entry, lineNumber, paragraph) {
+  const levels=[entry];
   for (let n=entry.first+1;n<=lineNumber;n++) {
     const text=doc.line(n).text;
     const marker=lmsListMarkerAny(text);
@@ -5609,48 +5613,90 @@ function lmsListContinuationColumn(doc, entry, lineNumber) {
       levels.push(marker);
     } else if (text.trim()) {
       const col=lmsListIndentColumns(text);
-      while (levels.length>1 && col<levels[levels.length-1].contentColumn)
+      while (levels.length>1 && col<levels[levels.length-1].bodyColumn)
         levels.pop();
     }
   }
-  return levels[levels.length-1].contentColumn;
+  const marker = levels[levels.length - 1];
+  return paragraph ? marker.bodyColumn : marker.contentColumn;
 }
-function lmsListSoftBreakChange(view) {
+function lmsListBreakChange(view, paragraph = false) {
   const state=view?.state, doc=state?.doc, selection=state?.selection?.main;
-  if (!doc || !selection?.empty || state.readOnly) return null;
+  if (!doc || !selection?.empty || state.readOnly || state.selection.ranges.length !== 1) return null;
   const position=selection.head;
   const line=doc.lineAt(position);
   const entry=lmsListRootAtLine(view,line.number);
-  if (!entry?.valid) return null;
+  if (!entry || (!paragraph && !entry.valid)) return null;
   const current=doc.sliceString(line.from,position);
   const marker = lmsListMarkerAny(line.text);
   // Never split the bullet, task checkbox or ordinal itself.
   if (marker && current.length <= marker.prefixLength) return null;
-  if (!current.trim() && line.number === entry.first) return null;
-  const indent=' '.repeat(lmsListContinuationColumn(doc,entry,line.number));
-  // Two trailing spaces give a genuine Markdown hard line break, even in
-  // Reading View.  Source and Live Preview use the identical source edit.
-  const insert='  \n'+indent;
+  if (paragraph && !marker && lmsListParagraphBoundary(line.text)) return null;
+  if (!current.trim() && (paragraph || line.number === entry.first)) return null;
+  const indent = ' '.repeat(lmsListContinuationColumn(doc,entry,line.number,paragraph));
+  // A blank line plus the marker's content indentation keeps a new paragraph
+  // in the item. Shift+Enter still inserts a Markdown hard line break.
+  const insert = (paragraph ? '\n\n' : '  \n') + indent;
   return {from:position,to:position,insert,cursor:position+insert.length};
+}
+
+function lmsListParagraphBoundary(text) {
+  return isForbiddenCalloutHorizontalRuleLine(text) ||
+    /^\s*(?:>|#{1,6}(?:\s|$)|\||<[\w!\/]|!\[|\[[^\]\r\n]+\]:)/.test(text);
+}
+
+function lmsIndentSelectedListParagraphs(view) {
+  const state = view?.state;
+  const selection = state?.selection?.main;
+  if (!selection || selection.empty || state.readOnly || state.selection.ranges.length !== 1) return [];
+  const doc = state.doc;
+  const first = doc.lineAt(selection.from).number;
+  const last = doc.lineAt(selection.to - 1).number;
+  const tree = lmsListTree(doc);
+  const changes = [];
+  let item = null;
+  for (let n = first; n <= last; n++) {
+    const line = doc.line(n);
+    if (tree.fenced.has(n)) {
+      item = null;
+      continue;
+    }
+    if (lmsListMarkerAny(line.text)) {
+      if (tree.owner[n]?.first === n) item = tree.owner[n];
+      continue;
+    }
+    if (!item || !line.text.trim()) continue;
+    // The selection expresses ownership of plain paragraphs, never of a
+    // separate Markdown block such as an embedded file, heading or table.
+    if (lmsListParagraphBoundary(line.text) ||
+        (n < doc.lines && /^ {0,3}(?:=+|-+)[ \t]*$/.test(doc.line(n + 1).text))) {
+      item = null;
+      continue;
+    }
+    if (lmsListIndentColumns(line.text) < item.bodyColumn) {
+      const leading = /^[ \t]*/.exec(line.text)[0];
+      changes.push({from:line.from,to:line.from+leading.length,insert:' '.repeat(item.bodyColumn)});
+    }
+  }
+  return changes;
 }
 
 // High-priority CodeMirror keymap: the document-level event listener did not
 // reliably receive Shift+Enter after native Obsidian view transformations.
 // Return false outside recognized list items: normal editor behavior is native.
-function lmsHandleListShiftEnter(view) {
-  if (!view?.state || view.state.selection.ranges.length !== 1) return false;
-  const change = lmsListSoftBreakChange(view);
+function lmsApplyListBreak(view, checking = false, paragraph = false) {
+  const change = lmsListBreakChange(view, paragraph);
   if (!change) return false;
-  view.dispatch({
+  if (!checking) view.dispatch({
     changes: {from:change.from,to:change.to,insert:change.insert},
     selection: EditorSelection.cursor(change.cursor),
     scrollIntoView: false,
-    userEvent: 'input.lms-list-soft-break'
+    userEvent: paragraph ? 'input.lms-list-paragraph' : 'input.lms-list-soft-break'
   });
   return true;
 }
 const lmsListSoftBreakKeymap = Prec.highest(keymap.of([
-  { key:'Shift-Enter', run:lmsHandleListShiftEnter }
+  { key:'Shift-Enter', run:view => lmsApplyListBreak(view) }
 ]));
 
 
@@ -19763,6 +19809,22 @@ class LineMarginSelector extends Plugin {
     this.addCommand({
       id:'youtube-layout-diagnose', name:uiText("ui.show-diagnostics-for-youtube-embed-sizing"),
       callback:()=>new LmsYoutubeDiagnosticModal(this.app,this.youtubeSizing).open()
+    });
+    this.addCommand({
+      id: 'indent-list-paragraphs',
+      name: uiText('editor.indentListParagraphs'),
+      editorCheckCallback: (checking, editor) => {
+        const view = editor?.cm;
+        const changes = lmsIndentSelectedListParagraphs(view);
+        if (!changes.length) return false;
+        if (!checking) view.dispatch({ changes, userEvent: 'input.lms-list-paragraph' });
+        return true;
+      }
+    });
+    this.addCommand({
+      id: 'insert-list-paragraph',
+      name: uiText('editor.insertListParagraph'),
+      editorCheckCallback: (checking, editor) => lmsApplyListBreak(editor?.cm, checking, true)
     });
     lmsPluginApp = this.app;
     this.registerEditorExtension([lmsListSoftBreakKeymap, ...editorExtension, lmsVtnWeblinkLiveExtension]);
