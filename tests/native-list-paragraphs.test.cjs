@@ -194,6 +194,45 @@ test('Enter continues bullets, nested tasks and numbered items with wider marker
   }
 });
 
+test('Enter continues the list at empty paragraphs and visible caret boundaries', {
+  skip: !endpoint || !vault,
+  timeout: 30_000,
+}, async () => {
+  assert((await stat(join(vault, '.synthetic-test-vault'))).isFile());
+  const { chromium } = require('playwright');
+  const browser = await chromium.connectOverCDP(endpoint);
+  try {
+    const page = browser.contexts()[0].pages().find(tab => tab.url().startsWith('app://obsidian.md/index'));
+    await page.setViewportSize({ width: 1100, height: 900 });
+    assert.equal(await page.evaluate(() => app.vault.adapter.basePath), vault);
+    const fixtures = [
+      { source: '1. Erster Punkt|\n2. Folgepunkt\n', shift: true, expected: '1. Erster Punkt\n\n2. Neu\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt|\n2. Folgepunkt\n', shift: true, typed: 'Absatz.', expected: '1. Erster Punkt\n\n   Absatz.\n2. Neu\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt\n\n   Absatz.|  \n2. Folgepunkt\n', expected: '1. Erster Punkt\n\n   Absatz.\n2. Neu\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt\n\n   **Absatz.|**\n2. Folgepunkt\n', expected: '1. Erster Punkt\n\n   **Absatz.**\n2. Neu\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt\n\n   Absatz.| Rest\n2. Folgepunkt\n', expected: '1. Erster Punkt\n\n   Absatz.\n2. NeuRest\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt\n\n   Absatz\nüber mehrere Zeilen.|\n2. Folgepunkt\n', expected: '1. Erster Punkt\n\n   Absatz\nüber mehrere Zeilen.\n2. Neu\n3. Folgepunkt\n' },
+      { source: '1. Erster Punkt\n\nFreier Absatz.|\n', expected: '1. Erster Punkt\n\nFreier Absatz.\nNeu\n' }
+    ];
+    for (const { source, shift, typed, expected } of fixtures) {
+      await page.evaluate(async ({ content, cursor }) => {
+        const file = await app.vault.create('Synthetic Enter caret ' + Date.now() + '.md', content);
+        const leaf = app.workspace.getLeaf(true);
+        await leaf.setViewState({ type: 'markdown', state: { file: file.path, mode: 'source', source: false }, active: true });
+        leaf.view.editor.setCursor(leaf.view.editor.offsetToPos(cursor));
+      }, { content: source.replace('|', ''), cursor: source.indexOf('|') });
+      const editor = page.locator('.workspace-leaf.mod-active .cm-content').first();
+      if (shift) await editor.press('Shift+Enter');
+      if (typed) await page.keyboard.type(typed);
+      await editor.press('Enter');
+      await page.keyboard.type('Neu');
+      assert.equal(await page.evaluate(() => app.workspace.activeLeaf.view.editor.getValue()), expected, source);
+    }
+  } finally {
+    await browser.close();
+  }
+});
+
 test('The editor context menu formats selected text in place', {
   skip: !endpoint || !vault,
   timeout: 30_000,

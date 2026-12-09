@@ -5612,20 +5612,29 @@ function lmsListContinuationMarker(doc, entry, lineNumber) {
   }
   return levels[levels.length - 1];
 }
+
+function lmsListParagraphContext(view, line) {
+  const { doc } = view.state;
+  let contextLine = line.number;
+  // An indented empty line can still be the paragraph just opened with
+  // Shift+Enter. A completely blank separator has no such ownership.
+  if (!line.text.trim()) {
+    if (!line.text) return null;
+    while (contextLine > 1 && !doc.line(contextLine).text.trim()) contextLine--;
+  }
+  const entry = lmsListRootAtLine(view, contextLine);
+  return entry ? { entry, contextLine } : null;
+}
+
 function lmsListBreakChange(view) {
   const state=view?.state, doc=state?.doc, selection=state?.selection?.main;
   if (!doc || !selection?.empty || state.readOnly || state.selection.ranges.length !== 1) return null;
   const position=selection.head;
   const line=doc.lineAt(position);
-  let contextLine = line.number;
-  // An empty continuation still belongs to the item while the cursor is on
-  // its indented line, even before the next paragraph has any text.
-  if (!line.text.trim()) {
-    if (!line.text || position !== line.to) return null;
-    while (contextLine > 1 && !doc.line(contextLine).text.trim()) contextLine--;
-  }
-  const entry = lmsListRootAtLine(view, contextLine);
-  if (!entry) return null;
+  const context = lmsListParagraphContext(view, line);
+  if (!context) return null;
+  const { entry, contextLine } = context;
+  if (contextLine !== line.number && position !== line.to) return null;
   const marker = lmsListMarkerAny(line.text);
   // Never split the bullet, task checkbox or ordinal itself.
   if (marker && position - line.from <= marker.prefixLength) return null;
@@ -5737,17 +5746,51 @@ function lmsRenumberFollowingItems(doc, lineNumber, item, digits, delimiter, new
   return changes;
 }
 
+function lmsListParagraphSplit(state, line, cursor) {
+  const { doc } = state;
+  const contentEnd = line.from + line.text.trimEnd().length;
+  if (cursor >= contentEnd) return { from: contentEnd, to: line.to };
+  // The caret can sit before closing emphasis in Live Preview. Keep those
+  // markers with the preceding text when they are the whole visible tail.
+  if (/^[*_~`=]+$/.test(doc.sliceString(cursor, contentEnd))) {
+    const tree = ensureSyntaxTree(state, contentEnd, 20);
+    let end = cursor;
+    while (end < contentEnd) {
+      const token = tree?.resolveInner(end, 1);
+      if (!token || token.from > end || token.to <= end ||
+          !token.name.split('_').some(tag => /^formatting-.*-end$/.test(tag))) break;
+      end = token.to;
+    }
+    if (end === contentEnd) return { from: end, to: line.to };
+  }
+  const before = doc.sliceString(line.from, cursor).trimEnd();
+  if (!before.trim()) return null;
+  const rest = doc.sliceString(cursor, line.to).trimStart();
+  return { from: line.from + before.length, to: line.to - rest.length };
+}
+
 function lmsContinueListAfterParagraph(view) {
-  const { doc, selection, readOnly } = view.state;
+  const state = view.state;
+  const { doc, selection, readOnly } = state;
   if (readOnly || selection.ranges.length !== 1 || !selection.main.empty) return false;
-  const line = doc.lineAt(selection.main.head);
-  if (line.to !== selection.main.head || !line.text.trim() ||
-      lmsListMarkerAny(line.text) || lmsListParagraphBoundary(line.text)) return false;
-  const entry = lmsListRootAtLine(view, line.number);
-  if (!entry || line.number === entry.first) return false;
-  const item = lmsListContinuationMarker(doc, entry, line.number);
+  const cursor = selection.main.head;
+  const line = doc.lineAt(cursor);
+  if (lmsListMarkerAny(line.text) || lmsListParagraphBoundary(line.text)) return false;
+  const context = lmsListParagraphContext(view, line);
+  if (!context || line.number === context.entry.first) return false;
+  const { entry, contextLine } = context;
   const indent = lmsListIndentColumns(line.text);
-  if (indent < item.bodyColumn || indent >= item.bodyColumn + 4) return false;
+  const empty = contextLine !== line.number;
+  let item = lmsListContinuationMarker(doc, entry, contextLine);
+  if (indent < item.bodyColumn) {
+    if (empty || !doc.line(line.number - 1).text.trim()) return false;
+    // Unindented text can continue an existing paragraph on the immediately
+    // following source line. A new paragraph after a blank needs indentation.
+    item = lmsListContinuationMarker(doc, entry, line.number - 1);
+  }
+  if (indent >= item.bodyColumn + 4) return false;
+  const range = empty ? { from: line.from, to: line.to } : lmsListParagraphSplit(state, line, cursor);
+  if (!range) return false;
   const ordered = /^(\d+)([.)])$/.exec(item.marker);
   let prefix = item.marker;
   if (ordered) {
@@ -5755,10 +5798,10 @@ function lmsContinueListAfterParagraph(view) {
     if (next.length > 9) return false;
     prefix = next + ordered[2];
   }
-  const insert = '\n' + item.indent + prefix + item.spacing + (item.kind === 'task' ? '[ ] ' : '');
-  const changes = [{ from: line.to, insert }];
+  const insert = (empty ? '' : '\n') + item.indent + prefix + item.spacing + (item.kind === 'task' ? '[ ] ' : '');
+  const changes = [{ ...range, insert }];
   if (ordered) changes.push(...lmsRenumberFollowingItems(doc, line.number, item, ordered[1], ordered[2], prefix));
-  view.dispatch({ changes, selection: EditorSelection.cursor(line.to + insert.length),
+  view.dispatch({ changes, selection: EditorSelection.cursor(range.from + insert.length),
     scrollIntoView: true, userEvent: 'input.continue-list' });
   return true;
 }
