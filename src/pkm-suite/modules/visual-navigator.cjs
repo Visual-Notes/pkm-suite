@@ -348,28 +348,60 @@ function sortNoteFiles(files, sort, modifiedTimes) {
   });
 }
 
-// A compact browser drag image avoids snapshotting a 500px, image-backed card.
-// No card content or preview is reconstructed during pointer movement.
 function compactCardDragImage(doc, title) {
+  const preview = doc.createElement('div');
+  preview.className = 'ovn-card-drag-preview';
+  preview.setAttribute('aria-hidden', 'true');
+  const icon = doc.createElement('span');
+  icon.className = 'ovn-card-drag-preview-icon';
+  setIcon(icon, 'file-text');
+  const label = doc.createElement('span');
+  label.className = 'ovn-card-drag-preview-title';
+  label.textContent = String(title || uiText('ui.move-note'));
+  preview.append(icon, label);
+  doc.body.append(preview);
+  return preview;
+}
+
+function startCardDragPreview(doc, title, event) {
+  if (!event.dataTransfer?.setDragImage) return null;
+  // Keep the native drag operation but render its label in the document,
+  // where text stays sharp at the window's current display scale.
+  const emptyImage = doc.createElement('canvas');
+  emptyImage.width = emptyImage.height = 1;
+  emptyImage.className = 'ovn-empty-drag-image';
+  doc.body.append(emptyImage);
   try {
-    const canvas = doc.createElement('canvas');
-    canvas.width = 230;
-    canvas.height = 40;
-    const ctx = canvas.getContext?.('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = '#2d3640';
-    ctx.beginPath();
-    ctx.roundRect?.(0, 0, 230, 40, 7);
-    if (ctx.roundRect) ctx.fill(); else ctx.fillRect(0, 0, 230, 40);
-    ctx.font = '15px sans-serif';
-    ctx.fillStyle = '#ffffff';
-    let label = String(title || uiText("ui.move-note"));
-    while (ctx.measureText(label).width > 202 && label.length > 4) label = label.slice(0, -2) + '…';
-    ctx.fillText(label, 14, 25);
-    canvas.className = 'ovn-drag-image';
-    doc.body.append(canvas);
-    return canvas;
-  } catch (_) { return null; }
+    event.dataTransfer.setDragImage(emptyImage, 0, 0);
+  } catch (_) {
+    emptyImage.remove();
+    return null;
+  }
+  const preview = compactCardDragImage(doc, title);
+  const win = doc.defaultView;
+  const controller = new win.AbortController();
+  const options = { capture: true, signal: controller.signal };
+  const { width, height } = preview.getBoundingClientRect();
+  const hide = () => { preview.style.visibility = 'hidden'; };
+  const move = ({ clientX: x, clientY: y }) => {
+    const left = Math.max(4, Math.min(x + 14, win.innerWidth - width - 4));
+    const top = y + 14 + height <= win.innerHeight ? y + 14 : Math.max(4, y - height - 14);
+    preview.style.transform = `translate(${left}px, ${top}px)`;
+    preview.style.visibility = 'visible';
+  };
+  win.addEventListener('dragover', move, options);
+  win.addEventListener('dragleave', e => {
+    if (!e.relatedTarget && (e.clientX <= 0 || e.clientY <= 0 ||
+        e.clientX >= win.innerWidth || e.clientY >= win.innerHeight)) hide();
+  }, options);
+  win.addEventListener('drop', hide, options);
+  win.addEventListener('blur', hide, options);
+  move(event);
+  return () => {
+    controller.abort();
+    preview.remove();
+    emptyImage.remove();
+  };
 }
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp']);
@@ -11418,7 +11450,7 @@ class VisualNavigatorView extends ItemView {
     this.clearContainerDropTarget();
     state?.stopScrolling?.();
     state?.source.classList.remove('is-dragging');
-    state?.ghost?.remove?.();
+    state?.stopPreview?.();
     if (this.deferredCardRefresh) {
       this.deferredCardRefresh = false;
       this.schedulePreviewRefresh();
@@ -12316,16 +12348,14 @@ class VisualNavigatorView extends ItemView {
         }
         const paths = this.selectedCardPaths.has(file.path) ? this.selectedPathsInView() : [file.path];
         if (paths.length !== 1) { event.preventDefault(); return; }
-        const label = file.basename;
-        const ghost = compactCardDragImage(this.contentEl.ownerDocument, label);
         this.cardDragState = { path: file.path, paths, collectionId: current.id,
-          targetPath: null, after: false, axis: null, ghost, source: card, grid };
+          targetPath: null, after: false, axis: null, source: card, grid };
         if (!vnIsMobile()) this.startCardDragScrolling(this.cardDragState);
         card.classList.add('is-dragging');
         if (event.dataTransfer) {
           event.dataTransfer.effectAllowed = 'move';
           event.dataTransfer.setData('text/plain', `visual-navigator:${current.id}:${file.path}`);
-          if (ghost) event.dataTransfer.setDragImage(ghost, 15, 20);
+          this.cardDragState.stopPreview = startCardDragPreview(card.ownerDocument, file.basename, event);
         }
         event.stopPropagation();
       });
