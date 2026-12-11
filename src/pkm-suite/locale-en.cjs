@@ -10,6 +10,7 @@ module.exports = {
   "weblink.card": "Web link card",
   "weblink.inline": "Inline web link",
   "weblink.edit": "Edit web link",
+  "weblink.convertYoutube": "Convert to web link card",
   "weblink.saved": "Web link saved.",
   "weblink.saveFailed": "Could not save the web link.",
   "weblink.changed": "The web link file changed while the form was open. Reopen the form.",

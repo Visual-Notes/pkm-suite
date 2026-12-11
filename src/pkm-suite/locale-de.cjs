@@ -10,6 +10,7 @@ module.exports = {
   "weblink.card": "Weblink-Karte",
   "weblink.inline": "Weblink inline",
   "weblink.edit": "Weblink bearbeiten",
+  "weblink.convertYoutube": "In Weblink-Karte umwandeln",
   "weblink.saved": "Weblink gespeichert.",
   "weblink.saveFailed": "Weblink konnte nicht gespeichert werden.",
   "weblink.changed": "Die Weblink-Datei wurde in der Zwischenzeit geändert. Öffne das Formular erneut.",

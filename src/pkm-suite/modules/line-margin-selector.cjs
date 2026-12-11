@@ -1607,6 +1607,22 @@ function lmsWebInlineData(raw) {
   return {url,title,description,display:'inline'};
 }
 
+function lmsYoutubeWebCardData(raw) {
+  const video = lmsYoutubeLineSource(raw);
+  if (!video?.embedded) return null;
+  const url = new URL(video.url);
+  if (url.pathname.startsWith('/embed/')) {
+    url.hostname = 'www.youtube.com';
+    url.pathname = '/watch';
+    url.searchParams.set('v', video.id);
+  }
+  if (url.searchParams.has('start')) {
+    url.searchParams.delete('start');
+    if (video.start) url.searchParams.set('t', video.start + 's');
+  }
+  return {url: url.href, title: 'YouTube', display: 'card', fromYoutubeEmbed: true};
+}
+
 function lmsWebCardData(view, lineNumber) {
   const info = calloutLineInfo(view, lineNumber);
   if (!info || info.type !== 'LMS-WEB' || info.first !== lineNumber ||
@@ -3543,15 +3559,16 @@ class LmsWebCardModal extends Modal {
     this.snapshot=sourceSnapshot;
     this.applyChange=applyChange;
     const link=original || lmsWebInlineData(sourceSnapshot);
+    this.fromYoutubeEmbed=link.fromYoutubeEmbed;
     this.display=link.display;
-    this.isCard=link.display === 'card';
+    this.isCard=Boolean(link.info);
     this.details={url:link.url, title:link.title || new URL(link.url).hostname,
       description:link.description || '', image:link.image || ''};
     this.remoteImage='';
   }
   onOpen() {
     this.modalEl.addClass('lms-web-modal');
-    this.setTitle(uiText('weblink.edit'));
+    this.setTitle(this.fromYoutubeEmbed ? uiText('weblink.convertYoutube') : uiText('weblink.edit'));
     const root=this.contentEl;
     root.empty();
     root.addClass('lms-web-dialog');
@@ -15666,15 +15683,18 @@ const editorExtension = [
     if (marginImage) (gridMenu || menu).addItem(item => item.setTitle(uiText("ui.image-information"))
       .setIcon('info').onClick(() => this.lmsOpenImageInformation(marginImage)));
 
-    // Only standalone HTTP(S) links are eligible. A hyperlink in a prose
-    // paragraph is never silently extracted or modified.
+    // Only standalone links and native YouTube video blocks are eligible.
     const linkLine = hasLmsSelection && selectedCalloutRanges.length === 1 &&
       selectedCalloutRanges[0][0] === selectedCalloutRanges[0][1]
       ? selectedCalloutRanges[0][0]
       : !hasLmsSelection ? targetAtY(this.view, event.clientY)?.line : null;
     const webDoc=this.view.state.doc;
-    const eligibleLink=Number.isInteger(linkLine) && linkLine>=1 && linkLine<=webDoc.lines
-      ? lmsWebInlineData(webDoc.line(linkLine).text) : null;
+    const linkText=Number.isInteger(linkLine) && linkLine>=1 && linkLine<=webDoc.lines
+      ? webDoc.line(linkLine).text : null;
+    const embeddedYoutube = linkText !== null && lmsRenderedMediaBlocks(webDoc)
+      .some(block => block.kind === 'youtube' && block.first === linkLine);
+    const eligibleLink = linkText === null ? null : embeddedYoutube
+      ? lmsYoutubeWebCardData(linkText) : lmsWebInlineData(linkText);
     const selectedWeb=selectedCalloutRanges.length===1
       ? lmsWebCardData(this.view,selectedCalloutRanges[0][0]) : null;
     // Keep YouTube as ONE unobtrusive context-menu entry. Existing native
@@ -15751,7 +15771,9 @@ const editorExtension = [
       const first=editableWeb.info?.first ?? linkLine;
       const last=editableWeb.info?.last ?? first;
       if (!gridMenu) menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText('weblink.edit')).setIcon('pencil').onClick(()=>{
+      menu.addItem(item=>item.setTitle(editableWeb.fromYoutubeEmbed
+        ? uiText('weblink.convertYoutube') : uiText('weblink.edit'))
+        .setIcon(editableWeb.fromYoutubeEmbed ? 'globe' : 'pencil').onClick(()=>{
         if (!menuSourceUnchanged()) return;
         const snapshot=webDoc.sliceString(webDoc.line(first).from,webDoc.line(last).to);
         new LmsWebCardModal(lmsPluginApp,this.view,webSourceFile,first,snapshot,editableWeb,
