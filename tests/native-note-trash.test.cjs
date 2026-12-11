@@ -63,7 +63,7 @@ test('Note trash skips link-only candidates and shows the actual attachment plan
     await tree.locator('.ovn-container').filter({ hasText: root }).click();
     await tree.locator('.ovn-container').filter({ hasText: root + ' cards' }).click();
     await page.locator('.ovn-card').filter({ hasText: 'Untitled' }).click({ button: 'right' });
-    await page.locator('.ovn-action-menu').getByRole('menuitem', { name: 'Notiz löschen …', exact: true }).click();
+    await page.locator('.ovn-action-menu').getByRole('menuitem', { name: 'Notiz in den Papierkorb verschieben', exact: true }).click();
     await modal.getByText('Die Notiz kommt in den Papierkorb.', { exact: true }).waitFor();
     await page.waitForFunction(() => !document.querySelector('.ovn-notes-trash-modal button.mod-warning')?.disabled);
     assert.equal(await modal.locator('.ovn-form-error').count(), 0);
