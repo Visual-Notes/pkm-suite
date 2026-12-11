@@ -1591,8 +1591,10 @@ function lmsWebInlineMarkdown(data) {
   return `[${title}](<${url}>) <!-- pkm-weblink:${description} -->`;
 }
 
+const lmsManagedInlineWeblink = /^\[((?:\\.|[^\]\\\n])+)\]\(<(https?:\/\/[^>\n]+)>\)( <!-- pkm-weblink:([^\s]+) -->)$/u;
+
 function lmsWebInlineData(raw) {
-  const managed = /^\[((?:\\.|[^\]\\\n])+)\]\(<(https?:\/\/[^>\n]+)>\) <!-- pkm-weblink:([^\s]+) -->$/u.exec(raw.trim());
+  const managed = lmsManagedInlineWeblink.exec(raw.trim());
   if (!managed) {
     const link = lmsWebStandaloneLink(raw);
     return link && {...link, display:'inline'};
@@ -1600,12 +1602,48 @@ function lmsWebInlineData(raw) {
   const url = lmsWebUrl(managed[2]);
   if (!url) return null;
   let description;
-  try { description = JSON.parse(decodeURIComponent(managed[3])); }
+  try { description = JSON.parse(decodeURIComponent(managed[4])); }
   catch (_) { return null; }
   if (typeof description !== 'string') return null;
   const title = lmsGridCaptionUnescape(managed[1].replace(/\\([\[\]\\])/g,'$1'));
   return {url,title,description,display:'inline'};
 }
+
+function lmsHideInlineWeblinkMetadata(view) {
+  if (!lmsLivePreviewState(view.state)) return Decoration.none;
+  const {doc} = view.state;
+  const hidden = Decoration.replace({});
+  const ranges = [];
+  let lastLine = 0;
+  for (const {from,to} of view.visibleRanges) {
+    const endLine = doc.lineAt(to).number;
+    for (let n = Math.max(lastLine + 1, doc.lineAt(from).number); n <= endLine; n++) {
+      const line = doc.line(n);
+      const text = line.text.trimEnd();
+      const match = lmsManagedInlineWeblink.exec(text.trimStart());
+      if (!match || !lmsWebInlineData(text) || lmsTableIsFrontmatterLine(doc,n) ||
+          markdownBlockRange(view,n)?.kind === 'codeblock') continue;
+      const end = line.from + text.length;
+      ranges.push(hidden.range(end - match[3].length, end));
+    }
+    lastLine = endLine;
+  }
+  return ranges.length ? Decoration.set(ranges) : Decoration.none;
+}
+
+const lmsInlineWeblinkMetadata = ViewPlugin.fromClass(class {
+  constructor(view) {
+    this.decorations = lmsHideInlineWeblinkMetadata(view);
+  }
+  update(update) {
+    if (update.docChanged || update.viewportChanged ||
+        lmsLivePreviewState(update.state) !== lmsLivePreviewState(update.startState))
+      this.decorations = lmsHideInlineWeblinkMetadata(update.view);
+  }
+}, {
+  decorations: plugin => plugin.decorations,
+  provide: plugin => EditorView.atomicRanges.of(view => view.plugin(plugin)?.decorations ?? Decoration.none),
+});
 
 function lmsYoutubeWebCardData(raw) {
   const video = lmsYoutubeLineSource(raw);
@@ -11440,6 +11478,7 @@ const editorExtension = [
   Prec.highest(EditorState.transactionFilter.of(lmsRetainDashRuleSeparator)),
   Prec.highest(EditorState.transactionFilter.of(lmsProtectListSeparators)),
   lmsListSeparatorAtomicRanges,
+  lmsInlineWeblinkMetadata,
   EditorState.transactionFilter.of(lmsNormalizeHeadingBold),
   lmsRequiredOuterSeparatorField,
   // Erlaubt mehrere voneinander getrennte Auswahlbereiche. Das ist die
@@ -15744,8 +15783,26 @@ const editorExtension = [
         !isRequiredStructuralSeparatorLine(this.view,youtubeTargetBlock.first)));
     const youtubeFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
     const youtubeMode=youtubeSource?.embedded ? 'edit' : youtubeSource || convertibleWebLink ? 'convert' : 'insert';
-    if (youtubeFile && !this.view.state.readOnly && (youtubeSource || convertibleWebLink || youtubeMayInsert)) {
-      if (!gridMenu) menu.addSeparator();
+    const webSourceFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
+    const weblinkBlock = calloutHoverTarget && markdownBlockRange(this.view,calloutHoverTarget.line);
+    const weblinkAnchor = weblinkBlock?.callout
+      ? {first:weblinkBlock.callout.first,last:weblinkBlock.callout.last} : weblinkBlock;
+    const openingFence = weblinkAnchor?.kind === 'codeblock'
+      ? /^\s*(`{3,}|~{3,})/.exec(webDoc.line(weblinkAnchor.first).text)?.[1] : null;
+    const closingFence = openingFence && weblinkAnchor.last > weblinkAnchor.first &&
+      /^\s*(`{3,}|~{3,})\s*$/.exec(webDoc.line(weblinkAnchor.last).text)?.[1];
+    const insideUnclosedFence = openingFence &&
+      (!closingFence || closingFence[0] !== openingFence[0] || closingFence.length < openingFence.length);
+    const editableWeb = selectedWeb || eligibleLink;
+    const canShowYoutube = youtubeFile && !this.view.state.readOnly &&
+      (youtubeSource || convertibleWebLink || youtubeMayInsert);
+    const canInsertWeblink = webSourceFile && !this.view.state.readOnly && !insideUnclosedFence &&
+      lmsCanInsertAfterBlock(this.view,weblinkAnchor);
+    const canEditWeblink = editableWeb && webSourceFile && !this.view.state.readOnly &&
+      (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock');
+    const hasWeblinkActions = canShowYoutube || canInsertWeblink || canEditWeblink;
+    if (hasWeblinkActions) menu.addSeparator();
+    if (canShowYoutube) {
       menu.addItem(item=>item
         .setTitle(youtubeMode==='edit'?uiText("ui.editing-youtube-video-2"):
           youtubeMode==='convert'?uiText("ui.embedding-youtube-link-as-a-video"):uiText("ui.insert-youtube-video"))
@@ -15764,20 +15821,7 @@ const editorExtension = [
           modal.open();
         }));
     }
-
-    const webSourceFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
-    const weblinkBlock = calloutHoverTarget && markdownBlockRange(this.view,calloutHoverTarget.line);
-    const weblinkAnchor = weblinkBlock?.callout
-      ? {first:weblinkBlock.callout.first,last:weblinkBlock.callout.last} : weblinkBlock;
-    const openingFence = weblinkAnchor?.kind === 'codeblock'
-      ? /^\s*(`{3,}|~{3,})/.exec(webDoc.line(weblinkAnchor.first).text)?.[1] : null;
-    const closingFence = openingFence && weblinkAnchor.last > weblinkAnchor.first &&
-      /^\s*(`{3,}|~{3,})\s*$/.exec(webDoc.line(weblinkAnchor.last).text)?.[1];
-    const insideUnclosedFence = openingFence &&
-      (!closingFence || closingFence[0] !== openingFence[0] || closingFence.length < openingFence.length);
-    if (webSourceFile && !this.view.state.readOnly && !insideUnclosedFence &&
-        lmsCanInsertAfterBlock(this.view,weblinkAnchor)) {
-      if (!gridMenu) menu.addSeparator();
+    if (canInsertWeblink) {
       menu.addItem(item=>item.setTitle(uiText('weblink.insert')).setIcon('globe').onClick(()=>{
         if (!menuSourceUnchanged()) return;
         void lmsPluginInstance?.suiteChooseWeblink?.(webSourceFile,(file,info,display)=>{
@@ -15793,12 +15837,9 @@ const editorExtension = [
         });
       }));
     }
-    const editableWeb = selectedWeb || eligibleLink;
-    if (editableWeb && webSourceFile && !this.view.state.readOnly &&
-        (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock')) {
+    if (canEditWeblink) {
       const first=editableWeb.info?.first ?? linkLine;
       const last=editableWeb.info?.last ?? first;
-      if (!gridMenu) menu.addSeparator();
       menu.addItem(item=>item.setTitle(editableWeb.fromYoutubeEmbed
         ? uiText('weblink.convertYoutube') : uiText('weblink.edit'))
         .setIcon(editableWeb.fromYoutubeEmbed ? 'globe' : 'pencil').onClick(()=>{
@@ -15808,6 +15849,7 @@ const editorExtension = [
           change=>this.lmsGalleryApply(change,'input.lms-web-edit')).open();
       }));
     }
+    if (hasWeblinkActions) menu.addSeparator();
 
     // LMS 0.19.139: reversible file card ⇄ native embedded PDF.
     // A single authoritative source block is required; mixed selections are
