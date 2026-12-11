@@ -537,6 +537,9 @@ class PkmSuitePlugin extends Plugin{
  registerDialogBackdrop(modal){this.dialogBackdrops ||=new Set();return dialogBackdrop.attach(modal,()=>this.getSharedModalBackdrop(),this.dialogBackdrops);}
  refreshDialogBackdrops(){for(const controller of this.dialogBackdrops||[])controller.apply();for(const box of this.modules?.get('line-margin-selector')?.lightboxes||[])box.applyViewOptions?.();}
  prepareModuleCommands(module,id){
+  if(id==='line-margin-selector'||id==='vault-tree-navigator'){
+   module.suiteTrashNote=path=>this.getModule('visual-navigator')?.trashNotes([path]);
+  }
   if(id==='line-margin-selector'){
    module.suiteOpenWeblinkAddress=(address,mode)=>this.getModule('visual-navigator')?.openWeblinkAddress(address,mode);
    module.suiteChooseWeblink=(file,callback)=>this.getModule('visual-navigator')?.chooseWeblinkForNote(file,callback);

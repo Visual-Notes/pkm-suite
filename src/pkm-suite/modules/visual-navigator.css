@@ -2427,12 +2427,6 @@ body.is-mobile .lms-modal-editor-window .lms-modal-editor-actions :is(.ovn-note-
   width: 23px;
   height: 23px;
 }
-.ovn-note-trash-attachments {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block: 0.75em;
-}
 .lms-modal-editor-window .lms-modal-editor-actions button.ovn-note-toc-toggle[aria-pressed="true"] {
   color: var(--text-accent);
   background: var(--background-modifier-hover);

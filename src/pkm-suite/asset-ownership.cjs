@@ -30,7 +30,7 @@ function exclusiveLinkValue(raw) {
   try { path = decodeURIComponent(path); } catch (_) { return null; }
   return path;
 }
-function exclusiveResolve(app, note, raw, syntax='wiki', includeDocuments=false) {
+function exclusiveResolve(app, note, raw, syntax='wiki', includeDocuments=false, verifyPath=false) {
   const value=exclusiveLinkValue(raw);
   if(!value)return null;
   const parent=note.path.includes('/') ? note.path.slice(0,note.path.lastIndexOf('/')) : '';
@@ -63,6 +63,7 @@ function exclusiveResolve(app, note, raw, syntax='wiki', includeDocuments=false)
   }
   if(!(file instanceof TFile) || !exclusiveSafePath(file.path) ||
       (!includeDocuments && /\.(?:md|base|canvas)$/i.test(file.name)))return null;
+  if(verifyPath && value.includes('/') && file.path!==vaultPath && file.path!==relativePath)return null;
   return file;
 }
 function exclusivePathInNote(notePath, assetPath) {
@@ -76,8 +77,9 @@ function exclusiveEncoded(path) {
 }
 // Return source spans of the LINK TARGET, rather than replacing rendered blocks,
 // aliases, titles, #subpaths, YAML property names or surrounding Markdown.
-function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
+function exclusiveReferences(app, note, text, {includeDocuments=false, embedsOnly=false} = {}) {
   const references = [], used = new Set();
+  const yaml = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
   const fences = [];
   const lines = /[^\n]*(?:\n|$)/g;
   let line, inside = null;
@@ -93,12 +95,17 @@ function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
   const comments = /<!--[\s\S]*?-->/g;
   let region;
   while ((region=comments.exec(text))) opaque.push([region.index,region.index+region[0].length]);
+  if (embedsOnly) {
+    if (yaml) opaque.push([0,yaml[0].length]);
+    const hidden = /%%[\s\S]*?%%/g;
+    while ((region=hidden.exec(text))) opaque.push([region.index,region.index+region[0].length]);
+  }
   const inline = /(?<!`)`(?!`)[^`\r\n]*`(?!`)/g;
   while ((region=inline.exec(text))) opaque.push([region.index,region.index+region[0].length]);
   const inCode = start => opaque.some(([a,b]) => start >= a && start < b);
   const add = (value, start, end, syntax) => {
     if (start < 0 || end > text.length || end <= start || inCode(start) || used.has(start)) return;
-    const file = exclusiveResolve(app,note,value,syntax,includeDocuments);
+    const file = exclusiveResolve(app,note,value,syntax,includeDocuments,embedsOnly);
     if (!file) return;
     used.add(start);
     references.push({file, start, end, old:text.slice(start,end), syntax});
@@ -106,33 +113,50 @@ function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
   let match;
   const wiki = /!?\[\[([^\]\r\n]+)\]\]/g;
   while ((match=wiki.exec(text))) {
+    if (embedsOnly && (!match[0].startsWith('!') || text[match.index-1] === '\\')) continue;
     const raw=match[1], target=raw.split(/[|#]/,1)[0];
     if (target) add(target,match.index+match[0].indexOf(raw),
       match.index+match[0].indexOf(raw)+target.length,'wiki');
   }
   const markdown = /!?\[[^\]\r\n]*\]\(\s*(<[^>\r\n]+>|[^\s)]+)(?:\s+(?:"[^"\r\n]*"|'[^'\r\n]*'))?\s*\)/g;
   while ((match=markdown.exec(text))) {
+    if (embedsOnly && (!match[0].startsWith('!') || text[match.index-1] === '\\')) continue;
     const raw=match[1], angled=raw.startsWith('<');
     const body=angled?raw.slice(1,-1):raw, target=body.split('#',1)[0];
     const start=match.index+match[0].indexOf(raw)+(angled?1:0);
     if (target) add(target,start,start+target.length,'uri');
   }
   const html = /\b(?:src|href|poster|data)\s*=\s*(["'])([^"'\r\n]+)\1/gi;
+  const mediaAttribute = index => {
+    const tag = text.lastIndexOf('<', index);
+    return tag > text.lastIndexOf('>', index) && /^<(?:img|audio|video|source|object|embed|iframe)\b/i.test(text.slice(tag, index));
+  };
   while ((match=html.exec(text))) {
+    if (embedsOnly && (/^href/i.test(match[0]) || !mediaAttribute(match.index))) continue;
     const target=match[2].split('#',1)[0];
     const start=match.index+match[0].lastIndexOf(match[2]);
     if (target) add(target,start,start+target.length,'uri');
   }
   // Reference-style Markdown links are not part of the inline-link regex.
-  const definitions = /^[ \t]{0,3}\[[^\]\r\n]+\]:[ \t]*(<[^>\r\n]+>|[^\s\r\n]+)/gm;
+  const referenceLabel = label => label.trim().replace(/\s+/g,' ').toLowerCase();
+  const embedLabels = new Set();
+  if (embedsOnly) {
+    const referenceEmbeds = /!\[([^\]\r\n]+)\](?:\[([^\]\r\n]*)\]|(?![\[(]))/g;
+    while ((match=referenceEmbeds.exec(text))) {
+      if (!inCode(match.index) && text[match.index-1] !== '\\')
+        embedLabels.add(referenceLabel(match[2] || match[1]));
+    }
+  }
+  const definitions = /^[ \t]{0,3}\[([^\]\r\n]+)\]:[ \t]*(<[^>\r\n]+>|[^\s\r\n]+)/gm;
   while ((match=definitions.exec(text))) {
-    const raw=match[1], angled=raw.startsWith('<');
+    if (embedsOnly && !embedLabels.has(referenceLabel(match[1]))) continue;
+    const raw=match[2], angled=raw.startsWith('<');
     const target=(angled?raw.slice(1,-1):raw).split('#',1)[0];
     const start=match.index+match[0].lastIndexOf(raw)+(angled?1:0);
     if(target)add(target,start,start+target.length,'uri');
   }
   const cssUrls = /\burl\([ \t]*(?:"([^"\r\n]+)"|'([^'\r\n]+)'|([^()\s\r\n]+))[ \t]*\)/gi;
-  while ((match=cssUrls.exec(text))) {
+  while (!embedsOnly && (match=cssUrls.exec(text))) {
     const raw=match[1]||match[2]||match[3];
     const target=raw.split('#',1)[0];
     const start=match.index+match[0].indexOf(raw);
@@ -141,6 +165,7 @@ function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
   // HTML responsive images can mention several files in one srcset attribute.
   const srcsets=/\bsrcset\s*=\s*(["'])([^"'\r\n]+)\1/gi;
   while ((match=srcsets.exec(text))) {
+    if (embedsOnly && !mediaAttribute(match.index)) continue;
     const base=match.index+match[0].lastIndexOf(match[2]);
     const segments=match[2].split(',');
     let cursor=0;
@@ -154,8 +179,7 @@ function exclusiveReferences(app, note, text, {includeDocuments=false} = {}) {
       cursor+=segment.length+1;
     }
   }
-  const yaml = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)\r?\n(?:---|\.\.\.)[ \t]*(?=\r?\n|$)/.exec(text);
-  if (yaml) {
+  if (yaml && !embedsOnly) {
     const offset=yaml[0].indexOf(yaml[1]);
     const property=/^([ \t]*(?:cover|image|thumbnail|banner|poster|audio|attachment|file)[ \t]*:[ \t]*["']?)([^"'\s#\r\n]+)(?:["']?)[ \t]*$/gmi;
     while ((match=property.exec(yaml[1]))) {

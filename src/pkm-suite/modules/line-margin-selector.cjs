@@ -16501,7 +16501,8 @@ const editorExtension = [
         .setDisabled(!(file instanceof TFile) || file.extension.toLowerCase() !== 'md')
         .onClick(() => {
           if (file && lmsPluginApp && lmsFileForEditor(lmsPluginApp, this.view) === file) {
-            new LmsNoteTrashConfirmModal(lmsPluginApp, file, this.view).open();
+            if (!lmsPluginInstance?.suiteTrashNote?.(file.path))
+              new LmsNoteTrashConfirmModal(lmsPluginApp, file, this.view).open();
           }
         });
     });

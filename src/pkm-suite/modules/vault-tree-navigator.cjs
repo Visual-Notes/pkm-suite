@@ -5369,7 +5369,9 @@ class VaultTreeView extends ItemView {
       { title: uiText("ui.rename-2"), icon: 'pencil', run: () => new VaultTreeRenameModal(this.app, path).open() },
       { title: uiText("ui.move-to"), icon: 'folder-input', run: () => new VaultTreeMoveModal(this.app, this.plugin, path, this).open() },
       { separator: true },
-      { title: uiText("ui.delete-file"), icon: 'trash-2', run: () => new VaultTreeTrashModal(this.app, path).open() },
+      { title: uiText(isMarkdownFile(file)?"ui.delete-note-2":"ui.delete-file"), icon: 'trash-2', run: () => {
+        if (!isMarkdownFile(file) || !this.plugin.suiteTrashNote?.(path)) new VaultTreeTrashModal(this.app, path).open();
+      } },
     ]);
   }
 
