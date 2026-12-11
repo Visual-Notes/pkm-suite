@@ -1641,6 +1641,20 @@ function lmsWebCardData(view, lineNumber) {
   return {info, url, display:'card', title:lmsGridCaptionUnescape(link[1].replace(/\\([\[\]\\])/g,'$1')),
     description: descMatch ? lmsGridCaptionUnescape(descMatch[1].replace(/&#10;/g,'\n')) : '', image};
 }
+function lmsWebCardCanBecomeVideo(doc, card) {
+  // Only replace the entire callout when it contains just the card fields.
+  const {first, contentFirst, last} = card.info;
+  if (contentFirst !== first + 1) return false;
+  const body = n => doc.line(n).text.replace(/^\s*> ?/, '').trim();
+  const linkAndDetails = /^\[(?:\\.|[^\]\\\n])+\]\(<https?:\/\/[^>\n]+>\)(?: <span class="lms-web-description">[^<>]*<\/span>)?(?: <span class="lms-web-domain">[^<>]*<\/span>)?$/;
+  if (!linkAndDetails.test(body(contentFirst))) return false;
+  const rest = [];
+  for (let n = contentFirst + 1; n <= last; n++) {
+    const text = body(n);
+    if (text) rest.push(text);
+  }
+  return rest.length === 0 || (rest.length === 1 && rest[0] === card.image);
+}
 async function lmsWebMetadata(url) {
   // Explicit user click only. DOMParser does not execute remote scripts.
   const response = await requestUrl({url, headers:{'Accept':'text/html,application/xhtml+xml'}});
@@ -3482,7 +3496,7 @@ function lmsInspectNoteAttachments(app, noteFile) {
 }
 
 class LmsYoutubeEmbedModal extends Modal {
-  constructor(app, view, noteFile, mode, lineNumber, sourceSnapshot, sourceDoc, applyChange) {
+  constructor(app, view, noteFile, mode, lineNumber, sourceSnapshot, sourceDoc, applyChange, webLink = null) {
     super(app);
     this.view=view;
     this.noteFile=noteFile;
@@ -3491,7 +3505,9 @@ class LmsYoutubeEmbedModal extends Modal {
     this.sourceSnapshot=sourceSnapshot;
     this.sourceDoc=sourceDoc;
     this.applyChange=applyChange;
-    this.initial=mode==='insert' ? null : lmsYoutubeLineSource(sourceSnapshot);
+    this.webLink=webLink;
+    this.initial=webLink ? {...lmsYoutubeUrl(webLink.url), url:webLink.url}
+      : mode==='insert' ? null : lmsYoutubeLineSource(sourceSnapshot);
   }
   onOpen() {
     this.setTitle(this.mode==='edit' ? uiText("ui.editing-youtube-video") : uiText("ui.embedding-youtube-video"));
@@ -3522,7 +3538,7 @@ class LmsYoutubeEmbedModal extends Modal {
       const markdown=lmsYoutubeMarkdown(video.id,time);
       if (!markdown) {error.setText(uiText("ui.could-not-process-the-youtube-link"));return;}
       const doc=this.view?.state?.doc;
-      if (!doc || doc!==this.sourceDoc || this.view.destroyed ||
+      if (!doc || doc!==this.sourceDoc || this.view.destroyed || this.view.state.readOnly ||
           lmsFileForEditor(this.app,this.view)?.path!==this.noteFile.path) {
         error.setText(uiText("ui.the-note-changed-open-it-again"));return;
       }
@@ -3535,6 +3551,10 @@ class LmsYoutubeEmbedModal extends Modal {
         }
         if (this.lineNumber>0 && !block) {error.setText(uiText("ui.cannot-insert-here"));return;}
         change=lmsTableInsertAfterChange(this.view,block,markdown);
+      } else if (this.webLink) {
+        const from = doc.line(this.lineNumber).from;
+        const to = doc.line(this.webLink.last).to;
+        change = {from, to, insert:markdown};
       } else {
         const latest=lmsYoutubeLineSource(this.sourceSnapshot);
         if (!latest || latest.embedded!==(this.mode==='edit')) {
@@ -15695,10 +15715,11 @@ const editorExtension = [
       .some(block => block.kind === 'youtube' && block.first === linkLine);
     const eligibleLink = linkText === null ? null : embeddedYoutube
       ? lmsYoutubeWebCardData(linkText) : lmsWebInlineData(linkText);
-    const selectedWeb=selectedCalloutRanges.length===1
+    const webCard=selectedCalloutRanges.length===1
       ? lmsWebCardData(this.view,selectedCalloutRanges[0][0]) : null;
+    const selectedWeb = webCard && webCard.info.last === selectedCalloutRanges[0][1] ? webCard : null;
     // Keep YouTube as ONE unobtrusive context-menu entry. Existing native
-    // embeds can be edited, standalone video links can be converted, and
+    // embeds can be edited, standalone links and web cards can be converted, and
     // on ordinary blocks a new video is inserted BELOW the hovered block.
     const youtubeRange = selectedCalloutRanges.length === 1 &&
       selectedCalloutRanges[0][0] === selectedCalloutRanges[0][1]
@@ -15706,6 +15727,14 @@ const editorExtension = [
     const youtubeLine = youtubeRange && youtubeRange>=1 && youtubeRange<=webDoc.lines
       ? webDoc.line(youtubeRange).text : null;
     const youtubeSource = youtubeLine == null ? null : lmsYoutubeLineSource(youtubeLine);
+    const inlineWeb = !youtubeSource && youtubeLine !== null &&
+      !lmsTableIsFrontmatterLine(webDoc,youtubeRange) &&
+      markdownBlockRange(this.view,youtubeRange)?.kind !== 'codeblock'
+      ? lmsWebInlineData(youtubeLine) : null;
+    const webLink = selectedWeb || inlineWeb;
+    const convertibleWebLink = webLink && lmsYoutubeUrl(webLink.url) &&
+      (!selectedWeb || lmsWebCardCanBecomeVideo(webDoc,selectedWeb))
+      ? {url:webLink.url, last:selectedWeb?.info.last ?? youtubeRange} : null;
     const youtubeTargetBlock = !hasLmsSelection && calloutHoverTarget &&
       Number.isInteger(calloutHoverTarget.line)
       ? markdownBlockRange(this.view,calloutHoverTarget.line) : null;
@@ -15714,8 +15743,8 @@ const editorExtension = [
         !lmsTableIsFrontmatterLine(webDoc,youtubeTargetBlock.first) &&
         !isRequiredStructuralSeparatorLine(this.view,youtubeTargetBlock.first)));
     const youtubeFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
-    const youtubeMode=youtubeSource ? (youtubeSource.embedded?'edit':'convert') : 'insert';
-    if (youtubeFile && (youtubeSource || youtubeMayInsert)) {
+    const youtubeMode=youtubeSource?.embedded ? 'edit' : youtubeSource || convertibleWebLink ? 'convert' : 'insert';
+    if (youtubeFile && !this.view.state.readOnly && (youtubeSource || convertibleWebLink || youtubeMayInsert)) {
       if (!gridMenu) menu.addSeparator();
       menu.addItem(item=>item
         .setTitle(youtubeMode==='edit'?uiText("ui.editing-youtube-video-2"):
@@ -15725,11 +15754,11 @@ const editorExtension = [
           if (!menuSourceUnchanged() ||
               lmsFileForEditor(lmsPluginApp,this.view)?.path!==youtubeFile.path) return;
           const insertionAnchor=youtubeTargetBlock;
-          const at=youtubeMode==='insert' ? (insertionAnchor?.first||0) : youtubeRange;
+          const at=youtubeMode==='insert' ? (insertionAnchor?.first||0) : selectedWeb?.info.first ?? youtubeRange;
           const source=youtubeMode==='insert' ? '' : webDoc.line(at).text;
           const modal=new LmsYoutubeEmbedModal(lmsPluginApp,this.view,youtubeFile,
             youtubeMode,at,source,webDoc,
-            change=>this.lmsGalleryApply(change,'input.lms-youtube-embed'));
+            change=>this.lmsGalleryApply(change,'input.lms-youtube-embed'),convertibleWebLink);
           modal.insertAnchor=insertionAnchor && {
             first:insertionAnchor.first,last:insertionAnchor.last,kind:insertionAnchor.kind};
           modal.open();
@@ -15764,8 +15793,7 @@ const editorExtension = [
         });
       }));
     }
-    const editableWeb = selectedWeb && selectedCalloutRanges[0][1] === selectedWeb.info.last
-      ? selectedWeb : eligibleLink;
+    const editableWeb = selectedWeb || eligibleLink;
     if (editableWeb && webSourceFile && !this.view.state.readOnly &&
         (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock')) {
       const first=editableWeb.info?.first ?? linkLine;
