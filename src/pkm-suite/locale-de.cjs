@@ -93,7 +93,7 @@ module.exports = {
   "grammar.pluralSuffix.e": "e",
   "grammar.pluralSuffix.n": "n",
   "noteTrash.permanent": "Obsidian löscht die Auswahl endgültig.",
-  "noteTrash.toTrashSingle": "Die Notiz kommt in den Papierkorb.",
+  "noteTrash.toTrashSingle": "Die Notiz wird in den Papierkorb verschoben.",
   "noteTrash.toTrash": "Die ausgewählten Notizen kommen in den Papierkorb.",
   "noteTrash.oneAttachment": "Ein Anhang kommt mit.",
   "noteTrash.attachments": "{count} Anhänge kommen mit.",
