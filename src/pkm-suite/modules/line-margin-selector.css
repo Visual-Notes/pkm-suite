@@ -1732,9 +1732,8 @@ body.is-mobile .lms-overlay .lms-scroll-indicator {display:none;}
 
 .modal.lms-image-lightbox-modal[data-lightbox-size] .modal-header{display:none;}
 
-/* Nested viewers replace an already visible backdrop. Fading that layer
-   would briefly expose the undimmed app while the lower backdrop is hidden.
-   The window/image entrance and exit animations remain unchanged. */
+/* Keep the selected backdrop steady while a nested viewer opens and closes.
+   The viewer and image can still fade independently. */
 .modal-container.lms-image-lightbox-container.lms-image-lightbox-stacked>.modal-bg{
   animation:none;
   transition:none;

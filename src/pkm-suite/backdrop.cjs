@@ -18,16 +18,18 @@ class BackdropStack{
   this.restore();for(const token of this.owners)if(token.retired&&!portal(token.modal)?.isConnected){this.owners.delete(token);token.onDetached?.();}if(!this.owners.size){this.observer.disconnect();managers.delete(this.doc);return;}if(![...this.owners].some(t=>!t.passive))return;
   const win=this.doc.defaultView,portals=[...this.doc.querySelectorAll('.modal-container')].filter(p=>{const s=win.getComputedStyle(p);return p.isConnected&&!p.classList.contains('pkm-modal-pending')&&s.display!=='none'&&s.visibility!=='hidden'&&p.getClientRects().length;}).map((p,i)=>({p,i,z:Number.parseInt(win.getComputedStyle(p).zIndex)||0})).sort((a,b)=>a.z-b.z||a.i-b.i);
   const top=portals.at(-1)?.p;
-  // Ordinary child forms keep the parent's backdrop presentation. Image
-  // viewers register without inheritance and retain their own/fullscreen mode.
+  // A lightbox over a note leaves the dimming layer behind the note, even
+  // while the viewer fades out. Ordinary child forms inherit its appearance.
+  const behind=[...this.owners].find(t=>portal(t.modal)===top&&t.backdropBehind)?.backdropBehind;
+  const visibleBackdrop=portals.some(({p})=>p===behind)?behind:top;
   const parents=new Map([...this.owners].filter(t=>t.inheritFrom).map(t=>[portal(t.modal),t.inheritFrom]));
   let source=top;const seen=new Set();while(parents.has(source)&&!seen.has(source)){seen.add(source);source=parents.get(source);}
   if(source!==top&&portals.some(v=>v.p===source)){const bg=source.querySelector(':scope > .modal-bg'),target=top.querySelector(':scope > .modal-bg');if(bg&&target){const computed=win.getComputedStyle(bg);for(const key of ['background-color','background-image','opacity','backdrop-filter','-webkit-backdrop-filter','filter','box-shadow'])this.inherited.set(target,key,computed.getPropertyValue(key));settleBackdropOpacity(target);}}
   for(const {p}of portals){this.guarded.set(p,p.classList.contains('pkm-single-backdrop'));p.classList.add('pkm-single-backdrop');}
-  for(const {p}of portals)if(p!==top){const el=p.querySelector(':scope > .modal-bg');if(!el)continue;this.saved.set(p,{el,value:el.style.getPropertyValue('opacity'),priority:el.style.getPropertyPriority('opacity'),hadClass:p.classList.contains('pkm-backdrop-suspended')});p.classList.add('pkm-backdrop-suspended');el.style.setProperty('opacity','0','important');settleBackdropOpacity(el);}
+  for(const {p}of portals)if(p!==visibleBackdrop){const el=p.querySelector(':scope > .modal-bg');if(!el)continue;this.saved.set(p,{el,value:el.style.getPropertyValue('opacity'),priority:el.style.getPropertyPriority('opacity'),hadClass:p.classList.contains('pkm-backdrop-suspended')});p.classList.add('pkm-backdrop-suspended');el.style.setProperty('opacity','0','important');settleBackdropOpacity(el);}
  }
 }
-function observeBackdrop(modal,{inheritFrom=null,onDetached=null,passive=false}={}){const doc=ownerDocument(modal);let m=managers.get(doc);if(!m){m=new BackdropStack(doc);managers.set(doc,m);}const token={modal,inheritFrom,onDetached,passive};m.owners.add(token);m.refresh();let active=true;return{disposeWhenDetached(){if(!active)return;token.retired=true;m.refresh();},dispose(){if(!active)return;active=false;m.restore();m.owners.delete(token);if(m.owners.size)m.refresh();else{m.observer.disconnect();managers.delete(doc);}}};}
+function observeBackdrop(modal,{inheritFrom=null,backdropBehind=null,onDetached=null,passive=false}={}){const doc=ownerDocument(modal);let m=managers.get(doc);if(!m){m=new BackdropStack(doc);managers.set(doc,m);}const token={modal,inheritFrom,backdropBehind,onDetached,passive};m.owners.add(token);m.refresh();let active=true;return{disposeWhenDetached(){if(!active)return;token.retired=true;m.refresh();},dispose(){if(!active)return;active=false;m.restore();m.owners.delete(token);if(m.owners.size)m.refresh();else{m.observer.disconnect();managers.delete(doc);}}};}
 function withBackdropChange(modal,change){const doc=ownerDocument(modal),m=managers.get(doc);m?.restore();try{return change();}finally{managers.get(doc)?.refresh();}}
 class StyleLease{
  constructor(){this.entries=new Map();}

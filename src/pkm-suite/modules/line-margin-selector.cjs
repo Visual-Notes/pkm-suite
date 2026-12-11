@@ -4189,7 +4189,7 @@ class LmsNoteImageLightbox extends Modal {
   }
   applyViewOptions(){
     if(!this.isOpen||this.isClosing)return;
-    this.backdropControl ||= observeBackdrop(this);
+    this.backdropControl ||= observeBackdrop(this, {backdropBehind:this.noteModalPortal});
     this.containerEl.classList.add('pkm-single-backdrop');
     return withBackdropChange(this,()=>{
     this.options=normalizeLightbox(this.plugin?.settings?.lightbox);
@@ -4199,8 +4199,8 @@ class LmsNoteImageLightbox extends Modal {
     const backdrop=this.containerEl.querySelector(':scope > .modal-bg');
     const full=this.options.mode==='window',shared=typeof this.plugin?.suiteNoteBackdrop==='function'?normalizeNoteBackdrop(this.plugin.suiteNoteBackdrop()):null,custom=(shared?shared.enabled:this.options.customBackground)&&!full;
     this.modalEl.dataset.lightboxBackground=custom?'custom':'theme';
-    // The window is always solid. Only the area BEHIND a framed window dims;
-    // a full-window viewer has no backdrop at all, including its parent modal.
+    // The window is always solid. A full-window viewer needs no backdrop of
+    // its own. A note modal keeps its own dimming layer in both viewer modes.
     this.setPresentationStyle(backdrop,'background-color',custom?(shared?noteBackdropColor(shared):lightboxBackground(this.options)):null);
     this.setPresentationStyle(backdrop,'opacity',full?'0':custom?'1':null);
     this.setPresentationStyle(backdrop,'backdrop-filter',full||custom?'none':null);
@@ -4225,9 +4225,15 @@ class LmsNoteImageLightbox extends Modal {
     // Keep the previous view and its backdrop intact until the first picture
     // is decoded and its final window dimensions can be applied together.
     this.containerEl.classList.add('pkm-modal-pending');
-    // Hand off an existing backdrop atomically when the first image is ready.
-    const nested=[...this.modalEl.ownerDocument.querySelectorAll('.modal-container')].some(p=>p!==this.containerEl&&p.getClientRects().length&&this.ownerWindow.getComputedStyle(p).visibility!=='hidden'&&p.querySelector(':scope > .modal-bg'));
-    this.containerEl.classList.toggle('lms-image-lightbox-stacked',nested);
+    const previousPortal = [...this.modalEl.ownerDocument.querySelectorAll('.modal-container')]
+      .findLast(portal => portal !== this.containerEl && portal.getClientRects().length &&
+        this.ownerWindow.getComputedStyle(portal).visibility !== 'hidden' &&
+        portal.querySelector(':scope > .modal-bg'));
+    const noteBackdrop = previousPortal?.matches('.ovn-note-modal-container')
+      ? previousPortal.querySelector(':scope > .modal-bg') : null;
+    this.noteModalPortal = noteBackdrop && this.ownerWindow.getComputedStyle(noteBackdrop).visibility === 'visible'
+      ? previousPortal : null;
+    this.containerEl.classList.toggle('lms-image-lightbox-stacked',Boolean(previousPortal));
     this.modalEl.addClass('lms-image-lightbox-modal');
     this.contentEl.addClass('lms-image-lightbox');
     this.contentEl.empty();
