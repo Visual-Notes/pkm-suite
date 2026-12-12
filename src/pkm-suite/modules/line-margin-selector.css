@@ -844,7 +844,9 @@
   transition: color 350ms ease-in-out, transform 350ms ease-in-out;
 }
 .modal.lms-image-lightbox-modal :is(.lms-image-lightbox-prev,.lms-image-lightbox-next,.lms-lightbox-close) > svg > path {
-  stroke: #666666;
+  stroke: #999999;
+  stroke-width: 3.2px;
+  vector-effect: non-scaling-stroke;
 }
 /* 0.19.135: During pointer navigation, only the JS-controlled active half
  * receives hover styling. A lingering :focus-visible state on the opposite

@@ -4333,7 +4333,6 @@ class LmsNoteImageLightbox extends Modal {
       path.setAttribute('d', direction === 'close' ? 'M4 4 L20 20 M20 4 L4 20' : direction === 'left' ? 'M16.5 3.5 L7.5 12 L16.5 20.5' : 'M7.5 3.5 L16.5 12 L7.5 20.5');
       path.setAttribute('fill', 'none');
       path.setAttribute('stroke', 'currentColor');
-      path.setAttribute('stroke-width', '1.2');
       path.setAttribute('stroke-linecap', 'round');
       path.setAttribute('stroke-linejoin', 'round');
       svg.appendChild(path);
