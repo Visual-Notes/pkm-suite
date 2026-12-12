@@ -33,7 +33,7 @@
 /* Use one close target for Suite desktop dialogs and window toolbars. */
 body:not(.is-mobile) .modal.pkm-suite-modal {
   --pkm-dialog-close-size: 56px;
-  --pkm-dialog-close-glyph: 36px;
+  --pkm-dialog-close-glyph: 48px;
   --pkm-window-toolbar-gap: 24px;
   --pkm-window-toolbar-edge: 12px;
   --pkm-window-button-size: 42px;
@@ -44,10 +44,16 @@ body:not(.is-mobile) .modal.pkm-suite-modal :is(.pkm-dialog-close,.ovn-note-wind
   min-width: var(--pkm-dialog-close-size);
   min-height: var(--pkm-dialog-close-size);
   font-size: var(--pkm-dialog-close-glyph);
+  color: #999999;
 }
 body:not(.is-mobile) .modal.pkm-suite-modal :is(.pkm-dialog-close,.ovn-note-window-close,.tk-window-close) svg {
   width: var(--pkm-dialog-close-glyph);
   height: var(--pkm-dialog-close-glyph);
+}
+body:not(.is-mobile) .modal.pkm-suite-modal :is(.pkm-dialog-close,.ovn-note-window-close,.tk-window-close) svg :is(path,line) {
+  stroke: #999999;
+  stroke-width: 3.2px;
+  vector-effect: non-scaling-stroke;
 }
 body:not(.is-mobile) .modal.pkm-dialog-layout .pkm-dialog-header {
   padding-inline-end: calc(var(--pkm-dialog-close-size) + 28px);
