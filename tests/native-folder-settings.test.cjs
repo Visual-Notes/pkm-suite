@@ -111,10 +111,31 @@ test('Folder settings reuse protection and move the restore folder field', { ski
     await childResult.locator('.vtn-folder-protection-badge[data-mode="block"]').waitFor();
     assert.equal(await childResult.locator('.vtn-folder-protection-badge svg').count(),1);
     await childResult.click({button:'right'});
-    const menu = page.locator('.vtn-context-menu');
+    const menu = page.locator('.vtn-context-menu:not(.vtn-context-submenu)');
+    const submenu = page.locator('.vtn-context-submenu');
     const protect = menu.getByRole('menuitem',{name:'Ordner schützen'});
+    await protect.hover();
+    await submenu.waitFor();
+    assert(await menu.isVisible());
+    assert.equal(await submenu.getByRole('menuitem',{name:'Zurück'}).count(), 0);
+    const mainBox = await menu.boundingBox();
+    const subBox = await submenu.boundingBox();
+    assert(subBox.x >= mainBox.x + mainBox.width - 1 ||
+      subBox.x + subBox.width <= mainBox.x + 1);
+    await submenu.getByRole('menuitemcheckbox',{name:'Vor Löschen warnen'}).hover();
+    assert.equal(await protect.getAttribute('aria-expanded'), 'true');
+    await page.mouse.move(1,1);
+    await submenu.waitFor({state:'hidden'});
+
+    await protect.hover();
+    await menu.getByRole('menuitem').first().hover();
+    await submenu.waitFor({state:'hidden'});
     await protect.press('ArrowRight');
-    await menu.getByRole('menuitem',{name:'Ordnerschutz aufheben'}).click();
+    await submenu.getByRole('menuitemcheckbox',{name:'Vor Löschen warnen'}).press('ArrowLeft');
+    await submenu.waitFor({state:'hidden'});
+    assert.equal(await protect.evaluate(el => el === el.ownerDocument.activeElement), true);
+    await protect.press('ArrowRight');
+    await submenu.getByRole('menuitem',{name:'Ordnerschutz aufheben'}).click();
     await page.waitForFunction(path => !app.plugins.plugins['pkm-suite'].folderProtection.modeFor(path), child);
     await childResult.locator('.vtn-folder-protection-badge[data-mode="warn"]').waitFor();
     await search.press('Escape');

@@ -12,6 +12,8 @@ function menuBounds(popup) {
   const { width, height } = popup.getBoundingClientRect();
   const gap = 8;
   return {
+    left: left + gap,
+    right: right - gap,
     bottom: bottom - gap,
     width,
     height,

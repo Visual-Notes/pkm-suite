@@ -930,20 +930,42 @@ function validateFolderName(name) {
 // Visual Navigator-style DOM menu: avoids macOS' compact native popup and
 // keeps the large labels/icons without changing menus in other plugins.
 // Mounted at document.body so the sidebar's clipped scroll container cannot
-// crop the menu. No mouseleave timeout and no tooltip attributes.
+// crop the menu or its flyout.
 function vtnContextMenu(doc, trigger, point, actions) {
   const popup = node('div', 'vtn-context-menu');
   popup.setAttribute('role', 'menu');
-  const enabled = [];
-  const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
+  const win = doc.defaultView;
+  const mobile = doc.body.classList.contains('is-mobile');
+  let enabled = [];
+  let flyout = null;
+  let closeTimer;
   let closed = false;
   let onClose = () => {};
+  const cancelFlyoutClose = () => {
+    win.clearTimeout(closeTimer);
+    closeTimer = undefined;
+  };
+  const closeFlyout = (restoreFocus = false) => {
+    cancelFlyoutClose();
+    if (!flyout) return;
+    const {parent, element} = flyout;
+    flyout = null;
+    parent.setAttribute('aria-expanded', 'false');
+    element.remove();
+    if (restoreFocus) parent.focus({preventScroll:true});
+  };
+  const scheduleFlyoutClose = event => {
+    if (!flyout || event.pointerType !== 'mouse') return;
+    cancelFlyoutClose();
+    closeTimer = win.setTimeout(() => closeFlyout(flyout?.element.contains(doc.activeElement)), 180);
+  };
   const dismiss = (restoreFocus = false) => {
     if (closed) return;
     closed = true;
     doc.removeEventListener('pointerdown', onOutside, true);
     doc.removeEventListener('keydown', onKeyDown, true);
-    mobileWindow?.removeEventListener('resize', onResize);
+    win.removeEventListener('resize', onResize);
+    closeFlyout();
     popup.remove();
     if (restoreFocus && trigger.isConnected) trigger.focus({ preventScroll: true });
     onClose();
@@ -955,14 +977,14 @@ function vtnContextMenu(doc, trigger, point, actions) {
     const y = yPreferred + bounds.height <= bounds.bottom ? yPreferred : point.y - bounds.height - 4;
     bounds.place(point.x, y);
   };
-  const render = (items, focusAction) => {
-    popup.replaceChildren();
-    enabled.length = 0;
+  const render = (menu, items) => {
+    menu.replaceChildren();
+    const entries = [];
     for (const action of items) {
       if (action.separator) {
         const separator = node('div', 'vtn-context-separator');
         separator.setAttribute('role', 'separator');
-        popup.appendChild(separator);
+        menu.appendChild(separator);
         continue;
       }
       const item = node('button', 'vtn-context-item');
@@ -979,6 +1001,7 @@ function vtnContextMenu(doc, trigger, point, actions) {
       item.appendChild(node('span', 'vtn-context-label', action.title));
       if (action.submenu) {
         item.setAttribute('aria-haspopup', 'menu');
+        item.setAttribute('aria-expanded', 'false');
         const arrow = node('span', 'vtn-context-icon');
         arrow.setAttribute('aria-hidden', 'true');
         setIcon(arrow, 'chevron-right');
@@ -990,59 +1013,101 @@ function vtnContextMenu(doc, trigger, point, actions) {
         setIcon(check, 'check');
         item.append(check);
       }
+      if (!mobile && menu === popup) item.addEventListener('pointerenter', event => {
+        if (event.pointerType !== 'mouse') return;
+        if (action.submenu && !action.disabled) openFlyout(item, action);
+        else closeFlyout(flyout?.element.contains(doc.activeElement));
+      });
       item.addEventListener('click', (event) => {
         event.preventDefault(); event.stopPropagation();
         if (action.disabled) return;
         if (action.submenu) {
+          if (!mobile) {
+            openFlyout(item, action, true);
+            return;
+          }
           parentAction = action;
           popup.setAttribute('aria-label', action.title);
-          render([{title:uiText("calendar.back"), icon:'chevron-left', back:true}, ...action.submenu]);
+          renderMain([{title:uiText("calendar.back"), icon:'chevron-left', back:true}, ...action.submenu]);
         } else if (action.back) back();
         else {
-          dismiss(Boolean(parentAction));
+          dismiss(Boolean(parentAction || flyout));
           action.run();
         }
       });
-      popup.appendChild(item);
-      if (!action.disabled) enabled.push({item, action});
+      menu.appendChild(item);
+      if (!action.disabled) entries.push({item, action});
     }
+    return entries;
+  };
+  const renderMain = (items, focusAction) => {
+    enabled = render(popup, items);
     place();
     (enabled.find(entry => entry.action === focusAction) || enabled[0])?.item.focus({preventScroll:true});
+  };
+  const openFlyout = (parent, action, focus = false) => {
+    cancelFlyoutClose();
+    if (flyout?.parent !== parent) {
+      closeFlyout();
+      const element = node('div', 'vtn-context-menu vtn-context-submenu');
+      element.setAttribute('role', 'menu');
+      element.setAttribute('aria-label', action.title);
+      const entries = render(element, action.submenu);
+      doc.body.appendChild(element);
+      const bounds = menuBounds(element);
+      const parentMenu = popup.getBoundingClientRect();
+      const roomRight = bounds.right - parentMenu.right;
+      const roomLeft = parentMenu.left - bounds.left;
+      const placeRight = bounds.width <= roomRight || (bounds.width > roomLeft && roomRight >= roomLeft);
+      bounds.place(placeRight ? parentMenu.right : parentMenu.left - bounds.width, parent.getBoundingClientRect().top);
+      element.addEventListener('pointerenter', cancelFlyoutClose);
+      element.addEventListener('pointerleave', scheduleFlyoutClose);
+      parent.setAttribute('aria-expanded', 'true');
+      flyout = {parent, element, entries};
+    }
+    if (focus) flyout.entries[0]?.item.focus({preventScroll:true});
   };
   const back = () => {
     const action = parentAction;
     parentAction = null;
     popup.removeAttribute('aria-label');
-    render(actions, action);
+    renderMain(actions, action);
   };
   const onResize = () => dismiss();
   const onOutside = (event) => {
-    if (popup.contains(event.target) || trigger.contains(event.target)) return;
+    if (popup.contains(event.target) || flyout?.element.contains(event.target) || trigger.contains(event.target)) return;
     dismiss();
   };
   const onKeyDown = (event) => {
-    const index = enabled.findIndex(entry => entry.item === doc.activeElement);
+    const inFlyout = flyout?.element.contains(doc.activeElement);
+    const entries = inFlyout ? flyout.entries : enabled;
+    const index = entries.findIndex(entry => entry.item === doc.activeElement);
     if (event.key === 'Escape') {
       event.preventDefault(); event.stopPropagation();
-      if (parentAction) back();
+      if (flyout) closeFlyout(true);
+      else if (parentAction) back();
       else dismiss(true);
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && enabled.length) {
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && entries.length) {
       event.preventDefault();
       const direction = event.key === 'ArrowDown' ? 1 : -1;
-      enabled[(index + direction + enabled.length) % enabled.length].item.focus();
-    } else if (event.key === 'ArrowRight' && enabled[index]?.action.submenu) {
+      const next = index < 0 ? (direction > 0 ? 0 : entries.length - 1) : (index + direction + entries.length) % entries.length;
+      if (!inFlyout) closeFlyout();
+      entries[next].item.focus();
+    } else if (event.key === 'ArrowRight' && entries[index]?.action.submenu) {
       event.preventDefault();
-      enabled[index].item.click();
-    } else if (event.key === 'ArrowLeft' && parentAction) {
+      entries[index].item.click();
+    } else if (event.key === 'ArrowLeft' && (flyout || parentAction)) {
       event.preventDefault();
-      back();
+      if (flyout) closeFlyout(true);
+      else back();
     } else if (event.key === 'Tab') dismiss();
   };
+  if (!mobile) popup.addEventListener('pointerleave', scheduleFlyoutClose);
   doc.body.appendChild(popup);
   doc.addEventListener('pointerdown', onOutside, true);
   doc.addEventListener('keydown', onKeyDown, true);
-  mobileWindow?.addEventListener('resize', onResize);
-  render(actions);
+  win.addEventListener('resize', onResize);
+  renderMain(actions);
   return { close: dismiss, setOnClose(fn) { onClose = fn; } };
 }
 

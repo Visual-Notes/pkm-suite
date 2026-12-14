@@ -447,8 +447,13 @@ body:not(.is-mobile) .workspace-split.mod-left-split:not(.is-sidedock-collapsed)
   cursor: pointer;
 }
 .vtn-context-menu .vtn-context-item:hover,
+.vtn-context-menu .vtn-context-item[aria-expanded="true"],
 .vtn-context-menu .vtn-context-item:focus-visible {
   background: var(--background-modifier-hover);
+}
+.vtn-context-submenu {
+  max-height: calc(100dvh - 16px);
+  overflow: auto;
 }
 .vtn-context-menu .vtn-context-item:focus-visible {
   outline: 2px solid var(--interactive-accent);
