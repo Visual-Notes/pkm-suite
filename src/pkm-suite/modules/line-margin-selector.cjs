@@ -10872,6 +10872,9 @@ function lmsCurrentBlockTypeLabel(doc, formattingLines) {
 
 function selectionLineRanges(view, snapshotRanges = null) {
   const doc = view.state.doc;
+  // An obsolete snapshot must never select unrelated text or reach lineAt().
+  if (snapshotRanges?.some(([from, to]) =>
+    !Number.isInteger(from) || !Number.isInteger(to) || from < 0 || from > to || to > doc.length)) return [];
   const ranges = [];
   const sourceRanges = snapshotRanges?.length ? snapshotRanges.map(r => ({ from: r[0], to: r[1] })) : view.state.selection.ranges;
 
@@ -18434,6 +18437,7 @@ const editorExtension = [
       this.shiftPending = null;
       if (this.shiftDrag) this.stopAutoScroll();
       this.shiftDrag = null;
+      if (!this.marginSelectionActive) this.lmsSelectionSnapshot = null;
     }
     // Reconcile the snapshot BEFORE any visual update uses its character
     // offsets. CM6 already maps native selections; LMS virtual ranges need

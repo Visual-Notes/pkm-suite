@@ -1459,6 +1459,8 @@ html.lms-compact-blank-lines-enabled .markdown-preview-view {
   color: var(--text-normal); font-weight: 500; align-items: center;
 }
 .callout[data-callout="lms-file"] > .callout-title .callout-title-inner {
+  font-size: calc(var(--font-text-size, 1em) - 2px);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 .callout[data-callout="lms-file"] > .callout-content {
