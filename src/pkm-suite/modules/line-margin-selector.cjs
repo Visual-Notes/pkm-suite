@@ -4845,7 +4845,7 @@ function lmsExternalFileDropOwner(app,info,editor) {
       (info?.file && info.file!==note) || cm.state.readOnly) return null;
   return {cm,note};
 }
-async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
+async function lmsImportLocalFiles(app,cm,note,files,offset,{asFileBlock=false}={}) {
   const notePath=note.path, originalDoc=cm.state.doc;
   if (lmsUnsupportedFileDropLocks.has(notePath))
     throw new Error(uiText("ui.a-file-import-is-already-running-for"));
@@ -4858,7 +4858,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
   lmsUnsupportedFileDropLocks.add(notePath);
   const created=[];
   let committed=false;
-  const originalSourceValid=()=>cm.state.doc===originalDoc &&
+  const originalSourceValid=()=>!cm.destroyed && cm.state.doc===originalDoc &&
     lmsFileForEditor(app,cm)===note &&
     app.vault.getAbstractFileByPath(notePath)===note && !cm.state.readOnly;
   try {
@@ -4867,7 +4867,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
       const filename=lmsSafeDroppedName(f.name);
       if (!filename) throw new Error(uiText("ui.invalid-file-name"));
       const bytes=await f.arrayBuffer();
-      if (!(bytes instanceof ArrayBuffer) || bytes.byteLength === 0)
+      if (!(bytes instanceof ArrayBuffer) || (!asFileBlock && bytes.byteLength === 0))
         throw new Error(uiText("ui.file-is-empty-or-unreadable", [filename]));
       if (!originalSourceValid()) throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
       const path=await app.fileManager.getAvailablePathForAttachment(filename,notePath);
@@ -4879,6 +4879,10 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
       if (!originalSourceValid()) throw new Error(uiText("ui.the-note-was-changed-during-the-import"));
       const saved=await app.vault.createBinary(path,bytes);
       created.push({file:saved,path});
+      if (asFileBlock) {
+        markdown.push(lmsFileCardMarkdown({target:path,filePath:path}));
+        continue;
+      }
       const extension=filename.match(/\.([^.]+)$/)?.[1]?.toLowerCase() || '';
       const imageEmbed='!'+app.fileManager.generateMarkdownLink(saved,notePath);
       // Preserve existing multi-file handling. For a SINGLE image, also
@@ -4918,7 +4922,7 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
     }
     cm.dispatch({changes:{from:change.from,to:change.to,insert:change.insert},
       selection:{anchor},
-      scrollIntoView:false,userEvent:'input.lms-file-drop'});
+      scrollIntoView:false,userEvent:asFileBlock?'input.lms-file-insert':'input.lms-file-drop'});
     committed=true;
     return files.length;
   } catch(error) {
@@ -4944,6 +4948,49 @@ async function lmsImportDroppedFileCards(app,cm,note,files,offset) {
     lmsUnsupportedFileDropLocks.delete(notePath);
   }
 }
+function lmsAddFileBlockInsertItem(menu, app, view, line, {section, separator=false}={}) {
+  if (!view?.state || view.state.readOnly) return;
+  const note = lmsFileForEditor(app,view);
+  if (!(note instanceof TFile) || note.extension !== 'md') return;
+  const doc = view.state.doc;
+  if (doc.length && !Number.isInteger(line)) return;
+  const block = doc.length ? markdownBlockRange(view,line) : null;
+  const anchor = block?.callout || block;
+  if (!lmsCanInsertAfterBlock(view,anchor)) return;
+  if (block?.kind === 'codeblock' && (block.first === block.last ||
+      !isClosingFence(doc.line(block.last).text,fenceInfo(doc.line(block.first).text)))) return;
+  const beforeLine = block && block.kind !== 'empty' ? anchor.last + 1 : block?.first ?? 1;
+  if (!lmsExternalBlockInsertChange(doc,beforeLine,'test')) return;
+
+  if (separator) menu.addSeparator();
+  menu.addItem(item => {
+    item.setTitle(uiText('editor.insertFileBlock')).setIcon('file-plus');
+    if (section) item.setSection(section);
+    item.onClick(() => {
+      const sourceIsCurrent = () => !view.destroyed && view.state.doc === doc &&
+        !view.state.readOnly && lmsFileForEditor(app,view) === note;
+      if (!sourceIsCurrent()) return;
+      const ownerDocument = view.dom.ownerDocument;
+      const input = ownerDocument.createElement('input');
+      input.type = 'file';
+      input.hidden = true;
+      input.addEventListener('cancel', () => input.remove(), {once:true});
+      input.addEventListener('change', () => {
+        const file = input.files?.[0];
+        input.remove();
+        if (!file) return;
+        if (!sourceIsCurrent()) {
+          new Notice(uiText("ui.the-note-was-changed-during-the-import"));
+          return;
+        }
+        void lmsImportLocalFiles(app,view,note,[file],{beforeLine},{asFileBlock:true}).catch(error =>
+          new Notice(uiText("ui.could-not-insert-the-file-as-a", {0:error.message}),8000));
+      }, {once:true});
+      ownerDocument.body.appendChild(input);
+      input.click();
+    });
+  });
+}
 function lmsHandleExternalFileDrop(app,event,editor,info) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   const files=lmsExternalDropBatch(event.dataTransfer);
@@ -4964,7 +5011,7 @@ function lmsHandleExternalFileDrop(app,event,editor,info) {
     new Notice(uiText("ui.a-file-import-is-already-running-for"));
     return;
   }
-  void lmsImportDroppedFileCards(app,cm,note,files,pos).catch(error=>{
+  void lmsImportLocalFiles(app,cm,note,files,pos).catch(error=>{
     console.warn('[LMS] Externer Dateidrop fehlgeschlagen:',error);
     new Notice(uiText("ui.could-not-insert-the-file-as-a", {0: (error.message)}),8000);
   });
@@ -13118,7 +13165,7 @@ const editorExtension = [
     if(lmsUnsupportedFileDropLocks.has(note.path)) {
       new Notice(uiText("ui.a-file-import-is-already-running-for")); return;
     }
-    void lmsImportDroppedFileCards(lmsPluginApp,this.view,note,files,
+    void lmsImportLocalFiles(lmsPluginApp,this.view,note,files,
       {beforeLine:preview.beforeLine}).catch(error=>{
         console.warn('[LMS] Externer Dateidrop fehlgeschlagen:',error);
         new Notice(uiText("ui.could-not-insert-file", {0: (error.message)}),8000);
@@ -15804,6 +15851,10 @@ const editorExtension = [
       (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock');
     const hasWeblinkActions = canShowYoutube || canInsertWeblink || canEditWeblink;
     if (hasWeblinkActions) menu.addSeparator();
+
+    lmsAddFileBlockInsertItem(menu,lmsPluginApp,this.view,
+      selectedCalloutRanges.at(-1)?.[1] ?? calloutHoverTarget?.line,
+      {separator:!hasWeblinkActions});
     if (canShowYoutube) {
       menu.addItem(item=>item
         .setTitle(youtubeMode==='edit'?uiText("ui.editing-youtube-video-2"):
@@ -20233,7 +20284,13 @@ class LineMarginSelector extends Plugin {
     });
     lmsPluginApp = this.app;
     this.registerEditorExtension([lmsListParagraphKeymap, lmsListParagraphAlignment, ...editorExtension, lmsVtnWeblinkLiveExtension]);
-    this.registerEvent(this.app.workspace.on('editor-menu', lmsAddEditorListMenu));
+    this.registerEvent(this.app.workspace.on('editor-menu', (menu,editor) => {
+      lmsAddEditorListMenu(menu,editor);
+      const view = editor?.cm;
+      if (!view) return;
+      const line = view.state.doc.lineAt(view.state.selection.main.to).number;
+      lmsAddFileBlockInsertItem(menu,this.app,view,line,{section:'pkm-file-block'});
+    }));
     this.registerEvent(this.app.workspace.on('editor-drop', (event,editor,info)=>
       lmsHandleExternalFileDrop(this.app,event,editor,info)));
     this.registerDomEvent(window,'pointerdown',lmsRenderedCalloutOrRuleClickGuard,true);

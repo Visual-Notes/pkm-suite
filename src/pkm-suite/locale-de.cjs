@@ -111,6 +111,7 @@ module.exports = {
   "editor.emptyCalloutPrompt": "Hier klicken und schreiben …",
   "editor.indentListParagraphs": "Listenabsätze einrücken",
   "editor.insertListParagraph": "Absatz im Listenpunkt einfügen",
+  "editor.insertFileBlock": "Dateiblock einfügen …",
   "editor.formatAsBulletList": "Als Aufzählung formatieren",
   "editor.formatAsNumberedList": "Als nummerierte Liste formatieren",
   "editor.formatAsTaskList": "Als Aufgabenliste formatieren",

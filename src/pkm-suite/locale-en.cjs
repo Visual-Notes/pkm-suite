@@ -111,6 +111,7 @@ module.exports = {
   "editor.emptyCalloutPrompt": "Click here to start writing …",
   "editor.indentListParagraphs": "Indent list paragraphs",
   "editor.insertListParagraph": "Insert paragraph in list item",
+  "editor.insertFileBlock": "Insert file block …",
   "editor.formatAsBulletList": "Format as bullet list",
   "editor.formatAsNumberedList": "Format as numbered list",
   "editor.formatAsTaskList": "Format as task list",
