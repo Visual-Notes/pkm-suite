@@ -5285,18 +5285,18 @@ class LmsCalloutEditBullet extends WidgetType {
 
 const lmsCalloutEditBullet = Decoration.replace({widget:new LmsCalloutEditBullet()});
 
-function lmsCalloutEditingDecorations(state) {
-  if (!lmsLivePreviewState(state)) return Decoration.none;
-  const {doc} = state;
-  const selectedLine = doc.lineAt(state.selection.main.head);
-  if (!/^ {0,3}>/.test(selectedLine.text)) return Decoration.none;
+function lmsEditableCalloutAt(state, line) {
+  if (!/^ {0,3}>/.test(line.text)) return null;
   const view = {state};
-  const info = calloutLineInfo(view, selectedLine.number);
-  if (!info || info.type.startsWith('LMS-') || info.first === info.last) return Decoration.none;
+  const info = calloutLineInfo(view, line.number);
+  if (!info || info.type.startsWith('LMS-') || info.first === info.last) return null;
   const block = markdownBlockRange(view, info.first);
-  if (block?.kind !== 'callout' || block.callout?.first !== info.first) return Decoration.none;
+  if (block?.kind !== 'callout' || block.callout?.first !== info.first) return null;
+  return /^ {0,3}>/.test(state.doc.line(info.first).text) ? info : null;
+}
+
+function lmsCalloutEditingRanges(doc, info) {
   const first = doc.line(info.first);
-  if (!/^ {0,3}>/.test(first.text)) return Decoration.none;
   const name = info.type.toLowerCase();
   const type = lmsCalloutTypes.find(([primary,, ...aliases]) => primary === name || aliases.includes(name));
   const colorRole = {abstract:'summary', failure:'fail', danger:'error'}[type?.[0]] ?? type?.[0] ?? 'note';
@@ -5332,17 +5332,44 @@ function lmsCalloutEditingDecorations(state) {
       ranges.push(lmsCalloutEditBullet.range(markerFrom,markerFrom + 1));
     }
   }
-  return Decoration.set(ranges,true);
+  return ranges;
+}
+
+const lmsNoCalloutEditing = {starts:[], decorations:Decoration.none};
+
+function lmsCalloutEditingState(state, previous = lmsNoCalloutEditing, changes) {
+  if (!lmsLivePreviewState(state)) return lmsNoCalloutEditing;
+  const {doc} = state;
+  const selected = lmsEditableCalloutAt(state, doc.lineAt(state.selection.main.head));
+  const callouts = new Map();
+  if (selected) callouts.set(doc.line(selected.first).from, selected);
+
+  // Obsidian can leave the old source lines in place until mouseup, even
+  // after the selection has left the callout. Keep their formatting until
+  // the native preview takes over. Keep at most two recently edited callouts.
+  for (const start of previous.starts) {
+    if (callouts.size === 2) break;
+    const position = changes ? changes.mapPos(start, 1) : start;
+    const line = doc.lineAt(position);
+    if (line.from !== position || callouts.has(position)) continue;
+    const info = lmsEditableCalloutAt(state, line);
+    if (info?.first === line.number) callouts.set(position, info);
+  }
+  const starts = [...callouts.keys()];
+  if (!changes && starts.length === previous.starts.length &&
+      starts.every((start, index) => start === previous.starts[index])) return previous;
+  const ranges = [...callouts.values()].flatMap(info => lmsCalloutEditingRanges(doc, info));
+  return {starts, decorations:Decoration.set(ranges,true)};
 }
 
 const lmsCalloutEditingField = StateField.define({
-  create: lmsCalloutEditingDecorations,
+  create: state => lmsCalloutEditingState(state),
   update(value,tr) {
     return tr.docChanged || !tr.startState.selection.eq(tr.state.selection) ||
       lmsLivePreviewState(tr.startState) !== lmsLivePreviewState(tr.state)
-      ? lmsCalloutEditingDecorations(tr.state) : value;
+      ? lmsCalloutEditingState(tr.state, value, tr.docChanged ? tr.changes : undefined) : value;
   },
-  provide: field => EditorView.decorations.from(field),
+  provide: field => EditorView.decorations.from(field, value => value.decorations),
 });
 
 // Reading postprocessor and the existing Live Preview render pass share this
