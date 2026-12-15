@@ -523,6 +523,14 @@
   height: 32px;
 }
 
+.callout[data-callout]:not([data-callout^="lms-"], .is-collapsed) {
+  padding-block-end: 1.8em;
+}
+
+.callout[data-callout]:not([data-callout^="lms-"]) > .callout-content {
+  padding-inline: min(2em, 8%) min(1.2em, 6%);
+}
+
 .markdown-source-view.is-live-preview
   .callout[data-callout]:not([data-callout^="lms-"]) > .callout-content {
   cursor: text;
@@ -537,7 +545,7 @@
   box-sizing: border-box;
   background: color-mix(in srgb, var(--lms-callout-edit-color) 10%, var(--background-primary));
   border-inline: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
-  padding-inline: 12px !important;
+  padding-inline: min(3.2em, 16%) min(1.8em, 8%) !important;
   text-indent: 0 !important;
 }
 .markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-line::before {
@@ -547,13 +555,14 @@
   border-block-start: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
   border-start-start-radius: var(--radius-m, 8px);
   border-start-end-radius: var(--radius-m, 8px);
-  padding-block: 10px 4px;
+  padding-block: 10px 12px;
+  padding-inline: 12px !important;
 }
 .markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-end {
   border-block-end: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
   border-end-start-radius: var(--radius-m, 8px);
   border-end-end-radius: var(--radius-m, 8px);
-  padding-block-end: 10px;
+  padding-block-end: 1.8em;
 }
 .lms-callout-edit-icon {
   display: inline-flex;
@@ -572,6 +581,7 @@
   min-height: 34px;
   box-sizing: border-box;
   margin-top: 8px;
+  margin-inline: min(2em, 8%) min(1.2em, 6%);
   padding: 7px 10px;
   border: 1px dashed var(--background-modifier-border);
   border-radius: var(--radius-s, 4px);
