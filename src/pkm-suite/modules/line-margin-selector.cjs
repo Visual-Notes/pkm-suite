@@ -15535,7 +15535,7 @@ const editorExtension = [
     menu.setUseNativeMenu(false);
     const sectionOrder = [
       'insert.list', 'insert.quote', 'insert.callout', 'insert.table',
-      'insert.code', 'insert.rule', 'insert.weblink', 'insert.youtube', 'insert.file',
+      'insert.code', 'insert.rule', 'insert.weblink', 'insert.youtube', 'insert.file', 'insert.grid',
       'quick.format', 'quick.above', 'quick.below', 'clipboard', 'context', 'more', 'delete'
     ];
     const sectionItems = new Map(sectionOrder.map(section => [section, []]));
@@ -15945,7 +15945,7 @@ const editorExtension = [
       gridMenuRanges[0][1] === selectedGrid.info.last ? selectedGrid : null;
     const appendTargets = lmsGridAppendTargets(this.view, gridMenuRanges);
     const gridMenu = createGrid || appendTargets.length || completeGrid
-      ? lmsCreateSubmenu(uiText("ui.image-grids"), 'layout-grid') : null;
+      ? lmsCreateSubmenu(uiText("ui.image-grids"), 'layout-grid', null, 'insert.grid') : null;
     if (gridMenu && createGrid) gridMenu.addItem(item => item.setTitle(uiText("ui.create-image-grid"))
       .setIcon('layout-grid')
       .setDisabled(!createGrid)

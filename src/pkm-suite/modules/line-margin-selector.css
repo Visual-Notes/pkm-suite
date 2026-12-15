@@ -337,11 +337,15 @@
   display: none !important;
 }
 
-/* An empty heading needs a DOM caret position after its hidden prefix. */
+/* End-align the hidden prefix in a zero-width box so the DOM caret keeps
+ * the heading's line height and sits at its text start. */
 .markdown-source-view.is-live-preview .cm-line.HyperMD-header > .cm-formatting-header:last-child {
-  display: inline !important;
-  font-size: 0;
-  color: transparent;
+  display: inline-flex !important;
+  inline-size: 0;
+  justify-content: unsafe end;
+  white-space: pre;
+  color: transparent !important;
+  caret-color: var(--caret-color, var(--text-normal));
 }
 
 /* Bei aktiver LMS-Auswahl werden nur die bereits gerenderten Heading-Marker
