@@ -9,7 +9,7 @@ const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColo
 const {normalizeLightbox,changeLightbox,lightboxGeometry,lightboxBackground,lightboxInk}=require('../lightbox.cjs');
 const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, setIcon, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField } = require("obsidian");
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
-const { ViewPlugin, EditorView, Decoration, keymap } = require("@codemirror/view");
+const { ViewPlugin, EditorView, Decoration, WidgetType, keymap } = require("@codemirror/view");
 const { EditorSelection, EditorState, ChangeSet, Transaction, StateField, Prec } = require("@codemirror/state");
 const { ensureSyntaxTree } = require('@codemirror/language');
 
@@ -5253,6 +5253,97 @@ const lmsCalloutTypes = [
   ['warning','alert-triangle','caution','attention'], ['failure','x','fail','missing'],
   ['danger','zap','error'], ['bug','bug'], ['example','list'], ['quote','quote','cite']
 ];
+
+class LmsCalloutEditIcon extends WidgetType {
+  constructor(icon, label) {
+    super();
+    this.icon = icon;
+    this.label = label;
+  }
+  eq(other) {
+    return this.icon === other.icon && this.label === other.label;
+  }
+  toDOM(view) {
+    const element = view.dom.ownerDocument.createElement('span');
+    element.className = 'lms-callout-edit-icon';
+    element.setAttribute('role', 'img');
+    element.setAttribute('aria-label', this.label);
+    setIcon(element, this.icon);
+    return element;
+  }
+}
+
+class LmsCalloutEditBullet extends WidgetType {
+  toDOM(view) {
+    const element = view.dom.ownerDocument.createElement('span');
+    element.className = 'lms-callout-edit-bullet';
+    element.setAttribute('aria-hidden', 'true');
+    element.textContent = '•';
+    return element;
+  }
+}
+
+const lmsCalloutEditBullet = Decoration.replace({widget:new LmsCalloutEditBullet()});
+
+function lmsCalloutEditingDecorations(state) {
+  if (!lmsLivePreviewState(state)) return Decoration.none;
+  const {doc} = state;
+  const selectedLine = doc.lineAt(state.selection.main.head);
+  if (!/^ {0,3}>/.test(selectedLine.text)) return Decoration.none;
+  const view = {state};
+  const info = calloutLineInfo(view, selectedLine.number);
+  if (!info || info.type.startsWith('LMS-') || info.first === info.last) return Decoration.none;
+  const block = markdownBlockRange(view, info.first);
+  if (block?.kind !== 'callout' || block.callout?.first !== info.first) return Decoration.none;
+  const first = doc.line(info.first);
+  if (!/^ {0,3}>/.test(first.text)) return Decoration.none;
+  const name = info.type.toLowerCase();
+  const type = lmsCalloutTypes.find(([primary,, ...aliases]) => primary === name || aliases.includes(name));
+  const colorRole = {abstract:'summary', failure:'fail', danger:'error'}[type?.[0]] ?? type?.[0] ?? 'note';
+  const color = name === 'important' ? 'important' : colorRole;
+  const title = Decoration.replace({
+    widget:new LmsCalloutEditIcon(type?.[1] ?? 'pencil', info.title || name),
+  });
+  const ranges = [title.range(first.from,first.to)];
+  const quoteMarker = Decoration.replace({});
+  let fence = null;
+  for (let n = info.first; n <= info.last; n++) {
+    const line = doc.line(n);
+    const role = n === info.first ? 'lms-callout-edit-header' : n === info.last ? 'lms-callout-edit-end' : '';
+    ranges.push(Decoration.line({attributes:{
+      class:`lms-callout-edit-line ${role}`,
+      style:`--lms-callout-edit-tone: var(--callout-${color}, var(--callout-note, 8, 109, 221));`,
+    }}).range(line.from));
+    if (n === info.first) continue;
+    const prefix = /^[ \t]*>[ \t]?/.exec(line.text)?.[0];
+    if (!prefix) continue;
+    const contentFrom = line.from + prefix.length;
+    ranges.push(quoteMarker.range(line.from,contentFrom));
+    const text = line.text.slice(prefix.length);
+    if (fence) {
+      if (isClosingFence(text,fence)) fence = null;
+      continue;
+    }
+    fence = fenceInfo(text);
+    if (fence) continue;
+    const bullet = /^([ \t]*)[-+*](?=[ \t])/.exec(text);
+    if (bullet) {
+      const markerFrom = contentFrom + bullet[1].length;
+      ranges.push(lmsCalloutEditBullet.range(markerFrom,markerFrom + 1));
+    }
+  }
+  return Decoration.set(ranges,true);
+}
+
+const lmsCalloutEditingField = StateField.define({
+  create: lmsCalloutEditingDecorations,
+  update(value,tr) {
+    return tr.docChanged || !tr.startState.selection.eq(tr.state.selection) ||
+      lmsLivePreviewState(tr.startState) !== lmsLivePreviewState(tr.state)
+      ? lmsCalloutEditingDecorations(tr.state) : value;
+  },
+  provide: field => EditorView.decorations.from(field),
+});
 
 // Reading postprocessor and the existing Live Preview render pass share this
 // idempotent annotation. Arbitrary Markdown/CSS never becomes a style value.
@@ -11528,6 +11619,7 @@ const editorExtension = [
   Prec.highest(EditorState.transactionFilter.of(lmsProtectListSeparators)),
   lmsListSeparatorAtomicRanges,
   lmsInlineWeblinkMetadata,
+  lmsCalloutEditingField,
   EditorState.transactionFilter.of(lmsNormalizeHeadingBold),
   lmsRequiredOuterSeparatorField,
   // Erlaubt mehrere voneinander getrennte Auswahlbereiche. Das ist die

@@ -418,6 +418,11 @@
   padding-block-end: 8px !important;
 }
 
+.markdown-source-view.is-live-preview
+  .cm-line:is(.HyperMD-codeblock-begin,.HyperMD-codeblock-end) .cm-formatting-code-block {
+  visibility: hidden;
+}
+
 /* Fallback auf Obsidian-Hintergrundklassen, falls das Theme auf
  * .HyperMD-codeblock-bg explizit eine eigene Hintergrundfarbe setzt. */
 .markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock-bg {
@@ -523,6 +528,40 @@
   cursor: text;
   --p-spacing: 0.8em;
 }
+
+/* Keep the active Callout in the main editor so editing shares its history. */
+.markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-line {
+  --pkm-callout-rgb-color: rgb(var(--lms-callout-edit-tone));
+  --pkm-callout-theme-color: var(--lms-callout-edit-tone);
+  --lms-callout-edit-color: rgb(from color-mix(in srgb, var(--pkm-callout-rgb-color), var(--pkm-callout-theme-color)) r g b / 1);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--lms-callout-edit-color) 10%, var(--background-primary));
+  border-inline: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
+  padding-inline: 12px !important;
+  text-indent: 0 !important;
+}
+.markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-line::before {
+  content: none;
+}
+.markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-header {
+  border-block-start: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
+  border-start-start-radius: var(--radius-m, 8px);
+  border-start-end-radius: var(--radius-m, 8px);
+  padding-block: 10px 4px;
+}
+.markdown-source-view.is-live-preview.mod-cm6 .cm-content .cm-line.lms-callout-edit-end {
+  border-block-end: 1px solid color-mix(in srgb, var(--lms-callout-edit-color) 30%, transparent);
+  border-end-start-radius: var(--radius-m, 8px);
+  border-end-end-radius: var(--radius-m, 8px);
+  padding-block-end: 10px;
+}
+.lms-callout-edit-icon {
+  display: inline-flex;
+  vertical-align: middle;
+  color: var(--lms-callout-edit-color);
+}
+.lms-callout-edit-icon > svg { width: 32px; height: 32px; }
+.lms-callout-edit-bullet { color: var(--list-marker-color, var(--text-muted)); }
 
 /* Rendered empty ordinary callout: interactive CSS-only invitation. It does
  * not create a Markdown row or alter Obsidian's widget DOM. LMS inserts one
