@@ -12235,8 +12235,58 @@ const editorExtension = [
     return true;
   }
 
+  handleBlankCalloutLine(event, insertLine) {
+    const state = this.view.state;
+    const {doc, selection} = state;
+    if (this.marginSelectionActive || state.readOnly || event.isComposing ||
+        event.defaultPrevented || !event.cancelable ||
+        selection.ranges.length !== 1 || !selection.main.empty) return false;
+    const line = doc.lineAt(selection.main.head);
+    if (!/^ {0,3}>[ \t]*$/.test(line.text)) return false;
+    const callout = lmsEditableCalloutAt(state, line);
+    if (!callout) return false;
+
+    event.preventDefault();
+    event.stopPropagation();
+    if (insertLine) {
+      // Obsidian treats Enter on an empty quote as leaving the quote.
+      // Insert another quoted row so the callout remains contiguous.
+      const insert = '\n' + (/\s$/.test(line.text) ? line.text : line.text + ' ');
+      this.dispatchSelection({
+        changes: {from:line.to, insert},
+        selection: {anchor:line.to + insert.length},
+        scrollIntoView: true,
+        userEvent: 'input.insert-empty-callout-line'
+      });
+    } else if (line.number > callout.contentFirst) {
+      const end = doc.line(line.number - 1).to;
+      this.dispatchSelection({
+        changes: {from:end, to:line.to},
+        selection: {anchor:end},
+        scrollIntoView: true,
+        userEvent: 'delete.backward'
+      });
+    } else if (line.number < callout.contentLast) {
+      const next = doc.line(line.number + 1);
+      if (!parseLmsCalloutMarker(next.text)) {
+        const prefix = /^[ \t]*>[ \t]?/.exec(next.text)?.[0] ?? '';
+        this.dispatchSelection({
+          changes: {from:line.from, to:next.from},
+          selection: {anchor:line.from + prefix.length},
+          scrollIntoView: true,
+          userEvent: 'delete.backward'
+        });
+      }
+    }
+    // Keep an editable row when the only alternative is the callout title.
+    return true;
+  }
+
   onBeforeInput(event) {
     if (!this.isLivePreview()) return;
+    const insertLine = event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak';
+    if ((insertLine || event.inputType === 'deleteContentBackward') &&
+        this.handleBlankCalloutLine(event, insertLine)) return;
     if (event.inputType === 'deleteContentBackward' && this.handleHeadingBackspace(event)) return;
     if(!this.marginSelectionActive && /^delete.*Backward$/.test(String(event.inputType || '')) &&
         lmsBackspaceOnRequiredSeparator(this.view)) {
@@ -12253,7 +12303,7 @@ const editorExtension = [
       return;
     }
     if (!this.onProtectedCalloutSeparator()) return;
-    if (event.cancelable && !event.isComposing && (event.inputType === "insertText" && typeof event.data === "string" || event.inputType === "insertParagraph" || event.inputType === "insertLineBreak") && this.continueAfterImageGrid(event.data ?? "")) {
+    if (event.cancelable && !event.isComposing && (event.inputType === "insertText" && typeof event.data === "string" || insertLine) && this.continueAfterImageGrid(event.data ?? "")) {
       event.preventDefault();
       event.stopPropagation();
       return;
@@ -12359,6 +12409,9 @@ const editorExtension = [
         (ownLeaf && ownLeaf.contains(keyTarget))))
     );
     if (!inThisEditor && !selectionKeyboardTarget) return;
+    if ((event.key === 'Enter' || event.key === 'Backspace') &&
+        !event.metaKey && !event.ctrlKey && !event.altKey &&
+        this.handleBlankCalloutLine(event, event.key === 'Enter')) return;
     if (event.key === 'Backspace' && !event.metaKey && !event.ctrlKey && !event.altKey &&
         this.handleHeadingBackspace(event)) return;
     if(event.key==='Backspace' && !this.marginSelectionActive &&
