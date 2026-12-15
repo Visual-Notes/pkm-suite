@@ -1,4 +1,5 @@
 'use strict';
+const {OVERVIEW_ICON}=require('../overview-icon.cjs');
 const { weblinkNoteMarkdown } = require('../weblink-markdown.cjs');
 const {protectionFor}=require('../folder-protection.cjs');
 const { menuBounds } = require('../menu-bounds.cjs');
@@ -4282,7 +4283,7 @@ class VaultTreeView extends ItemView {
 
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return uiText("tab.vault-tree-navigator"); }
-  getIcon() { return 'folder-tree'; }
+  getIcon() { return OVERVIEW_ICON; }
 
   async onOpen() {
     this.disposed = false;
@@ -6106,7 +6107,7 @@ module.exports = class VaultTreeNavigatorPlugin extends Plugin {
     this.trashOrderQueue = Promise.resolve();
 
     this.registerView(VIEW_TYPE, (leaf) => new VaultTreeView(leaf, this));
-    const ribbonIcon = this.addRibbonIcon('folder-tree', uiText("ui.open-overview"), () => { void this.activateView(true); });
+    const ribbonIcon = this.addRibbonIcon(OVERVIEW_ICON, uiText("ui.open-overview"), () => { void this.activateView(true); });
     if (ribbonIcon) {
       // addRibbonIcon's standard aria-label triggers an immediate Obsidian
       // tooltip. Keep the icon accessible without adding a hover popup.

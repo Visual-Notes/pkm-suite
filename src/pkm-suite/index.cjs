@@ -14,6 +14,7 @@ const {ensureStarterBase}=require('./starter-base.cjs');
 const sharedDefaults=require('./shared-defaults.cjs');
 const sharedDefaultsUi=require('./shared-defaults-ui.cjs');
 const {DesktopLayout}=require('./desktop-layout.cjs');
+const {OVERVIEW_ICON,OVERVIEW_ICON_SVG}=require('./overview-icon.cjs');
 const {FolderProtection}=require('./folder-protection.cjs');
 const dialogBackdrop=require('./dialog-backdrop.cjs');
 const {Plugin,PluginSettingTab,Setting,Modal,Notice}=obsidian;
@@ -176,6 +177,8 @@ class SuiteSettings extends PluginSettingTab{
 }
 class PkmSuitePlugin extends Plugin{
  async onload(){
+  obsidian.addIcon(OVERVIEW_ICON,OVERVIEW_ICON_SVG);
+  this.register(()=>obsidian.removeIcon(OVERVIEW_ICON));
   this.locale=selectLocale(obsidian.getLanguage?.());
   this.t=(key,values)=>translate(this.locale,key,values);
   this.pendingCalendar=Promise.resolve();
@@ -292,7 +295,7 @@ class PkmSuitePlugin extends Plugin{
 
  registerSyncPausedViews(){
   const suite=this;
-  for(const [type,title,icon]of [['visual-navigator-view',this.t('tab.visual-navigator'),'layers'],['vault-tree-navigator-view',this.t('tab.vault-tree-navigator'),'folder-tree']]){
+  for(const [type,title,icon]of [['visual-navigator-view',this.t('tab.visual-navigator'),'layers'],['vault-tree-navigator-view',this.t('tab.vault-tree-navigator'),OVERVIEW_ICON]]){
    class SyncPausedView extends obsidian.ItemView{
     constructor(leaf){super(leaf);this.pkmSyncPaused=true;this.savedState={};}
     getViewType(){return type;}getDisplayText(){return title;}getIcon(){return icon;}
