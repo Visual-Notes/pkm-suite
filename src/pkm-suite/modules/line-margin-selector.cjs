@@ -5480,6 +5480,101 @@ function lmsCalloutClickIsInteractiveTarget(target, contentDOM) {
   return Boolean(editable && editable !== contentDOM);
 }
 
+function lmsRenderedCalloutCaret(view, el, info, targetLine, x, y) {
+  const owner = el.ownerDocument;
+  const caret = owner.caretRangeFromPoint?.(x, y);
+  const node = caret?.startContainer;
+  const paragraph = (node?.nodeType === 1 ? node : node?.parentElement)?.closest('p');
+  if (!paragraph || paragraph.parentElement?.parentElement !== el ||
+      !paragraph.parentElement.classList.contains('callout-content')) return null;
+  const rect = paragraph.getBoundingClientRect();
+  if (y < rect.top || y >= rect.bottom) return null;
+
+  const normalize = text => text.replace(/\s+/g, ' ');
+  const visible = normalize(paragraph.textContent).trim();
+  if (!visible) return null;
+  const prefix = owner.createRange();
+  prefix.selectNodeContents(paragraph);
+  prefix.setEnd(node, caret.startOffset);
+  const offset = Math.min(normalize(prefix.toString()).trimStart().length, visible.length);
+
+  const {doc} = view.state;
+  if (info.first === info.last) return null;
+  const from = doc.line(info.contentFirst).from;
+  const to = doc.line(info.last).to;
+  const tree = ensureSyntaxTree(view.state, to, 20);
+  if (!tree) return null;
+  const positions = [];
+  let source = '';
+  let next = from;
+  const entityDecoder = owner.createElement('textarea');
+  const append = (start, end, decodeEntities = false) => {
+    const text = doc.sliceString(start, end);
+    for (const match of text.matchAll(/\s+|&(?:#[0-9]+|#x[0-9a-f]+|[a-z][a-z0-9]*);|[^&\s]|&/gi)) {
+      const position = start + match.index;
+      const value = match[0];
+      let rendered = value;
+      if (decodeEntities && value.startsWith('&') && value.endsWith(';')) {
+        entityDecoder.innerHTML = value;
+        rendered = entityDecoder.value;
+      }
+      if (!/\S/.test(rendered)) {
+        if (source && !source.endsWith(' ')) {
+          source += ' ';
+          positions.push({from:position,to:position + value.length});
+        }
+      } else {
+        source += rendered;
+        for (let i = 0; i < rendered.length; i++) {
+          const literal = rendered === value;
+          positions.push({
+            from:position + (literal ? i : 0),
+            to:position + (literal ? i + 1 : value.length)
+          });
+        }
+      }
+    }
+  };
+  // Use Obsidian's tokens to skip markup and link destinations, then verify
+  // the rendered paragraph against the resulting source text before mapping.
+  tree.iterate({
+    from, to,
+    enter(ref) {
+      if (ref.node.firstChild || ref.to <= next) return;
+      const start = Math.max(ref.from, next);
+      const end = Math.min(ref.to, to);
+      if (end <= start) return;
+      append(next, start);
+      const tags = ref.name.split('_');
+      if (!tags.includes('formatting') && !tags.includes('formatting-link') &&
+          !(tags.includes('url') && tags.includes('string')) &&
+          !tags.includes('link-has-alias') && !tags.includes('link-alias-pipe')) {
+        append(start, end, !tags.includes('inline-code'));
+      }
+      next = end;
+    }
+  });
+  append(next, to);
+
+  const matches = [];
+  for (let at = source.indexOf(visible); at >= 0; at = source.indexOf(visible, at + 1)) {
+    const end = at + visible.length;
+    const firstLine = doc.lineAt(positions[at].from);
+    const lastLine = doc.lineAt(positions[end - 1].to - 1);
+    // A rendered paragraph has its own source lines. Reject a matching
+    // substring found in the middle of unrelated visible text on a line.
+    if (at && positions[at - 1].from >= firstLine.from) continue;
+    const after = source[end] === ' ' ? end + 1 : end;
+    if (after < positions.length && positions[after].from < lastLine.to) continue;
+    const anchor = offset === visible.length ? lastLine.to
+      : !offset || visible[offset - 1] === ' ' ? positions[at + offset].from
+      : positions[at + offset - 1].to;
+    matches.push({line:firstLine.number, anchor});
+  }
+  const match = matches.length === 1 ? matches[0] : matches.find(match => match.line === targetLine);
+  return match?.anchor ?? null;
+}
+
 function lmsCalloutContinueSpec(view, markerLineNumber) {
   const info = calloutLineInfo(view, markerLineNumber);
   if (!info || info.first !== markerLineNumber ||
@@ -12648,7 +12743,7 @@ const editorExtension = [
     this.clearMarginSelection();
   }
 
-  editOrdinaryCallout(info, targetLine = info.contentFirst) {
+  editOrdinaryCallout(info, targetLine = info.contentFirst, anchor = null) {
     if (!this.isLivePreview() || this.view.state.readOnly) return;
     const doc = this.view.state.doc;
     const line = doc.line(Math.min(info.last, Math.max(info.contentFirst, targetLine)));
@@ -12658,7 +12753,8 @@ const editorExtension = [
     this.clearMarginSelection();
     this.dispatchSelection({
       ...(empty ? {changes:{from:line.to,insert}} : {}),
-      selection:{anchor:empty ? line.to + 3 : line.from + (/^[ \t]*>[ \t]?/.exec(line.text)?.[0].length ?? 0)},
+      selection:{anchor:empty ? line.to + 3
+        : anchor ?? line.from + (/^[ \t]*>[ \t]?/.exec(line.text)?.[0].length ?? 0)},
       scrollIntoView:true,
       userEvent:empty ? 'input.lms-empty-callout-edit' : 'select'
     });
@@ -12681,9 +12777,11 @@ const editorExtension = [
         if (pair) {
           const hit = calloutChildLineAtY(this.view,event.clientY);
           const targetLine = typeof hit === 'number' ? hit : hit?.line;
+          const anchor = lmsRenderedCalloutCaret(this.view, el, pair.info, targetLine,
+            event.clientX, event.clientY);
           event.preventDefault();
           event.stopImmediatePropagation();
-          this.calloutClick = {el,info:pair.info,targetLine,doc:this.view.state.doc};
+          this.calloutClick = {el,info:pair.info,targetLine,anchor,doc:this.view.state.doc};
           return;
         }
       }
@@ -12697,7 +12795,7 @@ const editorExtension = [
         pending.doc !== this.view.state.doc) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.editOrdinaryCallout(pending.info,pending.targetLine);
+    this.editOrdinaryCallout(pending.info,pending.targetLine,pending.anchor);
   }
 
   onDocumentMouseDown(event) {
