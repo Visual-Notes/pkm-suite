@@ -10931,6 +10931,22 @@ function lmsBlockTypeFormattingLines(view, lineRanges) {
   return targets.size ? [...targets].sort((a, b) => a - b) : null;
 }
 
+function lmsBlankTextFormatLine(view, lineNumber) {
+  const {doc, readOnly} = view.state;
+  if (readOnly || !Number.isInteger(lineNumber) || lineNumber < 1 || lineNumber > doc.lines) return null;
+  const line = doc.line(lineNumber);
+  if (line.text.trim()) return null;
+  if (doc.lines === 1) return line;
+  const block = markdownBlockRange(view,lineNumber);
+  if (block?.kind !== 'empty' || block.callout) return null;
+  if (lineNumber > 1 && lineNumber < doc.lines &&
+      LMS_TABLE_FORMAT_RE.test(doc.line(lineNumber - 1).text.trim())) {
+    const table = lmsTableAtLine(doc,lineNumber + 1);
+    if (table?.first === lineNumber + 1) return null;
+  }
+  return line;
+}
+
 // Place an empty native quote at an ordinary blank source line. Never use a
 // required separator (PDF/Callout/quote/table) or a YAML property as a target.
 function lmsNativeEmptyQuoteInsertion(view, lineNumber) {
@@ -15630,6 +15646,12 @@ const editorExtension = [
       ? lmsListGroupAtLine(this.view,calloutHoverTarget?.line) : null;
     const blockTypeFormattingLines = lmsBlockTypeFormattingLines(this.view, selectedCalloutRanges);
     const canChangeBlockType = Boolean(blockTypeFormattingLines);
+    const blankTargetLine = calloutHoverTarget?.kind === 'inline' ? null :
+      calloutHoverTarget?.line ?? (menuDocument.length === 0 ? 1 : null);
+    const onlyTargetBlankSelected = selectedRanges.length === 1 &&
+      selectedRanges[0][0] === blankTargetLine && selectedRanges[0][1] === blankTargetLine;
+    const blankTextLine = !hasLmsSelection || onlyTargetBlankSelected
+      ? lmsBlankTextFormatLine(this.view,blankTargetLine) : null;
     const currentBlockTypeLabel = canChangeBlockType
       ? lmsCurrentBlockTypeLabel(menuDocument, blockTypeFormattingLines) : null;
 
@@ -15680,7 +15702,25 @@ const editorExtension = [
     const canChangeListType = canChangeBlockType && blockTypeFormattingLines.every(n =>
       !markdownBlockRange(this.view, n)?.callout);
     const applyBlockStyle = (style) => {
-      if (!menuSourceUnchanged()) return;
+      if (!menuSourceUnchanged() || this.view.state.readOnly) return;
+      if (blankTextLine) {
+        const {number,from,to,text} = blankTextLine;
+        // Keep a blank next to either neighbouring block so new text is
+        // its own paragraph, even when the clicked row was the only gap.
+        const before = number > 1 && menuDocument.line(number - 1).text.trim() ? '\n' : '';
+        const after = number < menuDocument.lines && menuDocument.line(number + 1).text.trim() ? '\n' : '';
+        const prefix = style ? '#'.repeat(style) + ' ' : '';
+        const insert = before + prefix + after;
+        this.clearMarginSelection();
+        this.dispatchSelection({
+          changes: insert === text ? undefined : {from,to,insert},
+          selection: {anchor:from + before.length + prefix.length},
+          scrollIntoView: true,
+          userEvent: 'input.start-text-block'
+        });
+        this.view.focus();
+        return;
+      }
       const changes = lmsBlockStyleChanges(this.view, selectedCalloutRanges, style);
       if (!changes?.length) return;
       this.dispatchSelection({
@@ -15696,43 +15736,17 @@ const editorExtension = [
 
     const quoteToCreate = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,false);
     const quoteToUnwrap = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,true);
-    const blockTypeMenu = canChangeBlockType || quoteToCreate || quoteToUnwrap
+    const blockTypeMenu = canChangeBlockType || blankTextLine || quoteToCreate || quoteToUnwrap
       ? lmsCreateSubmenu(uiText('editor.textFormat'), 'pilcrow',
           quoteToUnwrap ? uiText('editor.quote') : currentBlockTypeLabel, 'quick.format') : null;
-    if (canChangeBlockType) blockTypeMenu.addItem(item => {
-      item
-        .setTitle(uiText("ui.paragraph"))
-        .setIcon("pilcrow")
-        .onClick(() => applyBlockStyle(0));
-    });
-
-    if (canChangeBlockType) blockTypeMenu.addItem(item => {
-      item
-        .setTitle("H1")
-        .setIcon("heading-1")
-        .onClick(() => applyBlockStyle(1));
-    });
-
-    if (canChangeBlockType) blockTypeMenu.addItem(item => {
-      item
-        .setTitle("H2")
-        .setIcon("heading-2")
-        .onClick(() => applyBlockStyle(2));
-    });
-
-    if (canChangeBlockType) blockTypeMenu.addItem(item => {
-      item
-        .setTitle("H3")
-        .setIcon("heading-3")
-        .onClick(() => applyBlockStyle(3));
-    });
-
-    if (canChangeBlockType) blockTypeMenu.addItem(item => {
-      item
-        .setTitle("H4")
-        .setIcon("heading-4")
-        .onClick(() => applyBlockStyle(4));
-    });
+    if (canChangeBlockType || blankTextLine) {
+      blockTypeMenu.addItem(item => item.setTitle(uiText("ui.paragraph"))
+        .setIcon('pilcrow').onClick(() => applyBlockStyle(0)));
+      for (let level = 1; level <= 4; level++) {
+        blockTypeMenu.addItem(item => item.setTitle('H' + level)
+          .setIcon('heading-' + level).onClick(() => applyBlockStyle(level)));
+      }
+    }
 
     // Lists are separate Blocktyp choices so they work on one selected
     // paragraph or on complete multi-block LMS selections. Existing simple

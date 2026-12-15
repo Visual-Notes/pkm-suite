@@ -337,6 +337,13 @@
   display: none !important;
 }
 
+/* An empty heading needs a DOM caret position after its hidden prefix. */
+.markdown-source-view.is-live-preview .cm-line.HyperMD-header > .cm-formatting-header:last-child {
+  display: inline !important;
+  font-size: 0;
+  color: transparent;
+}
+
 /* Bei aktiver LMS-Auswahl werden nur die bereits gerenderten Heading-Marker
  * (#, ##, ...) aus dem Layout entfernt. Der Markdown-Text im Dokument
  * bleibt unverändert. */
