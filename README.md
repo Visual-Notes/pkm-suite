@@ -1,12 +1,20 @@
 # PKM Suite
 
-Organize your Markdown notes with a vault overview, collections, and a shared category catalog. Browse files in **Overview**, group notes in **Collections**, and assign categories and subcategories directly from the note editor. The suite also includes Markdown block editing tools and an optional calendar.
+With PKM Suite, you can organize, search, and edit your notes directly in Obsidian. Use collections, categories, and filters to query your notes much like you would a database. Preview the results as note cards, then open and edit a note in a modal window.
 
-The Community edition runs on desktop and mobile with Obsidian 1.15.1 or later. The interface follows Obsidian's language and offers English and German. Notes remain ordinary Markdown files.
+The editor lets you work with paragraphs, headings, lists, and other elements as individual blocks. PKM Suite also includes image galleries with a lightbox and a built-in calendar. Your notes stay in standard Markdown files.
+
+The Community edition runs on desktop and mobile with Obsidian 1.15.1 or later. The interface follows Obsidian's language and offers English and German.
+
+## Compatibility with other plugins and CSS snippets
+
+PKM Suite is designed for an Obsidian setup with few additional plugins. It requires no extra community plugins or CSS snippets, and you can adjust its appearance and behavior in the plugin settings.
+
+Plugins and CSS snippets that change the same editor features or views can interfere with PKM Suite. If you run into display or editing issues, temporarily disable plugins and snippets with overlapping features, then re-enable them one at a time to identify the conflict.
 
 ## Installation and first steps
 
-Once PKM Suite is listed, open **Settings → Community plugins → Browse**, search for **PKM Suite**, then choose **Install** and **Enable**. Open **Overview** to browse your vault or **Collections** to create a collection. In a note, use **Assign categories** to open the shared category editor. You can manage the standard note template and optional calendar in **PKM Suite** settings. Obsidian handles installation and updates for the Community edition.
+Open **Settings → Community plugins → Browse**, search for **PKM Suite**, then choose **Install** and **Enable**. Open **Overview** to browse your vault or **Collections** to create a collection. In a note, use **Assign categories** to open the shared category editor. You can manage the standard note template and optional calendar in **PKM Suite** settings. Obsidian handles installation and updates for the Community edition.
 
 ## Network and local file actions
 
