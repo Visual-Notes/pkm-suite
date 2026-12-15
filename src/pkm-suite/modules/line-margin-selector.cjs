@@ -4948,7 +4948,9 @@ async function lmsImportLocalFiles(app,cm,note,files,offset,{asFileBlock=false}=
     lmsUnsupportedFileDropLocks.delete(notePath);
   }
 }
-function lmsAddFileBlockInsertItem(menu, app, view, line, {section, separator=false}={}) {
+function lmsAddFileBlockInsertItem(menu, app, view, line, {
+  section, separator=false, title=uiText('editor.insertFileBlock')
+}={}) {
   if (!view?.state || view.state.readOnly) return;
   const note = lmsFileForEditor(app,view);
   if (!(note instanceof TFile) || note.extension !== 'md') return;
@@ -4964,7 +4966,7 @@ function lmsAddFileBlockInsertItem(menu, app, view, line, {section, separator=fa
 
   if (separator) menu.addSeparator();
   menu.addItem(item => {
-    item.setTitle(uiText('editor.insertFileBlock')).setIcon('file-plus');
+    item.setTitle(title).setIcon('file-plus');
     if (section) item.setSection(section);
     item.onClick(() => {
       const sourceIsCurrent = () => !view.destroyed && view.state.doc === doc &&
@@ -10945,6 +10947,18 @@ function lmsNativeEmptyQuoteInsertion(view, lineNumber) {
   return {from:line.from,to:line.to,insert:'> '+(needsSeparator?'\n':''),cursor:line.from+2};
 }
 
+function lmsNativeQuoteInsertion(view, lineNumber, block) {
+  if (view.state.readOnly) return null;
+  const emptyRow = lmsNativeEmptyQuoteInsertion(view,lineNumber);
+  if (emptyRow || !block) return emptyRow;
+  const {doc} = view.state;
+  if (block.kind === 'codeblock' && (block.first === block.last ||
+      !isClosingFence(doc.line(block.last).text,fenceInfo(doc.line(block.first).text)))) return null;
+  const change = lmsTableInsertAfterChange(view,block,'> ');
+  if (!change) return null;
+  return {...change, cursor:change.from + change.insert.indexOf('> ') + 2};
+}
+
 // Plan a native Markdown blockquote without introducing a custom Callout.
 // No operation is offered for clipped quotes, Callouts, lists, embeds,
 // fences, tables or protected frontmatter. The return is atomic; `>` and
@@ -15503,14 +15517,22 @@ const editorExtension = [
     // OS-Menü würde sich nicht durch Obsidian-CSS anpassen lassen.
     const menu = new Menu();
     menu.setUseNativeMenu(false);
+    const sectionOrder = [
+      'insert.list', 'insert.quote', 'insert.callout', 'insert.table',
+      'insert.code', 'insert.rule', 'insert.weblink', 'insert.youtube', 'insert.file',
+      'quick.format', 'quick.above', 'quick.below', 'clipboard', 'context', 'more', 'delete'
+    ];
+    const sectionItems = new Map(sectionOrder.map(section => [section, []]));
+    const addMenuItem = (configure, section = 'context') =>
+      sectionItems.get(section).push(configure);
 
     // 0.19.47: Submenus reduce the length of the margin context menu.
     // setSubmenu() is present in Obsidian 1.14, but not part of the public
     // MenuItem declarations. If it disappears, keep all original commands
     // accessible on the parent menu instead of losing any functionality.
-    const lmsCreateSubmenu = (title, icon, currentLabel = null) => {
-      let targetMenu = menu;
-      menu.addItem(item => {
+    const lmsCreateSubmenu = (title, icon, currentLabel = null, section = 'context') => {
+      const entries = [];
+      addMenuItem(item => {
         item.setTitle(title).setIcon(icon);
         if (currentLabel && item.dom) {
           const titleEl = item.dom.querySelector('.menu-item-title');
@@ -15523,6 +15545,7 @@ const editorExtension = [
             item.dom.setAttribute('aria-label', uiText("ui.currently", {0: (title), 1: (currentLabel)}));
           }
         }
+        let targetMenu = menu;
         if (typeof item.setSubmenu === 'function') {
           targetMenu = item.setSubmenu();
           // The root menu uses an Obsidian DOM menu on desktop. A submenu
@@ -15535,8 +15558,12 @@ const editorExtension = [
         } else {
           item.setDisabled(true);
         }
-      });
-      return targetMenu;
+        for (const entry of entries) entry(targetMenu);
+      }, section);
+      return {
+        addItem: configure => entries.push(submenu => submenu.addItem(configure)),
+        addSeparator: () => entries.push(submenu => submenu.addSeparator())
+      };
     };
 
     // Keine globale body-Klasse beim Öffnen/Schließen des Menüs setzen:
@@ -15667,37 +15694,40 @@ const editorExtension = [
       this.clearSelectionMarkers(true);
     };
 
-    const blockTypeMenu = canChangeBlockType
-      ? lmsCreateSubmenu(uiText("ui.block-type"), "pilcrow", currentBlockTypeLabel) : null;
-    if (blockTypeMenu) blockTypeMenu.addItem(item => {
+    const quoteToCreate = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,false);
+    const quoteToUnwrap = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,true);
+    const blockTypeMenu = canChangeBlockType || quoteToCreate || quoteToUnwrap
+      ? lmsCreateSubmenu(uiText('editor.textFormat'), 'pilcrow',
+          quoteToUnwrap ? uiText('editor.quote') : currentBlockTypeLabel, 'quick.format') : null;
+    if (canChangeBlockType) blockTypeMenu.addItem(item => {
       item
         .setTitle(uiText("ui.paragraph"))
         .setIcon("pilcrow")
         .onClick(() => applyBlockStyle(0));
     });
 
-    if (blockTypeMenu) blockTypeMenu.addItem(item => {
+    if (canChangeBlockType) blockTypeMenu.addItem(item => {
       item
         .setTitle("H1")
         .setIcon("heading-1")
         .onClick(() => applyBlockStyle(1));
     });
 
-    if (blockTypeMenu) blockTypeMenu.addItem(item => {
+    if (canChangeBlockType) blockTypeMenu.addItem(item => {
       item
         .setTitle("H2")
         .setIcon("heading-2")
         .onClick(() => applyBlockStyle(2));
     });
 
-    if (blockTypeMenu) blockTypeMenu.addItem(item => {
+    if (canChangeBlockType) blockTypeMenu.addItem(item => {
       item
         .setTitle("H3")
         .setIcon("heading-3")
         .onClick(() => applyBlockStyle(3));
     });
 
-    if (blockTypeMenu) blockTypeMenu.addItem(item => {
+    if (canChangeBlockType) blockTypeMenu.addItem(item => {
       item
         .setTitle("H4")
         .setIcon("heading-4")
@@ -15707,7 +15737,7 @@ const editorExtension = [
     // Lists are separate Blocktyp choices so they work on one selected
     // paragraph or on complete multi-block LMS selections. Existing simple
     // list items can be converted between list types or back to paragraphs.
-    if (blockTypeMenu && canChangeListType && !hasLmsSelection) {
+    if (canChangeListType) {
       blockTypeMenu.addSeparator();
       for (const [style, label, icon] of LMS_LIST_FORMATS) {
         blockTypeMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
@@ -15717,26 +15747,22 @@ const editorExtension = [
 
     // Native Markdown quote: ordinary `>` syntax, NOT an Obsidian Callout.
     // The full quote is a movable, selectable container in LMS.
-    const emptyQuoteLine = calloutHoverLine;
-    const quoteToInsert = !hasLmsSelection &&
-      lmsNativeEmptyQuoteInsertion(this.view,emptyQuoteLine);
-    if (quoteToInsert) {
-      menu.addItem(item => item.setTitle(uiText("ui.insert-quote")).setIcon('quote')
+    const quoteAnchor = calloutHoverBlock;
+    if (lmsNativeQuoteInsertion(this.view,calloutHoverLine,quoteAnchor)) {
+      addMenuItem(item => item.setTitle(uiText('editor.quote')).setIcon('quote')
         .onClick(() => {
           if (!menuSourceUnchanged()) return;
-          const change=lmsNativeEmptyQuoteInsertion(this.view,emptyQuoteLine);
+          const change = lmsNativeQuoteInsertion(this.view,calloutHoverLine,quoteAnchor);
           if (!change) return;
           this.clearMarginSelection();
           this.dispatchSelection({changes:{from:change.from,to:change.to,insert:change.insert},
-            selection:{anchor:change.cursor},scrollIntoView:false,
-            userEvent:'input.insert-quote'});
+            selection:{anchor:change.cursor},scrollIntoView:false,userEvent:'input.insert-quote'});
           this.view.focus();
-        }));
+        }), 'insert.quote');
     }
-    const quoteToCreate = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,false);
-    const quoteToUnwrap = lmsNativeQuoteConversion(this.view,selectedCalloutRanges,true);
     if (quoteToCreate || quoteToUnwrap) {
-      menu.addItem(item => item
+      if (canChangeBlockType) blockTypeMenu.addSeparator();
+      blockTypeMenu.addItem(item => item
         .setTitle(quoteToUnwrap ? uiText("ui.remove-the-quotation") : uiText("ui.formatting-as-a-citation"))
         .setIcon('quote')
         .onClick(() => {
@@ -15759,7 +15785,7 @@ const editorExtension = [
     // Select an entire (possibly loose) list only on explicit request.
     // The ordinary margin click keeps selecting just one complete root item.
     if (listGroupForMenu && listGroupForMenu.count > 1) {
-      menu.addItem(item => item.setTitle(uiText("ui.select-entire-list"))
+      addMenuItem(item => item.setTitle(uiText("ui.select-entire-list"))
         .setIcon('list-tree').onClick(() => {
           if (!menuSourceUnchanged()) return;
           const group=lmsListGroupAtLine(this.view,calloutHoverTarget?.line);
@@ -15776,9 +15802,8 @@ const editorExtension = [
           this.refreshSelectionMarkers();
         }));
     }
-    menu.addSeparator();
 
-    if (hasMenuBlock && !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) menu.addItem(item => {
+    if (hasMenuBlock && !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) addMenuItem(item => {
       item.setTitle(uiText("ui.copy")).setIcon("copy").onClick(async () => {
         if (!menuSourceUnchanged()) return;
         const text=menuSelections.map(range => this.view.state.sliceDoc(range.from,range.to)).join('\n');
@@ -15786,9 +15811,9 @@ const editorExtension = [
         lmsRememberBlockClipboard(
           this.view,selectedCalloutRanges,menuSelections,text);
       });
-    });
+    }, 'clipboard');
 
-    if (hasMenuBlock && !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) menu.addItem(item => {
+    if (hasMenuBlock && !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) addMenuItem(item => {
       item
         .setTitle(uiText("ui.insert"))
         .setIcon("clipboard")
@@ -15829,12 +15854,12 @@ const editorExtension = [
           } catch (_) { /* clipboard permission denied; no document edit */ }
         });
 
-    });
+    }, 'clipboard');
 
     // Duplicating a selection is an atomic document edit, not a clipboard
     // operation. Invalid inline or partial Callout selections never produce
     // partial copies.
-    if (hasMenuBlock && duplicateLmsBlocksChange(this.view, selectedCalloutRanges)) menu.addItem(item => {
+    if (hasMenuBlock && duplicateLmsBlocksChange(this.view, selectedCalloutRanges)) addMenuItem(item => {
       item
         .setTitle(uiText("ui.duplicate"))
         .setIcon("copy-plus")
@@ -15866,10 +15891,10 @@ const editorExtension = [
             userEvent: 'input.duplicate-block'
           });
         });
-    });
+    }, 'clipboard');
 
     if (hasMenuBlock && !lmsCutWouldRemoveProtectedSeparator(this.view,selectedCalloutRanges) &&
-        !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) menu.addItem(item => {
+        !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) addMenuItem(item => {
       item.setTitle(uiText("ui.cut")).setIcon('scissors').onClick(async () => {
         if (!menuSourceUnchanged() ||
             lmsCutWouldRemoveProtectedSeparator(this.view,selectedCalloutRanges)) return;
@@ -15888,7 +15913,7 @@ const editorExtension = [
         })) this.deleteSelections(menuSelections);
         else this.deleteSelectedLmsBlocks(selectedCalloutRanges);
       });
-    });
+    }, 'clipboard');
 
     // 0.19.45: An explicitly selected group remains authoritative. Without
     // LMS selection, the hovered whole image or whole grid is sufficient.
@@ -15905,7 +15930,6 @@ const editorExtension = [
     const completeGrid = selectedGrid &&
       gridMenuRanges[0][1] === selectedGrid.info.last ? selectedGrid : null;
     const appendTargets = lmsGridAppendTargets(this.view, gridMenuRanges);
-    if (createGrid || appendTargets.length || completeGrid) menu.addSeparator();
     const gridMenu = createGrid || appendTargets.length || completeGrid
       ? lmsCreateSubmenu(uiText("ui.image-grids"), 'layout-grid') : null;
     if (gridMenu && createGrid) gridMenu.addItem(item => item.setTitle(uiText("ui.create-image-grid"))
@@ -15996,10 +16020,8 @@ const editorExtension = [
       !isRequiredStructuralSeparatorLine(this.view,block.first) &&
       !(block.kind === 'empty' && isCalloutTrailingEmptyLine(this.view,block)));
     const canInsertNativeTable = nativeTableDoc.length === 0 || Boolean(tableInsertionAnchor);
-    menu.addSeparator();
-    const nativeTableMenu = lmsCreateSubmenu(uiText("ui.table-1"),'table-2');
-    nativeTableMenu.addItem(item=>item
-      .setTitle(uiText("ui.insert-table-2")).setIcon('table-2')
+    const configureTableInsert = (item, title) => item
+      .setTitle(title).setIcon('table-2')
       .setDisabled(!canInsertNativeTable)
       .onClick(()=>{
         if(!canInsertNativeTable || !menuSourceUnchanged()) return;
@@ -16018,8 +16040,10 @@ const editorExtension = [
           const change=lmsTableInsertAfterChange(this.view,current,markdown);
           if(change) this.lmsGalleryApply(change,'input.lms-table-insert');
         });
-      }));
-    if(completeTable) {
+      });
+    if (completeTable) {
+      const nativeTableMenu = lmsCreateSubmenu(uiText('ui.table-1'), 'table-2', null, 'insert.table');
+      nativeTableMenu.addItem(item => configureTableInsert(item, uiText('ui.insert-table-2')));
       const fmt=lmsTableFormat(nativeTableDoc,completeTable);
       nativeTableMenu.addItem(item=>item.setTitle(uiText("ui.duplicate-table"))
         .setIcon('copy-plus').onClick(()=>{
@@ -16044,6 +16068,8 @@ const editorExtension = [
           if(change) this.lmsGalleryApply(change,'input.lms-table-format');
           else new Notice(uiText("ui.cannot-format-a-table-at-this-position"));
         }));
+    } else {
+      addMenuItem(item => configureTableInsert(item, uiText('ui.table-1')), 'insert.table');
     }
     // Native cells and Shift+Enter remain Obsidian's responsibility.
     // Failed experimental resize overlays from 0.19.67-0.19.71 are excluded.
@@ -16057,9 +16083,13 @@ const editorExtension = [
     const marginImage = imageInfoLine != null && imageInfoLine >= 1 &&
       imageInfoLine <= this.view.state.doc.lines
       ? lmsGridImageSource(this.view.state.doc.line(imageInfoLine).text) : null;
-    if(marginImage)lmsAddImageCoverMenuItem(lmsPluginApp,gridMenu||menu,lmsFileForEditor(lmsPluginApp,this.view),marginImage,()=>lmsFileForEditor(lmsPluginApp,this.view));
-    if (marginImage) (gridMenu || menu).addItem(item => item.setTitle(uiText("ui.image-information"))
-      .setIcon('info').onClick(() => this.lmsOpenImageInformation(marginImage)));
+    if (marginImage) {
+      const imageMenu = gridMenu ?? {addItem:addMenuItem};
+      const currentNote = () => lmsFileForEditor(lmsPluginApp,this.view);
+      lmsAddImageCoverMenuItem(lmsPluginApp,imageMenu,currentNote(),marginImage,currentNote);
+      imageMenu.addItem(item => item.setTitle(uiText("ui.image-information"))
+        .setIcon('info').onClick(() => this.lmsOpenImageInformation(marginImage)));
+    }
 
     // Only standalone links and native YouTube video blocks are eligible.
     const linkLine = hasLmsSelection && selectedCalloutRanges.length === 1 &&
@@ -16093,13 +16123,11 @@ const editorExtension = [
     const convertibleWebLink = webLink && lmsYoutubeUrl(webLink.url) &&
       (!selectedWeb || lmsWebCardCanBecomeVideo(webDoc,selectedWeb))
       ? {url:webLink.url, last:selectedWeb?.info.last ?? youtubeRange} : null;
-    const youtubeTargetBlock = !hasLmsSelection && calloutHoverTarget &&
-      Number.isInteger(calloutHoverTarget.line)
-      ? markdownBlockRange(this.view,calloutHoverTarget.line) : null;
-    const youtubeMayInsert = !hasLmsSelection && (webDoc.length === 0 ||
+    const youtubeTargetBlock = calloutHoverBlock;
+    const youtubeMayInsert = webDoc.length === 0 ||
       Boolean(youtubeTargetBlock && !youtubeTargetBlock.callout &&
         !lmsTableIsFrontmatterLine(webDoc,youtubeTargetBlock.first) &&
-        !isRequiredStructuralSeparatorLine(this.view,youtubeTargetBlock.first)));
+        !isRequiredStructuralSeparatorLine(this.view,youtubeTargetBlock.first));
     const youtubeFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
     const youtubeMode=youtubeSource?.embedded ? 'edit' : youtubeSource || convertibleWebLink ? 'convert' : 'insert';
     const webSourceFile=lmsPluginApp ? lmsFileForEditor(lmsPluginApp,this.view) : null;
@@ -16119,16 +16147,13 @@ const editorExtension = [
       lmsCanInsertAfterBlock(this.view,weblinkAnchor);
     const canEditWeblink = editableWeb && webSourceFile && !this.view.state.readOnly &&
       (editableWeb.info || markdownBlockRange(this.view,linkLine)?.kind !== 'codeblock');
-    const hasWeblinkActions = canShowYoutube || canInsertWeblink || canEditWeblink;
-    if (hasWeblinkActions) menu.addSeparator();
-
-    lmsAddFileBlockInsertItem(menu,lmsPluginApp,this.view,
+    lmsAddFileBlockInsertItem({addItem: configure => addMenuItem(configure,'insert.file')},lmsPluginApp,this.view,
       selectedCalloutRanges.at(-1)?.[1] ?? calloutHoverTarget?.line,
-      {separator:!hasWeblinkActions});
+      {title:uiText('editor.fileBlock')});
     if (canShowYoutube) {
-      menu.addItem(item=>item
+      addMenuItem(item=>item
         .setTitle(youtubeMode==='edit'?uiText("ui.editing-youtube-video-2"):
-          youtubeMode==='convert'?uiText("ui.embedding-youtube-link-as-a-video"):uiText("ui.insert-youtube-video"))
+          youtubeMode==='convert'?uiText("ui.embedding-youtube-link-as-a-video"):uiText("editor.youtubeVideo"))
         .setIcon('youtube')
         .onClick(()=>{
           if (!menuSourceUnchanged() ||
@@ -16142,10 +16167,10 @@ const editorExtension = [
           modal.insertAnchor=insertionAnchor && {
             first:insertionAnchor.first,last:insertionAnchor.last,kind:insertionAnchor.kind};
           modal.open();
-        }));
+        }), 'insert.youtube');
     }
     if (canInsertWeblink) {
-      menu.addItem(item=>item.setTitle(uiText('weblink.insert')).setIcon('globe').onClick(()=>{
+      addMenuItem(item=>item.setTitle(uiText('editor.webLink')).setIcon('globe').onClick(()=>{
         if (!menuSourceUnchanged()) return;
         void lmsPluginInstance?.suiteChooseWeblink?.(webSourceFile,(file,info,display)=>{
           if (this.lmsViewDestroyed || !menuSourceUnchanged() || this.view.state.readOnly ||
@@ -16158,21 +16183,20 @@ const editorExtension = [
           const change = lmsTableInsertAfterChange(this.view,weblinkAnchor,markdown);
           if (change) this.lmsGalleryApply(change,'input.lms-weblink-insert');
         });
-      }));
+      }), 'insert.weblink');
     }
     if (canEditWeblink) {
       const first=editableWeb.info?.first ?? linkLine;
       const last=editableWeb.info?.last ?? first;
-      menu.addItem(item=>item.setTitle(editableWeb.fromYoutubeEmbed
+      addMenuItem(item=>item.setTitle(editableWeb.fromYoutubeEmbed
         ? uiText('weblink.convertYoutube') : uiText('weblink.edit'))
         .setIcon(editableWeb.fromYoutubeEmbed ? 'globe' : 'pencil').onClick(()=>{
         if (!menuSourceUnchanged()) return;
         const snapshot=webDoc.sliceString(webDoc.line(first).from,webDoc.line(last).to);
         new LmsWebCardModal(lmsPluginApp,this.view,webSourceFile,first,snapshot,editableWeb,
           change=>this.lmsGalleryApply(change,'input.lms-web-edit')).open();
-      }));
+      }), 'insert.weblink');
     }
-    if (hasWeblinkActions) menu.addSeparator();
 
     // LMS 0.19.139: reversible file card ⇄ native embedded PDF.
     // A single authoritative source block is required; mixed selections are
@@ -16206,8 +16230,7 @@ const editorExtension = [
     const fileForDownload = !imageForDownload && sourceFile &&
       (pdfCandidate || markdownPdfCandidate || attachmentCandidate || cardCandidate?.link);
     if (imageForDownload || fileForDownload) {
-      menu.addSeparator();
-      menu.addItem(item=>item
+      addMenuItem(item=>item
         .setTitle(imageForDownload ? uiText("ui.download-image") :
           pdfCandidate || markdownPdfCandidate || cardCandidate && /\.pdf$/i.test(cardCandidate.link.filePath)
             ? uiText("ui.download-pdf") : uiText("ui.download-file"))
@@ -16232,13 +16255,12 @@ const editorExtension = [
         }));
     }
     if(singleFileLine&&sourceFile&&!gridMenu&&lmsPdfWidth.parseLine(this.view.state.doc.line(fileBlockCandidate).text)){
-      menu.addItem(item=>item.setTitle(uiText("ui.pdf-width-2")).setIcon('columns-2')
+      addMenuItem(item=>item.setTitle(uiText("ui.pdf-width-2")).setIcon('columns-2')
         .onClick(()=>{if(menuSourceUnchanged()&&lmsFileForEditor(lmsPluginApp,this.view)===sourceFile)this.lmsPdfOpenWidthModal(fileBlockCandidate);}));
     }
     if (singleFileLine && sourceFile && !gridMenu &&
         lmsPdfLinkForEmbed(lmsPluginApp, sourceFile, this.view.state.doc.line(fileBlockCandidate).text)) {
-      menu.addSeparator();
-      menu.addItem(item => item.setTitle(uiText("ui.embed-pdf")).setIcon('file-text').onClick(() => {
+      addMenuItem(item => item.setTitle(uiText("ui.embed-pdf")).setIcon('file-text').onClick(() => {
         if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp, this.view) !== sourceFile) return;
         const line = this.view.state.doc.line(fileBlockCandidate);
         const embed = lmsPdfLinkForEmbed(lmsPluginApp, sourceFile, line.text);
@@ -16246,8 +16268,7 @@ const editorExtension = [
       }));
     }
     if (pdfCandidate && sourceFile && !gridMenu) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.show-as-a-file-block"))
+      addMenuItem(item=>item.setTitle(uiText("ui.show-as-a-file-block"))
         .setIcon('file-down').onClick(()=>{
           if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp,this.view)!==sourceFile ||
               !lmsFileResolve(lmsPluginApp,sourceFile.path,pdfCandidate.target)) return;
@@ -16258,8 +16279,7 @@ const editorExtension = [
         }));
     }
     if (attachmentCandidate && sourceFile && !gridMenu && !pdfCandidate) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.show-as-a-file-block"))
+      addMenuItem(item=>item.setTitle(uiText("ui.show-as-a-file-block"))
         .setIcon('file-down').onClick(()=>{
           if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp,this.view)!==sourceFile ||
               !lmsFileResolve(lmsPluginApp,sourceFile.path,attachmentCandidate.target)) return;
@@ -16270,8 +16290,7 @@ const editorExtension = [
         }));
     }
     if (cardCandidate && sourceFile && !gridMenu) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.show-as-a-regular-file-link"))
+      addMenuItem(item=>item.setTitle(uiText("ui.show-as-a-regular-file-link"))
         .setIcon('link').onClick(()=>{
           if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp,this.view)!==sourceFile) return;
           const current=lmsFileCardAt(this.view.state.doc,cardCandidate.first);
@@ -16284,8 +16303,7 @@ const editorExtension = [
         }));
     }
     if (cardCandidate && sourceFile && !gridMenu && /\.pdf$/i.test(cardCandidate.link.filePath)) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.show-as-a-pdf-preview"))
+      addMenuItem(item=>item.setTitle(uiText("ui.show-as-a-pdf-preview"))
         .setIcon('file-text').onClick(()=>{
           if (!menuSourceUnchanged() || lmsFileForEditor(lmsPluginApp,this.view)!==sourceFile) return;
           const current=lmsFileCardAt(this.view.state.doc,cardCandidate.first);
@@ -16584,8 +16602,7 @@ const editorExtension = [
 
     const editableCallout = this.isLivePreview() && !this.view.state.readOnly && lmsOrdinaryCalloutAtY(this.view,event.clientY);
     if (editableCallout) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.edit-callout")).setIcon('pencil')
+      addMenuItem(item=>item.setTitle(uiText("ui.edit-callout")).setIcon('pencil')
         .onClick(()=>{
           // Wait for Obsidian's menu to restore its prior focus before
           // positioning the insertion point in the callout.
@@ -16611,9 +16628,8 @@ const editorExtension = [
     const selectedContainerLine = selectedCalloutRanges.length === 1
       ? selectedCalloutContainerMarker(this.view,selectedCalloutRanges,calloutHoverTarget)
       : null;
-    if (canInsertCalloutOnHover || canConvertCallout || selectedContainerLine != null) menu.addSeparator();
     const calloutMenu = canInsertCalloutOnHover || canConvertCallout || selectedContainerLine != null
-      ? lmsCreateSubmenu('Callout','panel-top') : null;
+      ? lmsCreateSubmenu('Callout','panel-top',null,'insert.callout') : null;
     // Insertion and conversion are distinct commands regardless of whether
     // the source was targeted by Hover or an explicit selection.
     if (canInsertCalloutOnHover) {
@@ -16719,22 +16735,7 @@ const editorExtension = [
       });
     }
 
-    // Markdown-Strukturelemente beginnen bewusst in einem eigenen Bereich.
-
-    let target = targetAtY(this.view, event.clientY);
-    // Wenn gerade eine LMS-Auswahl aktiv ist, soll ein Rechtsklick innerhalb
-    // ihres sichtbaren Rahmens nicht plötzlich auf eine andere Hover-Zeile
-    // umschalten. Das ist besonders wichtig bei Leerzeilen, deren Textbreite
-    // null ist und deren DOM-Geometrie von CodeMirror je nach Layout anders
-    // behandelt werden kann.
-    // Der hoverMarker ist bei aktiver Auswahl inzwischen frei für das
-    // aktuell unter der Maus liegende Element. Er darf deshalb nicht mehr
-    // pauschal als Trefferfläche des zuvor ausgewählten Blocks verwendet
-    // werden. Andernfalls würde ein Cmd-/Shift-Klick auf einen anderen Block
-    // fälschlich wieder auf selectedHoverTarget umgeleitet.
-    // Die normale targetAtY()-Ermittlung liefert auch für bereits
-    // ausgewählte Blöcke das korrekte Ziel.
-
+    const target = calloutHoverTarget ?? {kind:'none', line:calloutHoverLine};
     const targetLine = target.line;
     const targetBlock = target.kind === 'inline'
       ? {
@@ -16777,31 +16778,21 @@ const editorExtension = [
     const canInsertList = !selectionContainsCallout &&
       !isHorizontalRuleInsertionInsideCallout(this.view, targetLine, targetBlock) &&
       (Boolean(targetBlock && targetBlock.kind !== 'inline') || this.view.state.doc.length === 0);
-    const canFormatSelectionAsList = hasLmsSelection && canChangeListType;
-    if (canFormatSelectionAsList) {
-      const formatListMenu = lmsCreateSubmenu(uiText('editor.formatSelectionAsList'), 'list');
-      for (const [style, label, icon] of LMS_LIST_FORMATS) {
-        formatListMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
-          .onClick(() => applyBlockStyle(style)));
-      }
-    }
     if (canInsertList) {
-      const newListMenu = lmsCreateSubmenu(uiText("ui.insert-list"), 'list-plus');
+      const newListMenu = lmsCreateSubmenu(uiText('editor.list'), 'list-plus', null, 'insert.list');
       for (const [kind, label, icon] of LMS_LIST_FORMATS) newListMenu.addItem(item => item.setTitle(uiText(label)).setIcon(icon)
         .onClick(() => {
           if (menuSourceUnchanged()) this.insertListAfter(targetLine, targetBlock, kind);
         }));
     }
-    if (canFormatSelectionAsList || canInsertList) menu.addSeparator();
 
     const selectedCodeblock = selectedCalloutRanges.length
       ? lmsSelectedCodeblockForLanguageChange(this.view,selectedCalloutRanges) : null;
     const canInsertCodeblock = !selectionContainsCallout &&
       !isHorizontalRuleInsertionInsideCallout(this.view, targetLine, targetBlock) &&
       (Boolean(targetBlock && targetBlock.kind !== 'inline') || this.view.state.doc.length === 0);
-    if ((canInsertCodeblock || selectedCodeblock) && !canInsertList && !canFormatSelectionAsList) menu.addSeparator();
     const codeblockMenu = canInsertCodeblock || selectedCodeblock
-      ? lmsCreateSubmenu(uiText("ui.code-block"), 'code-2') : null;
+      ? lmsCreateSubmenu(uiText('ui.code-block'), 'code-2', null, 'insert.code') : null;
     if (canInsertCodeblock) codeblockMenu.addItem(item => {
       item
         .setTitle(uiText("ui.insert-code-block"))
@@ -16841,8 +16832,7 @@ const editorExtension = [
 
     const canInsertHorizontalRule = !selectionContainsCallout &&
       !isHorizontalRuleInsertionInsideCallout(this.view, targetLine, targetBlock);
-    if (codeblockMenu && canInsertHorizontalRule) menu.addSeparator();
-    if (canInsertHorizontalRule) menu.addItem(item => {
+    if (canInsertHorizontalRule) addMenuItem(item => {
       item
         .setTitle(uiText("ui.horizontal-rule"))
         .setIcon("minus")
@@ -16851,33 +16841,26 @@ const editorExtension = [
         .onClick(() => {
           if (menuSourceUnchanged()) this.insertHorizontalRule(targetLine,targetBlock,true);
         });
-    });
+    }, 'insert.rule');
 
-    if (codeblockMenu || canInsertHorizontalRule) menu.addSeparator();
-
-    menu.addItem(item => {
+    addMenuItem(item => {
       item
         .setTitle(uiText("ui.insert-line-above"))
         .setIcon("arrow-up")
         .onClick(() => { if (menuSourceUnchanged()) this.insertLineRelative(targetLine, "above", targetBlock); });
-    });
+    }, 'quick.above');
 
-    menu.addItem(item => {
+    addMenuItem(item => {
       item
         .setTitle(uiText("ui.insert-line-below"))
         .setIcon("arrow-down")
         .onClick(() => { if (menuSourceUnchanged()) this.insertLineRelative(targetLine, "below", targetBlock); });
-    });
+    }, 'quick.below');
 
-    menu.addItem(item => {
-      item
-        .setTitle(uiText("ui.remove-all-blank-lines"))
-        .setIcon('list-x')
-        .onClick(() => this.removeExtraBlankLines());
-    });
-
-    menu.addSeparator();
-    const noteMenu = lmsCreateSubmenu(uiText("ui.note"), 'file-text');
+    const noteMenu = lmsCreateSubmenu(uiText('editor.moreActions'), 'ellipsis', null, 'more');
+    noteMenu.addItem(item => item.setTitle(uiText('ui.remove-all-blank-lines'))
+      .setIcon('list-x')
+      .onClick(() => { if (menuSourceUnchanged()) this.removeExtraBlankLines(); }));
 
     // Native property editor even for notes without frontmatter. Do not
     // create empty YAML or a proprietary LMS properties form.
@@ -16928,8 +16911,7 @@ const editorExtension = [
         });
     });
     // Selection-specific commands are not shown on a hover-only target.
-    if (hasLmsSelection) menu.addSeparator();
-    if (hasLmsSelection) menu.addItem(item => {
+    if (hasLmsSelection) addMenuItem(item => {
       item
         .setTitle(uiText("ui.clear-selection"))
         .setIcon("x")
@@ -16938,15 +16920,35 @@ const editorExtension = [
     });
 
     if (hasMenuBlock && !onlyRequiredCalloutSeparator && !onlyRequiredStructuralSeparator) {
-      menu.addSeparator();
-      menu.addItem(item=>item.setTitle(uiText("ui.delete-selected-blocks")).setIcon('trash-2').onClick(()=>{
+      addMenuItem(item=>item.setTitle(uiText("ui.delete-selected-blocks")).setIcon('trash-2').onClick(()=>{
         if (!menuSourceUnchanged()) return;
         this.deleteSelectedLmsBlocks(selectedCalloutRanges);
-      }));
+      }), 'delete');
+    }
+
+    for (const [section, items] of sectionItems) {
+      for (const configure of items) {
+        menu.addItem(item => {
+          item.setSection(section.split('.')[0]);
+          item.dom?.setAttribute('data-pkm-menu-action',section);
+          configure(item);
+        });
+      }
     }
 
     this.contextMenuOpen = true;
-    menu.showAtMouseEvent(event);
+    const owner = this.view.dom.ownerDocument;
+    menu.showAtPosition({x:event.clientX,y:event.clientY}, owner);
+    if (!this.mobileSurface) {
+      const row = menu.dom?.querySelector('[data-pkm-menu-action="quick.above"]');
+      const bounds = menu.dom?.getBoundingClientRect();
+      if (row && bounds?.height) {
+        const {top, height} = row.getBoundingClientRect();
+        const limit = Math.max(0, owner.documentElement.clientHeight - bounds.height);
+        menu.dom.style.top = Math.max(0, Math.min(limit,
+          bounds.top + event.clientY - top - height / 2)) + 'px';
+      }
+    }
   }
 
   removeExtraBlankLines() {

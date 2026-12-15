@@ -572,6 +572,13 @@
 .lms-callout-edit-icon > svg { width: 32px; height: 32px; }
 .lms-callout-edit-bullet { color: var(--list-marker-color, var(--text-muted)); }
 
+/* Preserve the native quote bar and hanging indent while editing. */
+.markdown-source-view.is-live-preview.mod-cm6 .HyperMD-quote:not(.HyperMD-callout)
+  > .cm-formatting-quote {
+  color: transparent !important;
+  caret-color: var(--caret-color, var(--text-normal));
+}
+
 /* Rendered empty ordinary callout: interactive CSS-only invitation. It does
  * not create a Markdown row or alter Obsidian's widget DOM. LMS inserts one
  * real quoted content row only when the user clicks the invitation. */
