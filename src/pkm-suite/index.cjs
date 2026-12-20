@@ -548,12 +548,19 @@ class PkmSuitePlugin extends Plugin{
    module.suiteChooseWeblink=(file,callback)=>this.getModule('visual-navigator')?.chooseWeblinkForNote(file,callback);
   }
   if(id==='visual-navigator'||id==='vault-tree-navigator')sharedDefaults.attach(this,module);
+  if(id==='visual-navigator'){
+   module.suiteIsCollectionPinned=collectionId=>this.getModule('vault-tree-navigator')?.isCollectionPinned(collectionId);
+   module.suiteSetCollectionPinned=(collectionId,pinned)=>this.getModule('vault-tree-navigator')?.setCollectionPinned(collectionId,pinned);
+   module.suiteRefreshCollectionPins=()=>this.getModule('vault-tree-navigator')?.refreshCollectionPins();
+  }
   if(id==='vault-tree-navigator'){
    module.suiteIndependentOpenModes=true;
    module.suiteOpenFolderProtection=()=>this.folderProtection.open(new SuiteModal(this.app,this,'selection'));
    module.suiteInspectFolder=()=>this.getModule('visual-navigator')?.openFolderAttachmentPicker();
    module.suiteCollectionDropTarget=(hit,file)=>this.getModule('visual-navigator')?.collectionDropTarget(hit,file);
    module.suiteLinkDroppedNote=(file,id)=>this.getModule('visual-navigator')?.linkDroppedNote(file,id);
+   module.suiteCollectionName=collectionId=>this.getModule('visual-navigator')?.collectionName(collectionId);
+   module.suiteOpenCollection=collectionId=>this.getModule('visual-navigator')?.openCollection(collectionId);
    const collectionLeaves=doc=>this.app.workspace.getLeavesOfType('visual-navigator-view')
     .filter(leaf=>leaf.view.containerEl?.ownerDocument===doc);
    module.suiteCollectionsOpen=doc=>collectionLeaves(doc).length>0;

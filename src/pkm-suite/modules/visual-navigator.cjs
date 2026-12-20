@@ -11082,6 +11082,14 @@ class VisualNavigatorView extends ItemView {
         run: () => this.createContainer('collection', container.id) });
     }
     if (container.kind === 'collection') {
+      const pinned = this.plugin.suiteIsCollectionPinned?.(container.id);
+      if (typeof pinned === 'boolean') {
+        actions.push({
+          title: pinned ? uiText('ui.unpin') : uiText('ui.pin'),
+          icon: pinned ? 'pin-off' : 'pin',
+          run: () => this.plugin.suiteSetCollectionPinned?.(container.id,!pinned)
+        });
+      }
       if (!collectionFolderSources(container).length && !collectionPropertyFilters(container).length && collectionPoolMode(container) !== 'vault') {
         actions.push({ title: uiText("ui.link-existing-note"), icon: 'link',
           run: () => new NotePicker(this.app, this.plugin, container.id).open() });
@@ -14651,6 +14659,7 @@ class VisualNavigatorPlugin extends Plugin {
       }
     }
     this.store = new NavigationStore(raw);
+    this.suiteRefreshCollectionPins?.();
     this.exclusiveAssetOwnership = exclusiveInstall(this);
     // Opening the plugin (including an Obsidian reload) always starts with a
     // collapsed tree. This resets only transient presentation state; it does
@@ -15263,6 +15272,7 @@ class VisualNavigatorPlugin extends Plugin {
       leaf.view.renderCards();
     }
     this.suiteDesktopLayout?.schedule();
+    if (!selectionOnly) this.suiteRefreshCollectionPins?.();
     // An explicit, actionable Undo; independent of the persistent trash dialog.
     if (this.store.lastTrashId && this.store.lastTrashId !== this.lastAnnouncedTrashId) {
       this.lastAnnouncedTrashId=this.store.lastTrashId;
@@ -15309,6 +15319,40 @@ class VisualNavigatorPlugin extends Plugin {
     if(mainWorkspace && mainTabs && typeof workspace.createLeafInParent==='function')
       return workspace.createLeafInParent(mainTabs,mainTabs.children.length);
     return workspace.getLeaf('tab'); // initial empty workspace
+  }
+
+  collectionName(id) {
+    const item = this.store?.get(id);
+    return item?.kind === 'collection' ? item.name : null;
+  }
+
+  async openCollection(id) {
+    const leaf = await this.activateView();
+    if (!leaf) return;
+    const collection = this.store.get(id);
+    if (collection?.kind !== 'collection') {
+      new Notice(uiText('ui.collection-no-longer-available'));
+      return;
+    }
+    const parents = [];
+    for (let parent = this.store.get(collection.parentId); parent;
+      parent = this.store.get(parent.parentId)) {
+      parents.push(parent.id);
+    }
+    for (const parentId of parents.reverse()) this.store.expandGroup(parentId);
+    this.store.data.selectedId = id;
+    this.commit();
+    const view = leaf.view;
+    if (vnIsMobile()) {
+      if (view.mobilePreviewCollectionId !== id) {
+        view.mobileScroll ||= {collections:0,notes:0};
+        view.mobileScroll.notes = 0;
+        view.mobilePreviewCollectionId = id;
+      }
+      view.showMobileScreen('notes');
+    } else {
+      view.navigationButtons?.get(id)?.scrollIntoView({block:'nearest'});
+    }
   }
 
   async activateView({mainWorkspace=false}={}) {

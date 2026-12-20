@@ -600,6 +600,9 @@ async function vtnRestoreLocalTrashFile(app, source, targetFolder, expected) {
 const VTN_PIN_LIMIT = 150;
 const VTN_FOLDER_PIN_PREFIX = 'folder:';
 const VTN_COMMAND_PIN_PREFIX = 'command:';
+const VTN_COLLECTION_PIN_PREFIX = 'collection://';
+function vtnIsCollectionPin(key) { return typeof key === 'string' && key.startsWith(VTN_COLLECTION_PIN_PREFIX); }
+function vtnCollectionId(key) { return key.slice(VTN_COLLECTION_PIN_PREFIX.length); }
 function vtnIsCommandPin(key) { return typeof key === 'string' && key.startsWith(VTN_COMMAND_PIN_PREFIX); }
 function vtnCommandId(key) { return vtnIsCommandPin(key) ? key.slice(VTN_COMMAND_PIN_PREFIX.length) : null; }
 function vtnValidCommandId(id) { return typeof id === 'string' && !!id && id.length <= 512 && id.trim() === id && !/[\x00-\x1f\x7f]/.test(id); }
@@ -633,12 +636,13 @@ function vtnIsFolderPin(key) {
   return typeof key === 'string' && key.startsWith(VTN_FOLDER_PIN_PREFIX);
 }
 function vtnPinTargetPath(key) {
-  if (vtnIsCommandPin(key)) return null;
+  if (vtnIsCommandPin(key) || vtnIsCollectionPin(key)) return null;
   return vtnIsFolderPin(key) ? key.slice(VTN_FOLDER_PIN_PREFIX.length) : key;
 }
 function vtnValidPinPath(key) {
   if (typeof key !== 'string' || !key || key.length > 2048) return false;
   if (vtnIsCommandPin(key)) return vtnValidCommandId(vtnCommandId(key));
+  if (vtnIsCollectionPin(key)) return vtnCollectionId(key).length > 0;
   const path = vtnPinTargetPath(key);
   return !!path && !path.startsWith('/') && !path.includes('\\') &&
     !/[\x00-\x1f]/.test(path) &&
@@ -662,8 +666,8 @@ function vtnMovePin(list, source, target, after) {
 }
 function vtnMigratedPinPaths(paths, oldPath, newPath, isFolder) {
   return vtnNormalizePinnedPaths(paths.map(key => {
-    if (vtnIsCommandPin(key)) return key;
     const path = vtnPinTargetPath(key);
+    if (path === null) return key;
     const moved = path === oldPath || (isFolder && path.startsWith(oldPath + '/'));
     return moved ? (vtnIsFolderPin(key) ? VTN_FOLDER_PIN_PREFIX : '') +
       newPath + path.slice(oldPath.length) : key;
@@ -4591,6 +4595,7 @@ class VaultTreeView extends ItemView {
     const commands = pins.some(vtnIsCommandPin) ? new Map(vtnRegisteredCommands(this.app).map(c=>[c.id,c])) : new Map();
     for (const key of pins) {
       if (vtnIsCommandPin(key)) { this.renderCommandPin(key,commands.get(vtnCommandId(key)));continue; }
+      if (vtnIsCollectionPin(key)) { this.renderCollectionPin(key);continue; }
       const path = vtnPinTargetPath(key);
       const entry = this.app.vault.getAbstractFileByPath(path);
       const isFolder = vtnIsFolderPin(key);
@@ -4647,6 +4652,43 @@ class VaultTreeView extends ItemView {
     this.attachPinReorder(row,key);this.pinnedList.append(row);
   }
 
+  renderCollectionPin(key) {
+    const row = node('button','vtn-pin-row vtn-pin-collection');
+    row.type = 'button';
+    row.dataset.pinPath = key;
+    const glyph = node('span','vtn-pin-file-icon');
+    setIcon(glyph,'layers');
+    row.append(glyph,node('span','vtn-pin-label'));
+    this.updateCollectionPin(row);
+    row.addEventListener('click',event => {
+      if (this.pinSuppressClick === key) {
+        this.pinSuppressClick = null;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      void this.plugin.openCollectionPin(key);
+    });
+    row.addEventListener('contextmenu',event => this.showPinMenu(event,key,row));
+    row.addEventListener('keydown',event => {
+      if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+        this.showPinMenu(event,key,row);
+        event.preventDefault();
+      }
+    });
+    this.attachPinReorder(row,key);
+    this.pinnedList.append(row);
+  }
+
+  updateCollectionPin(row) {
+    const id = vtnCollectionId(row.dataset.pinPath);
+    const name = this.plugin.suiteCollectionName?.(id);
+    const label = row.querySelector('.vtn-pin-label');
+    const text = name ?? uiText('ui.collection-no-longer-available');
+    if (label.textContent !== text) label.textContent = text;
+    row.classList.toggle('vtn-pin-missing',!name);
+  }
+
   classifyPinnedIcon(file,glyph,row) {
     const saved = this.pinIconCache.get(file.path);
     const mtime = file.stat?.mtime;
@@ -4681,7 +4723,7 @@ class VaultTreeView extends ItemView {
       {separator:true},
       {title:uiText("ui.unpin"),icon:'pin-off',run:()=>this.plugin.unpinFile(path)},
       ...(vtnIsFolderPin(path) ? this.folderProtectionActions(vtnPinTargetPath(path)) : []),
-      ...(!vtnIsCommandPin(path) && isMarkdownFile(this.app.vault.getAbstractFileByPath(path)) ? [
+      ...(!vtnIsCommandPin(path) && !vtnIsCollectionPin(path) && isMarkdownFile(this.app.vault.getAbstractFileByPath(path)) ? [
         {separator:true},
         {title:uiText("ui.edit-categories-cat-sub"),icon:'tags',run:()=>this.openCategoriesForNote(path)},
       ] : []),
@@ -5800,7 +5842,7 @@ class VaultTreeView extends ItemView {
   refreshHighlights() {
     for (const row of this.pinnedList?.querySelectorAll('.vtn-pin-row') || []) {
       const key = row.dataset.pinPath;
-      const active = !vtnIsCommandPin(key) && !row.classList.contains('vtn-pin-missing') &&
+      const active = !vtnIsCommandPin(key) && !vtnIsCollectionPin(key) && !row.classList.contains('vtn-pin-missing') &&
         (vtnIsFolderPin(key) ? vtnPinTargetPath(key) === this.revealedPinFolderPath
           : key === this.activePath);
       if (row.classList.contains('is-active') !== active) row.classList.toggle('is-active',active);
@@ -6453,6 +6495,38 @@ module.exports = class VaultTreeNavigatorPlugin extends Plugin {
 
   refreshPins() { this.forEachView(view => view.applySectionStates()); }
 
+  refreshCollectionPins() {
+    this.forEachView(view => {
+      for (const row of view.pinnedList?.querySelectorAll('.vtn-pin-collection') ?? []) {
+        view.updateCollectionPin(row);
+      }
+    });
+  }
+
+  isCollectionPinned(id) {
+    return this.settings.pinnedPaths.includes(VTN_COLLECTION_PIN_PREFIX + id);
+  }
+
+  setCollectionPinned(id, pinned) {
+    const key = VTN_COLLECTION_PIN_PREFIX + id;
+    if (!pinned) {
+      this.unpinFile(key);
+      return;
+    }
+    if (vtnValidPinPath(key) && this.suiteCollectionName?.(id)) this.addPin(key);
+  }
+
+  async openCollectionPin(key) {
+    if (!this.settings.pinnedPaths.includes(key)) return;
+    const id = vtnCollectionId(key);
+    if (!this.suiteCollectionName?.(id)) {
+      new Notice(uiText('ui.collection-no-longer-available'));
+      this.refreshCollectionPins();
+      return;
+    }
+    await this.suiteOpenCollection?.(id);
+  }
+
   async pinFile(path) {
     const entry = this.app.vault.getAbstractFileByPath(path);
     const key = vtnPinKey(entry);
@@ -6460,6 +6534,10 @@ module.exports = class VaultTreeNavigatorPlugin extends Plugin {
       new Notice(uiText("ui.only-existing-folders-notes-web-links-and"));
       return false;
     }
+    return this.addPin(key);
+  }
+
+  addPin(key) {
     if (this.settings.pinnedPaths.includes(key)) return false;
     if (this.settings.pinnedPaths.length >= VTN_PIN_LIMIT) {new Notice(uiText("ui.up-to-150-pinned-items"));return false;}
     this.settings.pinnedPaths=[...this.settings.pinnedPaths,key];
@@ -6477,10 +6555,7 @@ module.exports = class VaultTreeNavigatorPlugin extends Plugin {
     if(this.settings.pinnedPaths.includes(key))return false;
     if(this.settings.pinnedPaths.length>=VTN_PIN_LIMIT){new Notice(uiText("ui.up-to-150-pinned-items"));return false;}
     this.settings.pinnedCommandLabels={...this.settings.pinnedCommandLabels,[id]:command.name};
-    this.settings.pinnedPaths=[...this.settings.pinnedPaths,key];this.settings.pinnedExpanded=true;
-    this.settings.sectionExpanded={pinned:true,folders:false,search:false,trash:false};
-    this.settings.sectionActive='pinned';
-    this.refreshPins();this.queueSave();return true;
+    return this.addPin(key);
   }
 
   setPinnedCommandAlias(key,value) {
