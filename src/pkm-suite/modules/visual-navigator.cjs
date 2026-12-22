@@ -5376,7 +5376,6 @@ class FolderSourcesModal extends Modal {
     this.collectionId = collectionId;
     this.selectedFolder = null; // an explicit click may select Vault root ('')
     this.expandedFolders = new Set(['']);
-    this.recursive = false;
   }
   onOpen() {
     this.modalEl.classList.add('ovn-modal','ovn-folder-sources-modal');
@@ -5522,11 +5521,6 @@ class FolderSourcesModal extends Modal {
     });
     folderActions.append(create);
     this.contentEl.append(folderActions);
-    const scope = el('label','ovn-source-scope ovn-source-scope-new');
-    const scopeInput=el('input'); scopeInput.type='checkbox'; scopeInput.checked=this.recursive;
-    scopeInput.addEventListener('change',()=>{this.recursive=scopeInput.checked;});
-    scope.append(scopeInput,el('span','',uiText("collections.includeSubfoldersForNewFolder")));
-    this.contentEl.append(scope);
     const error=this.error=el('p','ovn-form-error'); error.setAttribute('role','alert');
     this.contentEl.append(error);
     const actions=el('div','ovn-modal-actions');
@@ -5537,12 +5531,12 @@ class FolderSourcesModal extends Modal {
       if(this.sourceSaving)return;
       error.textContent='';
       if (collection.source.paths.length) { error.textContent=uiText("ui.this-collection-now-uses-manual-links-folders"); return; }
-      const path = this.selectedFolder, recursive = this.recursive;
+      const path = this.selectedFolder;
       if (path === null) { error.textContent=uiText("ui.choose-a-folder-first"); return; }
       const folder = path === '' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(path);
       if (!(folder instanceof TFolder)) { error.textContent=uiText("ui.the-selected-folder-no-longer-exists"); return; }
       if(!await vnSaveCollectionSource(this,store=>{
-        if(!store.addFolderSource(collection.id,path,recursive))throw Error(uiText("ui.folders-could-not-be-assigned-vault-and-individual-folders"));
+        if(!store.addFolderSource(collection.id,path))throw Error(uiText("ui.folders-could-not-be-assigned-vault-and-individual-folders"));
       }))return;
       if(this.selectedFolder===path)this.selectedFolder=null;
       this.render();

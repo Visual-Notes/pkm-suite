@@ -989,9 +989,8 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 .ovn-folder-sources-modal .ovn-source-details { flex:1 1 190px; display:flex; flex-direction:column; gap:2px; }
 .ovn-folder-sources-modal .ovn-source-error { color:var(--text-error); }
 .ovn-folder-sources-modal .ovn-source-scope { display:inline-flex; align-items:center; gap:8px; font-size:var(--font-ui-small); cursor:pointer; }
-.ovn-folder-sources-modal .ovn-source-scope-new { margin:12px 0 4px; }
 .ovn-folder-sources-modal .ovn-source-hint { color:var(--text-muted); font-size:var(--font-ui-small); }
-.ovn-folder-sources-modal .ovn-folder-source-create { margin-top: 8px; }
+.ovn-folder-sources-modal .ovn-folder-source-create { margin-top: 14px; }
 .ovn-collection-create-folder-modal .dropdown { display: block; width: 100%; margin-top: 7px; }
 
 /* v0.1.176 – Folder source entries: path, recursion, then actions on separate lines.
