@@ -351,6 +351,7 @@ module.exports = {
   "calendar.deleteTitle": "Termin in den Papierkorb verschieben?",
   "calendar.trash": "In den Papierkorb",
   "calendar.trashed": "Termin in den Papierkorb verschoben.",
+  "calendar.trashNotMoved": "Obsidian hat den Termin nicht in den Papierkorb verschoben.",
   "calendar.deleteConfirm": "„{title}“ wird zusammen mit allen zugehörigen Anhängen in den Obsidian-Papierkorb verschoben.",
   "calendar.deleteAttachmentsBlocked": "Der Termin kann erst gelöscht werden, wenn alle Anhänge eindeutig zugeordnet sind und mit in den Papierkorb verschoben werden können.",
   "calendar.deleteAttachmentsChanged": "Die Anhänge oder ihre Verknüpfungen haben sich geändert. Bitte öffne den Löschdialog erneut.",

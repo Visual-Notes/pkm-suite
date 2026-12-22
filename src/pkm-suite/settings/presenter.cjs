@@ -12,7 +12,6 @@ function createSuitePresenter(suite,{validate=()=>{}}={}){
   const oldPreferences=suite.storage.data.preferences,newPreferences=settings.preferences;
   const preferenceKeys=new Set([...Object.keys(oldPreferences),...Object.keys(newPreferences)]);
   if([...preferenceKeys].some(key=>!['appearance','calendarEnabled','dialogWidths','folderProtection','sharedDefaults','starterBasePending'].includes(key)&&canonical(oldPreferences[key])!==canonical(newPreferences[key])))throw Error('Live preference application not yet supported');
-  const protectionChanged=canonical(oldPreferences.folderProtection)!==canonical(newPreferences.folderProtection);
   const nav=modulesChanged.includes('visual-navigator')?suite.getModule('visual-navigator'):null;
   if(modulesChanged.includes('visual-navigator')&&(!nav||!settings.modules['visual-navigator']))throw Error('Live navigation module unavailable');
   const before=copy(suite.storage.data),previousModule=nav?copy(nav.store.data):null;
@@ -49,7 +48,6 @@ function createSuitePresenter(suite,{validate=()=>{}}={}){
    if(newPreferences.calendarEnabled&&!oldCalendar){try{await suite.startModule('event-calendar');startedCalendar=true;presenter.calendarIssue=null;}catch(error){presenter.calendarIssue=error.message;}}
    else if(!newPreferences.calendarEnabled&&oldCalendar)await suite.stopModule('event-calendar');
    suite.storage.acceptPresentation?.(suite.storage.data);
-   if(protectionChanged)suite.app.workspace.trigger('pkm-suite:folder-protection-changed');
    for(const {view,tree,cards}of views){if(view.treeEl&&tree!==undefined)view.treeEl.scrollTop=tree;if(view.cardsEl&&cards!==undefined)view.cardsEl.scrollTop=cards;}
   }catch(error){
    suite.storage.data=before;if(nav)nav.store.data=previousModule;

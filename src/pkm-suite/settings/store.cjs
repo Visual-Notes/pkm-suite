@@ -370,6 +370,7 @@ class SingleSettings {
   }
   getUi() { return copy(this.meta.ui); }
   getSettings() { return copy(this._best()?.payload.settings || this.readFallback || null); }
+  getPreference(key) { return copy((this._best()?.payload.settings || this.readFallback)?.preferences?.[key]); }
   status() {
     return {settings: this.getSettings(), revision: revision(this._best()), pending: !!this.meta.pending,
       readOnly: !this._best(), durable: !this.dirtyCache, receiveIssue: this.issue, receiveKind:this.issueKind, writeIssue: this.writeIssue,

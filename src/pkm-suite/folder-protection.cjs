@@ -59,9 +59,14 @@ class FolderProtection {
   }
 
   get settings() {
-    const saved = this.suite.storage?.data?.preferences?.folderProtection;
-    if (!this.cachedSettings || saved !== this.cachedSource) {
-      this.cachedSource = saved;
+    // Applying other settings can wait until an open editor or dialog closes.
+    // Both the guard and its UI read the verified rules as soon as they arrive.
+    const store = this.suite.settingsStore;
+    const saved = store ? store.getPreference('folderProtection')
+      : this.suite.storage?.data?.preferences?.folderProtection;
+    const source = store ? JSON.stringify(saved) : saved;
+    if (!this.cachedSettings || source !== this.cachedSource) {
+      this.cachedSource = source;
       const rules = normalizeRules({rules:this.unsavedRenames.reduce(moveRules, normalizeRules(saved))});
       this.cachedSettings = {rules, paths:rules.map(rule => rule.path)};
     }
@@ -78,6 +83,13 @@ class FolderProtection {
     return strongestMatch(this.settings.rules, root => contains(root, path) || contains(path, root));
   }
 
+  blockedRule(paths) {
+    for (const path of paths) {
+      const rule = this.affects(path);
+      if (rule?.mode === 'block') return rule;
+    }
+  }
+
   modeFor(path) {
     return this.settings.rules.find(rule => rule.path === path)?.mode;
   }
@@ -92,9 +104,10 @@ class FolderProtection {
       const current = this.unsavedRenames.reduce(moveRules, normalizeRules(next.preferences.folderProtection));
       next.preferences.folderProtection = {rules:normalizeRules({rules:update(current)})};
     });
+    const needsRefresh = !this.suite.settingsStore || this.unsavedRenames.length;
     this.unsavedRenames = [];
     this.cachedSettings = null;
-    this.app.workspace.trigger('pkm-suite:folder-protection-changed');
+    if (needsRefresh) this.app.workspace.trigger('pkm-suite:folder-protection-changed');
   }
 
   async setMode(path, mode) {

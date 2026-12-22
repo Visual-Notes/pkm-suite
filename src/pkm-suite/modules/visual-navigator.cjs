@@ -4325,7 +4325,8 @@ async function vnApplyNotesTrash(app,plan,assertCurrent=async()=>{}){
       await vnAssertTrashEntry(app,entry,"ui.note-changed-during-deletion-2");
       await moveToTrash(entry.file);
       if(app.vault.getAbstractFileByPath(entry.path))
-        throw new Error(uiText("ui.obsidian-couldn-t-delete-the-file-or-folder")+': '+entry.path);
+        throw new Error(plan.localTrash ? uiText("calendar.trashNotMoved")
+          : uiText("ui.obsidian-couldn-t-delete-the-file-or-folder")+': '+entry.path);
       result.deleted.push(entry.path);
     }
   }catch(error){result.errors.push(error?.message||String(error));}
@@ -4440,7 +4441,21 @@ class VnNotesTrashModal extends Modal{
         footer.before(blocked);
         return;
       }
-      confirm.disabled=false;
+      if(this.localTrash){
+        const guard=protectionFor(this.app);
+        const paths=[...entries,...assets].map(entry=>entry.path);
+        const error=el('p','ovn-form-error');
+        footer.before(error);
+        const update=()=>{
+          if(this.busy||this.result)return;
+          const rule=guard?.blockedRule(paths);
+          error.textContent=rule ? guard.message(rule) : '';
+          error.hidden=!rule;
+          confirm.disabled=Boolean(rule);
+        };
+        this.protectionEvent=this.app.workspace.on('pkm-suite:folder-protection-changed',update);
+        update();
+      }else confirm.disabled=false;
     }catch(error){status.textContent=uiText("ui.nothing-deleted-yet")+error.message;}
     confirm.onclick=async()=>{
       if(this.busy||!this.plan||confirm.disabled)return;this.busy=true;cancel.disabled=confirm.disabled=true;
@@ -4451,7 +4466,7 @@ class VnNotesTrashModal extends Modal{
       try{this.onResult?.(result);}catch(error){console.error('[PKM Suite] Papierkorb-Ergebnis anzeigen',error);}
       if(result.errors.length){
         status.hidden=false;
-        status.textContent=(fileSelection
+        status.textContent=this.localTrash ? result.errors.join(' ') : (fileSelection
           ? uiText("bases.fileDeletionFailed",{deleted:result.deleted.length,total:this.plan.entries.length})
           : result.deleted.length+uiText("ui.from")+this.plan.entries.length+uiText("ui.notes-deleted-more-notes-remain"))+result.errors.join(' ');
         if(plan.assets.length)footer.before(el('p','',uiText(fileSelection ? "bases.filesIncomplete" : "batchTrash.notesIncomplete")));
@@ -4477,10 +4492,13 @@ class VnNotesTrashModal extends Modal{
       const completed=fileSelection
         ? uiText("bases.filesDeleted",{count:result.deleted.length,attachments:result.assets.length,action:this.deletion.completed})
         : result.deleted.length+uiText("ui.notes-and")+result.assets.length+uiText("ui.annexes")+this.deletion.completed+'.';
-      new Notice(completed+' '+new Set(result.retained.map(x=>x.path)).size+uiText("ui.linked-files-are-retained"));
+      new Notice(this.localTrash ? uiText("calendar.trashed")
+        : completed+' '+new Set(result.retained.map(x=>x.path)).size+uiText("ui.linked-files-are-retained"));
     };
   }
   onClose(){
+    if(this.protectionEvent)this.app.workspace.offref(this.protectionEvent);
+    this.protectionEvent=null;
     this.contentEl.replaceChildren();
     this.finish(this.result?.deleted.length===this.paths.length);
   }

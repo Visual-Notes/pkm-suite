@@ -351,6 +351,7 @@ module.exports = {
   "calendar.deleteTitle": "Move event to trash?",
   "calendar.trash": "Move to trash",
   "calendar.trashed": "Event moved to trash.",
+  "calendar.trashNotMoved": "Obsidian did not move the event to the trash.",
   "calendar.deleteConfirm": "“{title}” and all of its attachments will be moved to the Obsidian trash.",
   "calendar.deleteAttachmentsBlocked": "The event can only be deleted once all of its attachments can be verified and moved to the trash with it.",
   "calendar.deleteAttachmentsChanged": "The attachments or their links have changed. Reopen the deletion dialog.",

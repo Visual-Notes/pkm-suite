@@ -30,7 +30,11 @@ async function create(plugin,{initialPresentation=null,legacyInitialization=fals
  const ports=createObsidianPorts({app,base,path,key:PREFIX,replace});
  const transport=legacyInitialization?null:syncFile({app,base,key:PREFIX,deviceId,io:ports.io,replace,validateLegacy:value=>validateRoot(value,validators)});
  const reading=initialPresentation||await fallback(plugin,validators);
- const store=new SingleSettings({deviceId,...ports,io:transport?.io||ports.io,validate:root=>validateRoot(root,validators),project:root=>codec.split(root,{device:{}}),units:codec.units,assemble:codec.assemble,readFallback:reading});
+ const store=new SingleSettings({deviceId,...ports,io:transport?.io||ports.io,validate:root=>validateRoot(root,validators),project:root=>codec.split(root,{device:{}}),units:codec.units,assemble:codec.assemble,readFallback:reading,onChange:({settings,previous})=>{
+  if(plugin.settingsStore===store&&!plugin.stopping&&
+     canonical(previous?.preferences.folderProtection)!==canonical(settings.preferences.folderProtection))
+   app.workspace.trigger('pkm-suite:folder-protection-changed');
+ }});
  transport?.bind(store);
  await store.open();
  const bridge=new SettingsBridge({store,codec,initialSettings:reading});Object.assign(bridge,{adapter:app.vault.adapter,base,path,configDir:app.vault.configDir,validators});if(store.getSettings())await bridge.open();
@@ -43,6 +47,7 @@ function start(plugin,context){
  const presenter=context.presenter=createSuitePresenter(plugin,{validate:root=>validateRoot(root,context.bridge.validators)});
  const runtime=context.runtime=new SettingsRuntime({store:context.store,subscribe:obsidianSubscription(plugin.app,[context.path,location(plugin).path]),initialSettings:codec.split(context.bridge.data,{device:{}}),canApply:()=>!context.bridge.pending&&!plugin.stopping&&!plugin.syncApplyBlocked(),apply:presenter,onStatus:()=>plugin.refreshSyncStatus()});
  context.bridge.onCommit=()=>runtime.request();plugin.settingsRuntime=runtime;plugin.settingsStore=context.store;
+ plugin.app.workspace.trigger('pkm-suite:folder-protection-changed');
  void runtime.start();return runtime;
 }
 function lockLegacy(plugin,storage){

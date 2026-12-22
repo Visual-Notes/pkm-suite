@@ -40,7 +40,7 @@ function withSettingsScroll(root,render){
 const COLLECTIONS_INTRO_VERSION='pkm-suite-collections-introduced-version';
 class SuiteSettings extends PluginSettingTab{
  constructor(app,plugin){super(app,plugin);this.plugin=plugin;this.section='general';this.activeTab=null;}
- hide(){this.settingsLayoutObserver?.disconnect();this.activeTab?.hide?.();this.activeTab=null;this.containerEl?.classList.remove('pkm-suite-settings-content');}
+ hide(){this.settingsLayoutObserver?.disconnect();if(this.folderProtectionEvent)this.app.workspace.offref(this.folderProtectionEvent);this.folderProtectionEvent=null;this.activeTab?.hide?.();this.activeTab=null;this.containerEl?.classList.remove('pkm-suite-settings-content');}
  display(){
   const sameSection=this.renderedSection===this.section;
   this.renderedSection=this.section;
@@ -76,7 +76,8 @@ class SuiteSettings extends PluginSettingTab{
   if(this.section==='folders'){
    const content=root.createDiv({cls:'pkm-suite-module-settings'});
    content.createEl('h3',{text:t('folderProtection.title')});
-   this.plugin.folderProtection.render(content.createDiv());
+   const update=this.plugin.folderProtection.render(content.createDiv());
+   this.folderProtectionEvent=this.app.workspace.on('pkm-suite:folder-protection-changed',update);
    this.plugin.tabs.get('vault-tree-navigator')?.renderFolderSettings(content);
    return;
   }
