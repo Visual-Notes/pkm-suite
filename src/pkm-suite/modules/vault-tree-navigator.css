@@ -757,7 +757,6 @@ body:not(.is-mobile) .workspace-split.mod-left-split:not(.is-sidedock-collapsed)
 .vtn-root button.vtn-trash-empty { font:inherit; font-size: var(--font-ui-small);padding:5px 9px;border-radius:6px;cursor:pointer; }
 .vtn-root button.vtn-trash-empty:hover:not(:disabled) {filter:brightness(.90);}
 .vtn-root button.vtn-trash-empty:disabled {opacity:.5;cursor:default;}
-.vtn-trash-confirm-word {width:100%;margin:6px 0;}
 .vtn-bookmark-explain { padding:12px 14px; border-radius:7px; background:var(--background-secondary); color:var(--text-normal); line-height:1.55; }
 
 /* 0.1.60: Subtle drag destination marker. Only target folder rows (or the

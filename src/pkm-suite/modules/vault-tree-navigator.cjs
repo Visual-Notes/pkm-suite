@@ -3960,14 +3960,7 @@ class VaultTreePermanentTrashModal extends Modal {
       uiText("ui.trash-file", {0: (this.options.entry.path)})));
     this.detailsEl = node('p','vtn-trash-caution',all ? uiText("ui.check-complete-trash-content") : uiText("ui.the-file-is-checked-again-immediately-before"));
     this.contentEl.appendChild(this.detailsEl);
-    if (all) {
-      this.contentEl.appendChild(node('p','vtn-trash-caution',
-        uiText("trash.emptyWarning",{word:uiText("trash.confirmWord")})));
-      const label = node('label','vtn-trash-restore-path',uiText("ui.confirmation"));
-      this.word = node('input','vtn-trash-confirm-word'); this.word.type='text';
-      this.word.placeholder=uiText("trash.confirmWord"); this.word.setAttribute('aria-label',uiText("trash.enterConfirmWord",{word:this.word.placeholder}));
-      label.append(this.word); this.contentEl.appendChild(label);
-    } else {
+    if (!all) {
       const label = node('label','vtn-trash-acknowledgment');
       this.ack = node('input'); this.ack.type='checkbox';
       label.append(this.ack,node('span','',uiText("ui.i-want-to-finally-delete-this-file")));
@@ -3980,11 +3973,12 @@ class VaultTreePermanentTrashModal extends Modal {
     this.confirm=node('button','mod-warning vtn-trash-submit',all?uiText("ui.wastebasket-finally-empty"):uiText("ui.delete-definitively"));
     this.confirm.type='button'; this.confirm.disabled=true;
     this.confirm.addEventListener('click',()=>void this.perform());
-    if (all) this.word.addEventListener('input',()=>this.updateConfirm());
-    else this.ack.addEventListener('change',()=>this.updateConfirm());
+    if (!all) this.ack.addEventListener('change',()=>this.updateConfirm());
     actions.append(cancel,this.confirm); this.contentEl.appendChild(actions);
-    if (all) void this.loadSnapshot();
-    else this.updateConfirm();
+    if (all) {
+      cancel.focus();
+      void this.loadSnapshot();
+    } else this.updateConfirm();
   }
   async loadSnapshot() {
     try {
@@ -4035,14 +4029,13 @@ class VaultTreePermanentTrashModal extends Modal {
     actions.append(done);
     content.append(actions);
     this.confirm = null;
-    this.word = null;
     this.errorEl = null;
     this.detailsEl = null;
   }
   updateConfirm() {
     if (!this.confirm) return;
     this.confirm.disabled=this.running || Boolean(this.plugin.vtnTrashDeleteBusy) || !vtnUsesLocalTrash(this.app) ||
-      (this.options.mode==='all' ? !this.snapshot || this.word?.value !== uiText("trash.confirmWord") : !this.ack?.checked);
+      (this.options.mode==='all' ? !this.snapshot : !this.ack?.checked);
   }
   async perform() {
     this.updateConfirm();
