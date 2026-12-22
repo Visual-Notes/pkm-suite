@@ -4702,7 +4702,15 @@ function vnSaveCollectionSource(modal,change,{createCollection=false}={}){
   const operation=(plugin.sourceSaveQueue||Promise.resolve()).catch(()=>{}).then(async()=>{
     let slots=[], undoCreation;
     try{
-      await plugin.suiteAssertCurrent?.();
+      const currentSettings=await plugin.suiteAssertCurrent?.();
+      if(plugin.folderSourcesModal===modal){
+        const received=currentSettings?.modules?.['visual-navigator'];
+        const current=received?.containers.find(item=>item.id===modal.collectionId);
+        const shown=plugin.store.get(modal.collectionId);
+        if(received&&(!current||JSON.stringify(normalizeFolderSources(current.source?.folders))!==
+           JSON.stringify(normalizeFolderSources(shown?.source?.folders))))
+          throw Error(uiText('collections.folderAssignmentChanged'));
+      }
       const data=plugin.store.data,collection=plugin.store.get(modal.collectionId);
       if(!collection||collection.kind!=='collection')throw Error(uiText("ui.the-collection-no-longer-exists"));
       const targets=[[data,'propertyFields'],[data,'trash'],[plugin.store,'lastTrashId'],[collection,'source'],[collection,'cardOrder']];
@@ -5379,6 +5387,7 @@ class FolderSourcesModal extends Modal {
     if (this.plugin.folderSourcesModal === this) this.plugin.folderSourcesModal = null;
   }
   render(focusedPath = null) {
+    const previousTreeScroll = this.contentEl.querySelector('.ovn-folder-tree')?.scrollTop ?? 0;
     this.contentEl.replaceChildren();
     const collection = this.plugin.store.get(this.collectionId);
     if (!collection || collection.kind !== 'collection') {
@@ -5498,6 +5507,7 @@ class FolderSourcesModal extends Modal {
     };
     this.contentEl.append(tree);
     renderTree(focusedPath, focusedPath !== null);
+    if (focusedPath === null) tree.scrollTop = previousTreeScroll;
     const folderActions = el('div', 'ovn-folder-source-create');
     const create = el('button', '', uiText('collections.createFolder'));
     create.type = 'button';
@@ -5515,7 +5525,7 @@ class FolderSourcesModal extends Modal {
     const scope = el('label','ovn-source-scope ovn-source-scope-new');
     const scopeInput=el('input'); scopeInput.type='checkbox'; scopeInput.checked=this.recursive;
     scopeInput.addEventListener('change',()=>{this.recursive=scopeInput.checked;});
-    scope.append(scopeInput,el('span','',uiText("ui.include-subfolders")));
+    scope.append(scopeInput,el('span','',uiText("collections.includeSubfoldersForNewFolder")));
     this.contentEl.append(scope);
     const error=this.error=el('p','ovn-form-error'); error.setAttribute('role','alert');
     this.contentEl.append(error);
@@ -5527,13 +5537,14 @@ class FolderSourcesModal extends Modal {
       if(this.sourceSaving)return;
       error.textContent='';
       if (collection.source.paths.length) { error.textContent=uiText("ui.this-collection-now-uses-manual-links-folders"); return; }
-      if (this.selectedFolder === null) { error.textContent=uiText("ui.choose-a-folder-first"); return; }
-      const folder = this.selectedFolder === '' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(this.selectedFolder);
+      const path = this.selectedFolder, recursive = this.recursive;
+      if (path === null) { error.textContent=uiText("ui.choose-a-folder-first"); return; }
+      const folder = path === '' ? this.app.vault.getRoot() : this.app.vault.getAbstractFileByPath(path);
       if (!(folder instanceof TFolder)) { error.textContent=uiText("ui.the-selected-folder-no-longer-exists"); return; }
       if(!await vnSaveCollectionSource(this,store=>{
-        if(!store.addFolderSource(collection.id,this.selectedFolder,this.recursive))throw Error(uiText("ui.folders-could-not-be-assigned-vault-and-individual-folders"));
+        if(!store.addFolderSource(collection.id,path,recursive))throw Error(uiText("ui.folders-could-not-be-assigned-vault-and-individual-folders"));
       }))return;
-      this.selectedFolder=null;
+      if(this.selectedFolder===path)this.selectedFolder=null;
       this.render();
     });
     actions.append(cancel,add); this.contentEl.append(actions);

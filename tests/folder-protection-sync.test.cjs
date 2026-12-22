@@ -40,6 +40,7 @@ function device(disk) {
   const entries = new Map(['SYSTEM', 'SYSTEM/ARCHIV', 'SYSTEM/BASES', 'SYSTEM/CALENDAR', 'SYSTEM/VORLAGEN']
     .map(path => [path, new TFolder(path)]));
   const workspace = events();
+  workspace.getLeavesOfType = () => [];
   const vault = {...events(), adapter, configDir:'.obsidian',
     getAbstractFileByPath:path => entries.get(path),
     trash:async file => { entries.delete(file.path); }
@@ -63,15 +64,19 @@ async function connect(plugin) {
   return runtime;
 }
 
+async function seedSettings(plugin, modules, preferences) {
+  const seed = await create(plugin, {legacyInitialization:true});
+  await seed.store.initialize({schemaVersion:1, migration:{},
+    modules:{...Object.fromEntries(Object.keys(plugin.definitions).map(id => [id,null])), ...modules},
+    preferences:{calendarEnabled:false, ...preferences}
+  });
+  await seed.bridge.close();
+}
+
 test('removing an old parent rule reaches a device with a dialog open', async t => {
   const disk = new Map([['.obsidian/plugins/pkm-suite', null]]);
   const desktop = device(disk), phone = device(disk);
-  const seed = await create(desktop, {legacyInitialization:true});
-  await seed.store.initialize({schemaVersion:1, migration:{},
-    modules:Object.fromEntries(Object.keys(desktop.definitions).map(id => [id,null])),
-    preferences:{calendarEnabled:true, folderProtection:{paths:['SYSTEM'], mode:'block'}}
-  });
-  await seed.bridge.close();
+  await seedSettings(desktop, {}, {folderProtection:{paths:['SYSTEM'], mode:'block'}});
   const desktopRuntime = await connect(desktop);
   const phoneRuntime = await connect(phone);
   t.after(async () => {
@@ -109,4 +114,52 @@ test('removing an old parent rule reaches a device with a dialog open', async t 
   await desktopRuntime.request();
   assert.equal(desktop.guard.blockedRule(['SYSTEM/BASES/Sub/Note.md']), undefined);
   assert.equal(desktop.guard.modeFor('SYSTEM/VORLAGEN'), 'block');
+});
+
+test('a synced folder assignment refreshes the open collection dialog in both directions', async t => {
+  const disk = new Map([['.obsidian/plugins/pkm-suite', null]]);
+  const desktop = device(disk), phone = device(disk);
+  const moduleId = 'visual-navigator';
+  const folder = {path:'Project', recursive:false, excludedFolders:['Project/Archive']};
+  const collection = {id:'project', name:'Project', kind:'collection', source:{folders:[folder]}};
+  await seedSettings(desktop, {[moduleId]:{containers:[collection]}}, {});
+  const desktopRuntime = await connect(desktop);
+  const phoneRuntime = await connect(phone);
+  t.after(async () => {
+    await Promise.all([desktopRuntime.stop(), phoneRuntime.stop()]);
+    desktop.guard.dispose();
+    phone.guard.dispose();
+  });
+
+  const displayed = [];
+  const dialog = {collectionId:collection.id, selectedFolder:'New folder', recursive:false,
+    render() { displayed.push(nav.store.get(this.collectionId).source.folders[0]); }};
+  const nav = {folderSourcesModal:dialog, store:{data:phone.storage.readModule(moduleId),
+    get(id) { return this.data.containers.find(item => item.id === id); }},
+    commit({persist}) { assert.equal(persist,false); }};
+  phone.getModule = id => id === moduleId ? nav : null;
+  phone.syncApplyBlocked = () => dialog.sourceSaving === true;
+  phone.applyAppearance = () => {};
+  const update = async (plugin, recursive) => {
+    await plugin.storage.enqueue(next => {
+      next.modules[moduleId].containers[0].source.folders[0].recursive = recursive;
+    });
+  };
+  await update(desktop,true);
+  await phoneRuntime.request();
+  assert.deepEqual(displayed,[{...folder,recursive:true}]);
+  assert.equal(dialog.selectedFolder,'New folder');
+  assert.equal(dialog.recursive,false);
+
+  dialog.sourceSaving = true;
+  await update(desktop,false);
+  await phoneRuntime.request();
+  assert.equal(displayed.length,1);
+  dialog.sourceSaving = false;
+  await phoneRuntime.request();
+  assert.deepEqual(displayed,[{...folder,recursive:true},folder]);
+
+  await update(phone,true);
+  await desktopRuntime.request();
+  assert.deepEqual(desktop.settingsStore.getSettings().modules[moduleId].containers[0].source.folders,[{...folder,recursive:true}]);
 });

@@ -47,6 +47,12 @@ function createSuitePresenter(suite,{validate=()=>{}}={}){
    if(nav)await nav.commit({persist:false});
    if(newPreferences.calendarEnabled&&!oldCalendar){try{await suite.startModule('event-calendar');startedCalendar=true;presenter.calendarIssue=null;}catch(error){presenter.calendarIssue=error.message;}}
    else if(!newPreferences.calendarEnabled&&oldCalendar)await suite.stopModule('event-calendar');
+   const folderDialog=nav?.folderSourcesModal;
+   if(folderDialog&&!folderDialog.sourceSaving){
+    const id=folderDialog.collectionId;
+    const previous=previousModule.containers.find(item=>item.id===id);
+    if(canonical(previous)!==canonical(nav.store.get(id)??undefined))folderDialog.render();
+   }
    suite.storage.acceptPresentation?.(suite.storage.data);
    for(const {view,tree,cards}of views){if(view.treeEl&&tree!==undefined)view.treeEl.scrollTop=tree;if(view.cardsEl&&cards!==undefined)view.cardsEl.scrollTop=cards;}
   }catch(error){

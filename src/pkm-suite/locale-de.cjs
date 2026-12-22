@@ -2506,6 +2506,8 @@ module.exports = {
   "collections.cardsSelected": "{count} Karten ausgewählt",
   "collections.duplicateNote": "Notiz duplizieren",
   "collections.assignFolder": "Ordner zuordnen",
+  "collections.includeSubfoldersForNewFolder": "Unterordner bei neuer Zuordnung einbeziehen",
+  "collections.folderAssignmentChanged": "Die Ordnerzuordnung wurde auf einem anderen Gerät geändert. Prüfe die aktualisierte Zuordnung.",
   "collections.createFolder": "Ordner erstellen",
   "collections.parentFolder": "Übergeordneter Ordner",
   "collections.createLinkedCollection": "Sammlung erstellen und verknüpfen",

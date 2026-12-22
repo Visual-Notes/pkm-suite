@@ -2506,6 +2506,8 @@ module.exports = {
   "collections.cardsSelected": "{count} cards selected",
   "collections.duplicateNote": "Duplicate note",
   "collections.assignFolder": "Assign folder",
+  "collections.includeSubfoldersForNewFolder": "Include subfolders for the new assignment",
+  "collections.folderAssignmentChanged": "The folder assignment changed on another device. Check the updated assignment.",
   "collections.createFolder": "Create folder",
   "collections.parentFolder": "Parent folder",
   "collections.createLinkedCollection": "Create collection and link",
