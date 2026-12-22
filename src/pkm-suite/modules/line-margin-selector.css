@@ -355,6 +355,21 @@
   display: none;
 }
 
+/* Obsidian reveals these inline delimiters when the cursor or selection
+ * enters a formatted range. Keep the formatted text and its native commands. */
+.markdown-source-view.is-live-preview.mod-cm6 .cm-formatting:is(
+  .cm-formatting-strong,
+  .cm-formatting-em,
+  .cm-formatting-strikethrough,
+  .cm-formatting-highlight,
+  .cm-formatting-code,
+  .cm-comment-start,
+  .cm-comment-end
+),
+.markdown-source-view.is-live-preview.mod-cm6 .cm-line:not(.HyperMD-math) .cm-formatting-math {
+  display: none !important;
+}
+
 /* 0.18.138: One visual line per *actual* trailing quoted `>` line in a
    rendered callout. No Markdown modification and no injected DOM children. */
 .callout-content.lms-callout-trailing-empties::after {
