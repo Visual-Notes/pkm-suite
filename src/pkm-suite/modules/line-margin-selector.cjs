@@ -7,7 +7,7 @@ const lmsPdfWidth=require('../pdf-width.cjs');
 const {openMobileWeblink}=require('../mobile-weblink.cjs');
 const {observeBackdrop,withBackdropChange,normalizeNoteBackdrop,noteBackdropColor}=require('../backdrop.cjs');
 const {normalizeLightbox,changeLightbox,lightboxGeometry,lightboxBackground,lightboxInk}=require('../lightbox.cjs');
-const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, setIcon, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField } = require("obsidian");
+const { getLanguage, Plugin, PluginSettingTab, Setting, Menu, Modal, Notice, setIcon, TFile, TFolder, MarkdownRenderChild, requestUrl, getFrontMatterInfo, parseYaml, editorLivePreviewField, debounce } = require("obsidian");
 const uiText = require('../localization.cjs').createUiTranslator(getLanguage);
 const { ViewPlugin, EditorView, Decoration, WidgetType, keymap } = require("@codemirror/view");
 const { EditorSelection, EditorState, ChangeSet, Transaction, StateField, Prec } = require("@codemirror/state");
@@ -26,6 +26,7 @@ const DEFAULT_YOUTUBE_WIDTH_MODE = 'native'; // Native Obsidian sizing until opt
 const DEFAULT_YOUTUBE_FIXED_WIDTH = 800;
 const DEFAULT_YOUTUBE_POSTER_ENABLED = true; // One-click thumbnail preview, no changes to Markdown.
 const MOBILE_BLOCK_MENU_DELAY = 500;
+const EDITOR_SUBMENU_HOVER_DELAY = 150;
 function lmsYoutubeSizingMode(value) {
   return ['native', 'fixed', 'fluid'].includes(value) ? value : DEFAULT_YOUTUBE_WIDTH_MODE;
 }
@@ -15533,6 +15534,11 @@ const editorExtension = [
     // OS-Menü würde sich nicht durch Obsidian-CSS anpassen lassen.
     const menu = new Menu();
     menu.setUseNativeMenu(false);
+    // Keep Obsidian's submenu positioning and cancellation on this menu instance.
+    if (!this.mobileSurface && typeof menu.openSubmenu === 'function' &&
+        typeof menu.openSubmenuSoon?.cancel === 'function' && typeof debounce === 'function') {
+      menu.openSubmenuSoon = debounce(menu.openSubmenu.bind(menu), EDITOR_SUBMENU_HOVER_DELAY, true);
+    }
     const sectionOrder = [
       'insert.list', 'insert.quote', 'insert.callout', 'insert.table',
       'insert.code', 'insert.rule', 'insert.weblink', 'insert.youtube', 'insert.file', 'insert.grid',
