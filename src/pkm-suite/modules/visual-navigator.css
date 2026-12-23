@@ -2186,8 +2186,7 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
 /* VN 0.1.233: heading text indented consistently with VTN Dateien / Angeheftet
    / Ordnerstruktur. Preserve the two-row layout and right-aligned buttons. */
 /* VN 0.1.207: a permanent two-row heading in both VN panes, independent
-   of viewport or split widths. The header title remains beside its info icon;
-   actions form their own, right-aligned row. Use native Obsidian UI sizing. */
+   of viewport or split widths. Actions form their own, right-aligned row. */
 .ovn-root .ovn-nav-pane > .ovn-header,
 .ovn-root .ovn-cards-pane > .ovn-cards-header {
   display: flex;
@@ -2195,8 +2194,8 @@ body.is-mobile :is(.ovn-action-menu,.vtn-context-menu) {
   flex-wrap: nowrap;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 6px;
-  min-height: 104px;
+  gap: 10px;
+  min-height: 108px;
   padding: 9px 10px 9px 22px;
 }
 /* VN 0.1.235: Align "Notizvorschauen" with "Dateien" / "Sammlungen".
@@ -3573,15 +3572,16 @@ body.is-mobile .ovn-root .ovn-container-branch:not(.is-expanded) > .ovn-containe
  background:color-mix(in srgb,var(--ovn-container-accent) 9%,var(--background-primary-alt));
 }
 
-/* Keep the existing expanded group styling on phones. */
+/* Use one continuous surface for an expanded group on phones. */
 :where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded {
- --ovn-open-group-background:color-mix(in srgb,var(--ovn-navigation-active-accent) 14%,var(--background-primary));
  border-color:var(--ovn-navigation-active-accent);
 }
-body.theme-light:where(.is-mobile) .ovn-root .ovn-container-branch.is-expanded {--ovn-open-group-background:#e6eaee;}
-:where(body.is-mobile) .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
- background:var(--ovn-open-group-background);
+body.is-mobile .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node {
+ background:transparent;
  font-weight:500;
+}
+body.is-mobile .ovn-root .ovn-container-branch.is-expanded > .ovn-container-row > .ovn-container.is-node.has-color {
+ background:color-mix(in srgb,var(--ovn-container-accent) 9%,transparent);
 }
 .ovn-root .ovn-container-branch.is-expanded.is-selected-branch {
  border-color:var(--ovn-navigation-active-accent);
@@ -3657,6 +3657,20 @@ body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > 
 }
 body.is-mobile :is(.ovn-mobile-primary-navigation,.ovn-mobile-drawer-toolbar) > .ovn-mobile-home[aria-pressed="true"] {
   font-weight:500;opacity:1;border-color:color-mix(in srgb,var(--background-modifier-border) 20%,var(--text-muted) 80%);
+}
+body.is-mobile .vn-mobile-view-titlebar.ovn-mobile-calendar-navigation {
+  justify-content:flex-start;gap:8px;min-height:60px;padding-inline:8px;
+  border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .ovn-mobile-calendar-navigation > .ovn-mobile-home {
+  flex:1 1 0;opacity:1;justify-content:center;min-height:44px;
+  padding-inline:6px;background:var(--background-primary-alt);
+}
+body.is-mobile .ovn-mobile-calendar-navigation > .ovn-mobile-home .ovn-mobile-nav-label {
+  display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+body.is-mobile .workspace-leaf-content[data-type="event-calendar-view"]:has(> .ovn-mobile-calendar-navigation) > .view-header {
+  display:none !important;
 }
 body.is-mobile .ovn-root .ovn-current-container-header {justify-content:flex-start;text-align:left;}
 body.is-mobile :is(.ovn-current-container-title,.ovn-card-title,.ovn-mobile-note-title-in-content,.lms-modal-editor-title) {text-align:left;justify-content:flex-start;}

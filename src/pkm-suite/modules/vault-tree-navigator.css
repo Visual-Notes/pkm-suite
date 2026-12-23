@@ -1034,8 +1034,8 @@ body.is-mobile .vtn-root .vtn-pinned-list > button.vtn-add-command { min-height:
   flex-wrap: nowrap;
   align-items: stretch;
   justify-content: flex-start;
-  gap: 6px;
-  min-height: 104px;
+  gap: 10px;
+  min-height: 108px;
   padding: 9px var(--vtn-toolbar-inset, 22px);
 }
 .vtn-root .vtn-title-row > .vn-vtn-section-info-title-group {

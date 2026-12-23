@@ -10328,11 +10328,7 @@ class VisualNavigatorView extends ItemView {
     const navTitle = el('strong', 'ovn-section-title', uiText("tab.visual-navigator"));
     navTitle.id = navTitleId;
     const navHeadingGroup = el('div', 'vn-vtn-section-info-title-group');
-    navHeadingGroup.append(navTitle, makeSectionInfoButton(uiText("tab.visual-navigator"), (button) => this.showSectionInfo(button, uiText("tab.visual-navigator"), [
-      uiText("ui.groups-break-down-the-collections-you-can"),
-      uiText("ui.collections-show-notes-web-links-and-bases"),
-      uiText("ui.removing-a-group-or-collection-does-not")
-    ])));
+    navHeadingGroup.append(navTitle);
     header.append(navHeadingGroup);
     const buttons = el('div', 'ovn-toolbar');
     this.expandToggleButton = iconButton('unfold-vertical', uiText("ui.expand-all"), () => {
@@ -10350,6 +10346,21 @@ class VisualNavigatorView extends ItemView {
       iconButton('arrow-up-down', uiText("ui.sorting-groups-and-collections"), (event) => this.showNavigationSortMenu(event)),
       iconButton('plus', uiText("ui.add-group-or-collection"), (event) => this.showCreateMenu(event, null))
     );
+    if (!vnIsMobile()) {
+      const more = iconButton('ellipsis', uiText("ui.collections-more-actions"), event => {
+        this.showActionMenu(event, [{
+          title: uiText("ui.about-collections"), icon: 'info',
+          run: () => this.showSectionInfo(more, uiText("tab.visual-navigator"), [
+            uiText("ui.groups-break-down-the-collections-you-can"),
+            uiText("ui.collections-show-notes-web-links-and-bases"),
+            uiText("ui.removing-a-group-or-collection-does-not")
+          ])
+        }]);
+      }, 'ovn-collections-more');
+      more.setAttribute('aria-haspopup', 'menu');
+      more.setAttribute('aria-expanded', 'false');
+      buttons.append(more);
+    }
     header.append(buttons);
     this.treeEl = el('div', 'ovn-tree');
     // Separate footer: five 42px header icons would overcrowd the minimum
@@ -12056,12 +12067,7 @@ class VisualNavigatorView extends ItemView {
     const heading = el('strong', 'ovn-section-title', uiText("ui.notes-6"));
     heading.id = this.cardsTitleId;
     const cardsHeadingGroup = el('div', 'vn-vtn-section-info-title-group');
-    cardsHeadingGroup.append(heading, makeSectionInfoButton(uiText("ui.notes-6"), (button) => this.showSectionInfo(button, uiText("ui.notes-6"), [
-      uiText("ui.here-the-contents-of-the-selected-collection"),
-      uiText("ui.clicking-on-a-preview-card-opens-the"),
-      uiText("ui.sorting-multiple-selection-and-removing-preview-cards"),
-      uiText("ui.the-move-note-action-on-the-other")
-    ])));
+    cardsHeadingGroup.append(heading);
     this.cardHeader.append(cardsHeadingGroup);
     const mobilePrimary=vnIsMobile()?el('div','ovn-mobile-card-primary-row'):null;
     if(mobilePrimary){mobilePrimary.append(vnMobileBackButton(this.plugin,this.leaf));this.cardHeader.prepend(mobilePrimary);}
@@ -12088,12 +12094,17 @@ class VisualNavigatorView extends ItemView {
     // Dedicated creation actions remain available without a collection.
     // The container-specific actions only appear for a selected content container.
 
-    if(vnIsMobile())tools.append(iconButton('ellipsis',uiText("ui.other-preview-actions"),event=>{const anchor={currentTarget:event.currentTarget,clientX:event.clientX,clientY:event.clientY};this.showActionMenu(event,[
+    if(vnIsMobile())tools.append(iconButton('ellipsis',uiText("ui.other-preview-actions"),event=>{const anchor=event.currentTarget;this.showActionMenu(event,[
       ...(collection&&!collectionFolderSources(collection).length&&!collectionPropertyFilters(collection).length&&collectionPoolMode(collection)!=='vault'?[{title:uiText("ui.link-existing-note"),icon:'link',run:()=>new NotePicker(this.app,this.plugin,collection.id).open()}]:[]),
       ...(collection?.source?.paths.length?[{title:uiText("ui.manage-links"),icon:'link',run:()=>new NotePicker(this.app,this.plugin,collection.id,true).open()}]:[]),
       ...(vnIsMobile()?[{title:this.plugin.store.data.mobileTwoColumns?uiText("ui.a-preview-column"):uiText("ui.two-preview-columns"),icon:'columns-2',run:async()=>{const old=this.plugin.store.data.mobileTwoColumns;this.plugin.store.data.mobileTwoColumns=!old;this.plugin.applyCardSizingToViews();try{await this.plugin.persist(true);}catch(_){this.plugin.store.data.mobileTwoColumns=old;this.plugin.applyCardSizingToViews();new Notice(uiText("ui.could-not-save-the-card-layout"));}}}]:[]),
       ...(vnIsMobile()?[{title:this.plugin.store.data.mobileHideNavbarInNavigator!==false?uiText("ui.show-obsidian-toolbar"):uiText("ui.hide-obsidian-toolbar"),icon:'panel-bottom',run:()=>vnSetMobileNavigationHidden(this.plugin,this.plugin.store.data.mobileHideNavbarInNavigator===false)}]:[]),
-      {title:uiText("ui.about-notes"),icon:'info',run:()=>cardsHeadingGroup.querySelector('.vn-vtn-section-info-trigger').click()}
+      {title:uiText("ui.about-notes"),icon:'info',run:()=>this.showSectionInfo(anchor,uiText("ui.notes-6"),[
+        uiText("ui.here-the-contents-of-the-selected-collection"),
+        uiText("ui.clicking-on-a-preview-card-opens-the"),
+        uiText("ui.sorting-multiple-selection-and-removing-preview-cards"),
+        uiText("ui.the-move-note-action-on-the-other")
+      ])}
     ]);},'ovn-preview-more'));
     tools.append(iconButton('globe',uiText("ui.new-web-link"),()=>new NewWeblinkModal(this.app,this.plugin,targetCollectionId).open(),'ovn-new-weblink-button'));
     const more=tools.querySelector('.ovn-preview-more');if(more)tools.append(more);
@@ -12949,6 +12960,10 @@ function vnMobileBackButton(plugin,leaf=null) {
         const previous=target.history?.backHistory?.at?.(-1)?.state;
         if(previous?.type===VIEW_TYPE && previous.state?.mobileScreen==='collections' && typeof target.history?.back==='function')await target.history.back();
         else target.view.showMobileScreen('collections',false);
+      } else if(type==='event-calendar-view') {
+        const opening=plugin.suiteOpenOverview?.();
+        if(opening)await opening;
+        else await vnOpenMobileFiles(plugin, target);
       } else if(type==='markdown') {
         const origin=plugin.mobileLastCardFile===target.view.file && plugin.mobileLastCardView;
         const gallery=origin && plugin.app.workspace.getLeavesOfType?.(VIEW_TYPE).find(l=>l.view===origin);
@@ -12962,17 +12977,31 @@ function vnMobileBackButton(plugin,leaf=null) {
 function vnUpdateMobilePrimaryNavigation(plugin,record,leaf) {
   const row=record.row,type=leaf.view?.getViewType?.();if(!row)return;
   const notes=type===VIEW_TYPE && leaf.view.mobileScreen==='notes';
-  const mode=notes?'notes':type==='markdown'?'note':'overview';
+  const mode=notes?'notes':type==='markdown'?'note':type==='event-calendar-view'?'calendar':'overview';
   if(record.navigationMode!==mode) {
     row.replaceChildren();record.navigationMode=mode;
+    row.classList.toggle('ovn-mobile-calendar-navigation',mode==='calendar');
     if(mode==='notes') {
       // The preview header owns Back and its actions; no duplicate top row.
       row.hidden=true;
     } else if(mode==='note')row.hidden=true;
+    else if(mode==='calendar'){
+      row.hidden=false;
+      const calendar=el('button','ovn-mobile-home');
+      calendar.type='button';
+      calendar.setAttribute('aria-pressed','true');
+      const icon=el('span');setIcon(icon,'calendar-days');
+      calendar.append(icon,el('span','ovn-mobile-nav-label',uiText('calendar.name')));
+      calendar.addEventListener('click',()=>void plugin.app.workspace.revealLeaf(leaf));
+      const collections=vnMobileHomeButton(plugin);
+      collections.setAttribute('aria-pressed','false');
+      row.append(vnMobileBackButton(plugin,leaf),collections,calendar);
+    }
     else {row.hidden=false;row.append(vnMobileFilesButton(plugin,leaf),vnMobileHomeButton(plugin));}
   }
   if(notes)leaf.view.cardHeader?.style.setProperty('--vn-mobile-view-top',row.style.getPropertyValue('--vn-mobile-view-top')||'0px');
-  for(const b of row.querySelectorAll('.ovn-mobile-home'))b.setAttribute('aria-pressed',String(b.classList.contains('ovn-mobile-files')?type!==VIEW_TYPE:type===VIEW_TYPE));
+  if(mode!=='calendar')
+    for(const b of row.querySelectorAll('.ovn-mobile-home'))b.setAttribute('aria-pressed',String(b.classList.contains('ovn-mobile-files')?type!==VIEW_TYPE:type===VIEW_TYPE));
 }
 function vnMobileHomeButton(plugin,compact=false) {
   const button=document.createElement('button');button.type='button';
@@ -13256,7 +13285,7 @@ function vnRefreshMobileCloseControls(plugin) {
     }
     if(previous)vnRemoveMobileCloseRecord(previous);
     let row=null;
-    const managedNavigation=!isModal && [VIEW_TYPE,'vault-tree-navigator-view','file-explorer','markdown'].includes(leaf.view?.getViewType?.());
+    const managedNavigation=!isModal && [VIEW_TYPE,'vault-tree-navigator-view','file-explorer','markdown','event-calendar-view'].includes(leaf.view?.getViewType?.());
     if(!isModal){
       row=document.createElement('div');row.className='vn-mobile-view-titlebar';row.style.setProperty('--vn-mobile-view-top',offset);
       if(managedNavigation)row.classList.add('ovn-mobile-primary-navigation');
@@ -13410,7 +13439,7 @@ class VnNativeEditorModal extends Modal {
     });
 
     const actions = toolbar.createDiv({ cls: 'lms-modal-editor-actions' });
-    let properties;
+    let properties, noteMenu;
     if (vnIsMobile()) {
       properties = actions.createEl('button', { text: 'CAT/SUB', cls: 'ovn-note-properties' });
       properties.type = 'button';
@@ -13422,7 +13451,7 @@ class VnNativeEditorModal extends Modal {
       openTab.setAttribute('type', 'button');
       openTab.setAttribute('aria-label', uiText("ui.open-note-in-an-obsidian-tab"));
       openTab.addEventListener('click', () => void this.openRegularTab());
-      const noteMenu = actions.createEl('button', {cls:'ovn-note-actions-toggle', type:'button'});
+      noteMenu = actions.createEl('button', {cls:'ovn-note-actions-toggle', type:'button'});
       const menuLabel = uiText("ui.note-menu");
       noteMenu.setAttribute('aria-label',menuLabel);
       noteMenu.setAttribute('aria-haspopup','menu');
@@ -13434,6 +13463,7 @@ class VnNativeEditorModal extends Modal {
     }
     if (this.navigationPaths.length > 1) {
       const navigation = actions.createDiv({ cls: 'vn-modal-note-navigation' });
+      if (noteMenu) actions.prepend(navigation);
       navigation.setAttribute('role', 'group');
       navigation.setAttribute('aria-label', uiText("ui.browse-notes-in-this-collection"));
       // The native editor receives focus automatically on mount. Give plain
@@ -13494,7 +13524,7 @@ class VnNativeEditorModal extends Modal {
     this.messageEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-message', text: uiText("ui.opening-the-editor") });
     this.hostEl = this.contentEl.createDiv({ cls: 'lms-modal-editor-host' });
     this.toc = new ModalToc({locale:getLanguage?.(),app:this.app,host:this.hostEl,portal:vnModalEntrancePortal(this),actions,getView:()=>this.leaf?.view,getFile:()=>this.file,setIcon});
-    actions.insertBefore(this.toc.button, properties ? properties.nextSibling : actions.firstChild);
+    actions.insertBefore(this.toc.button, noteMenu || properties?.nextSibling || null);
     this.installLmsOverlayBridge();
     this.mountTask = this.mountNativeEditor();
   }

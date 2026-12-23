@@ -521,6 +521,8 @@ module.exports = {
   "ui.a-stored-category-can-no-longer-be": "Eine gespeicherte Kategorie ist nicht mehr eindeutig zuordenbar. Der bisherige Filter bleibt erhalten. Bitte die Auswahl prüfen.",
   "ui.about": "Informationen zu {0}",
   "ui.about-notes": "Informationen zu Notizen",
+  "ui.about-collections": "Informationen zu Sammlungen",
+  "ui.collections-more-actions": "Weitere Aktionen für Sammlungen",
   "ui.about-overview": "Informationen zur Übersicht",
   "ui.accept-additional-value": "Zusätzlichen Wert übernehmen: ",
   "ui.accepted": "“ übernommen.",

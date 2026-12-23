@@ -794,60 +794,6 @@ function ancestorFolders(path, includeSelf) {
 // Small, click-only section explanations shared by VN and VTN. Neither
 // the header nor the popover creates hover tooltips or modifies Vault data.
 let sectionInfoId = 0;
-function makeSectionInfoButton(section, showInfo) {
-  // Use a keyboard-accessible non-button control: Obsidian themes commonly
-  // add hover styling to native buttons, which this icon must never inherit.
-  const button = document.createElement('span');
-  button.className = 'vn-vtn-section-info-trigger';
-  button.setAttribute('role', 'button');
-  button.tabIndex = 0;
-  button.setAttribute('aria-haspopup', 'dialog');
-  button.setAttribute('aria-expanded', 'false');
-  const glyph = document.createElement('span');
-  glyph.className = 'vn-vtn-section-info-glyph';
-  glyph.setAttribute('aria-hidden', 'true');
-  // Fine outline as in proposal B; the upright dot and stem are drawn
-  // separately so the 'i' stays clearly legible at normal UI size.
-  const svgNS = 'http://www.w3.org/2000/svg';
-  const svg = document.createElementNS(svgNS, 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('focusable', 'false');
-  const ring = document.createElementNS(svgNS, 'circle');
-  ring.setAttribute('class', 'vn-vtn-section-info-ring');
-  ring.setAttribute('cx', '12');
-  ring.setAttribute('cy', '12');
-  ring.setAttribute('r', '9.4');
-  const dot = document.createElementNS(svgNS, 'circle');
-  dot.setAttribute('class', 'vn-vtn-section-info-dot');
-  dot.setAttribute('cx', '12');
-  dot.setAttribute('cy', '7.8');
-  dot.setAttribute('r', '1.5');
-  const stem = document.createElementNS(svgNS, 'path');
-  stem.setAttribute('class', 'vn-vtn-section-info-stem');
-  stem.setAttribute('d', 'M12 11.4v5.4');
-  svg.append(ring, dot, stem);
-  glyph.append(svg);
-  const label = document.createElement('span');
-  label.className = 'vn-vtn-section-info-sr-only';
-  label.textContent = uiText("ui.about", {0: (section)});
-  label.id = `vn-vtn-section-info-label-${++sectionInfoId}`;
-  button.setAttribute('aria-labelledby', label.id);
-  button.append(glyph, label);
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    showInfo(button);
-  });
-  button.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      event.stopPropagation();
-      button.click();
-    }
-  });
-  return button;
-}
-
 function openSectionInfoPopover(trigger, heading, paragraphs, summary) {
   const doc = trigger.ownerDocument;
   const mobileWindow = doc.body.classList.contains('is-mobile') ? doc.defaultView : null;
@@ -4295,9 +4241,7 @@ class VaultTreeView extends ItemView {
     const heading = node('strong', 'vtn-heading', uiText("tab.vault-tree-navigator"));
     heading.id = `vtn-heading-${++accessibleId}`;
     const headingGroup = node('div', 'vn-vtn-section-info-title-group');
-    this.fileInfoButton = makeSectionInfoButton(uiText("tab.vault-tree-navigator"), button => this.showOverviewInfo(button));
     headingGroup.append(heading);
-    if (!this.rootEl.ownerDocument.body.classList.contains('is-mobile')) headingGroup.append(this.fileInfoButton);
     const titleButtons = node('div', 'vtn-title-buttons');
     const createButton = node('button', 'vtn-new-folder-icon');
     createButton.type = 'button';
@@ -4371,7 +4315,7 @@ class VaultTreeView extends ItemView {
       titleButtons.append(calendarButton);
     }
     titleButtons.append(categoryButton, createButton);
-    // Top-level header matches both VN panes: heading/info in row one,
+    // Top-level header matches both VN panes: heading in row one,
     // the + action and optional catalog access in row two. The folder-tree toggle lives on
     // the Files section itself, matching the pinned-section interaction.
     titleRow.append(headingGroup, titleButtons);

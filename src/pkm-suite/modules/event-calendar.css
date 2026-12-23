@@ -2328,7 +2328,6 @@ body.is-mobile .tk-root .tk-navigation .tk-view-buttons,
 body.is-mobile .tk-root .tk-navigation .tk-add-group { display: flex; gap: 4px; flex-wrap: wrap; margin: 0; padding: 0; border: 0; }
 body.is-mobile .tk-root .tk-navigation .tk-view-buttons { flex-basis: 100%; }
 body.is-mobile .tk-root .tk-calendar { --tk-weekday-font-size:12px; }
-body.is-mobile .tk-main-calendar-wrap.tk-has-week-gutter > .tk-month-week-gutter { flex-basis: 26px; width: 26px; }
 body.is-mobile .tk-week-gutter-row { font-size: 9px; }
 body.is-mobile .tk-root .tk-calendar .tk-main-day-number { font-size: 12px; padding: 3px; }
 body.is-mobile .tk-root .tk-calendar .tk-month-event { font-size: 11px; }
@@ -2428,7 +2427,10 @@ body.is-mobile .tk-mobile-calendar .tk-header {
 }
 body.is-mobile .tk-mobile-calendar .tk-mobile-primary {
   display:flex;align-items:center;justify-content:space-between;gap:8px;
-  min-height:61px;flex:0 0 auto;padding:8px 4px;border-bottom:1px solid var(--background-modifier-border);
+  min-height:61px;flex:0 0 auto;padding:8px 16px;border-bottom:1px solid var(--background-modifier-border);
+}
+body.is-mobile .tk-mobile-calendar .tk-mobile-title {
+  margin:0;font-size:var(--pkm-heading,22px);font-weight:700;line-height:1.2;
 }
 body.is-mobile .tk-mobile-calendar .tk-mobile-primary .tk-button {
   flex:0 0 auto;height:44px;min-height:44px;margin:0;padding:8px 12px;

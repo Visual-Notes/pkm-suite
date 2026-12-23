@@ -21905,14 +21905,13 @@ class CalendarPanel {
     const addGroup=create('div','tk-add-group',controls);
     const add=makeButton(t('calendar.new'),t('calendar.create'),addGroup,()=>new EventModal(this.app,this.plugin).open());add.classList.add('tk-add');
     if(isMobileCalendar()){
-      // The six period controls are the only fluid/no-wrap row. Primary
-      // actions retain the same fixed size as the mobile collection header.
       root.addClass('tk-mobile-calendar');
       const primary=create('div','tk-mobile-primary',header);
       if(this.closeHost){
         const back=makeButton('',t('calendar.back'),primary,()=>this.closeHost());back.classList.add('tk-back');
-        back.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M5 12h14"/></svg>';
+        setIcon(back,'arrow-left');
       }
+      create('h2','tk-mobile-title',primary,t('calendar.name'));
       add.textContent=t('calendar.newEvent');primary.append(add);addGroup.remove();
       controls.replaceChildren(...switcher.children,today,prev,next);
       header.replaceChildren(primary,controls,left);
@@ -22124,7 +22123,7 @@ class CalendarPanel {
   renderWeekGutter(){
     if(!this.calendar||!this.gutterHost||!this.calendarHost)return;
     const host=this.gutterHost;host.replaceChildren();
-    const monthly=this.calendar.view.type==='dayGridMonth';
+    const monthly=!isMobileCalendar() && this.calendar.view.type==='dayGridMonth';
     this.mainHost?.classList.toggle('tk-has-week-gutter',monthly);
     if(!monthly)return;
     const baseRect=host.getBoundingClientRect();

@@ -521,6 +521,8 @@ module.exports = {
   "ui.a-stored-category-can-no-longer-be": "A stored category can no longer be clearly assigned. The previous filter remains intact.",
   "ui.about": "About {0}",
   "ui.about-notes": "About notes",
+  "ui.about-collections": "About collections",
+  "ui.collections-more-actions": "More collection actions",
   "ui.about-overview": "About Overview",
   "ui.accept-additional-value": "Accept additional value: ",
   "ui.accepted": "‘Accepted’.",

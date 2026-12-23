@@ -552,6 +552,7 @@ class PkmSuitePlugin extends Plugin{
   }
   if(id==='visual-navigator'||id==='vault-tree-navigator')sharedDefaults.attach(this,module);
   if(id==='visual-navigator'){
+   module.suiteOpenOverview=()=>this.getModule('vault-tree-navigator')?.activateView(true);
    module.suiteIsCollectionPinned=collectionId=>this.getModule('vault-tree-navigator')?.isCollectionPinned(collectionId);
    module.suiteSetCollectionPinned=(collectionId,pinned)=>this.getModule('vault-tree-navigator')?.setCollectionPinned(collectionId,pinned);
    module.suiteRefreshCollectionPins=()=>this.getModule('vault-tree-navigator')?.refreshCollectionPins();
